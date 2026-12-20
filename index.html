@@ -102,6 +102,29 @@
 }
 #drive-help strong{color:#ffdf8b;font-size:13px;line-height:18px}
 #drive-help span{color:#d8f3ef;white-space:nowrap}
+#game-help[hidden],#game-help-reopen[hidden]{display:none}
+#game-help{
+  position:fixed;right:18px;bottom:max(86px,env(safe-area-inset-bottom) + 78px);z-index:4;
+  width:min(292px,calc(100vw - 36px));box-sizing:border-box;padding:12px 14px;
+  color:rgba(255,255,255,.88);font:500 12px/18px 'Microsoft YaHei UI','PingFang SC',sans-serif;
+  background:rgba(4,10,22,.52);border:1px solid rgba(255,255,255,.22);border-radius:8px;
+  box-shadow:0 8px 24px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.08);
+  backdrop-filter:blur(8px);pointer-events:auto;
+}
+#game-help .game-help-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.14)}
+#game-help strong{font-size:13px;font-weight:600;letter-spacing:.08em;color:rgba(255,255,255,.94)}
+#game-help .game-help-actions{display:flex;align-items:center;gap:8px}
+#game-help button,#game-help-reopen{font:inherit;color:rgba(255,255,255,.72);background:transparent;border:1px solid rgba(255,255,255,.2);border-radius:4px;cursor:pointer}
+#game-help button{min-width:38px;padding:2px 7px}
+#game-help button:hover,#game-help button:focus-visible,#game-help-reopen:hover,#game-help-reopen:focus-visible{color:#fff;border-color:rgba(255,255,255,.52);background:rgba(255,255,255,.08);outline:0}
+#game-help .game-help-close{width:23px;min-width:23px;padding:0;font-size:16px;line-height:20px}
+#game-help-body{display:grid;gap:5px;padding-top:9px}
+#game-help-body[hidden]{display:none}
+.game-help-line{display:grid;grid-template-columns:68px 1fr;gap:9px;align-items:center}
+.game-help-key{display:inline-block;padding:0 5px;border:1px solid rgba(255,255,255,.28);border-radius:3px;color:rgba(255,255,255,.94);font:600 11px/18px Arial,sans-serif;text-align:center;white-space:nowrap}
+.game-help-note{margin:4px 0 0;padding-top:7px;border-top:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.68)}
+#game-help-reopen{position:fixed;right:18px;bottom:max(86px,env(safe-area-inset-bottom) + 78px);z-index:4;padding:6px 10px;letter-spacing:.04em;backdrop-filter:blur(8px)}
+@media(pointer:coarse){#game-help,#game-help-reopen{display:none!important}}
 body.touch{
   --left:max(17px,env(safe-area-inset-left) + 9px);--right:max(17px,env(safe-area-inset-right) + 9px);
   --top:max(13px,env(safe-area-inset-top) + 7px);--base:max(19px,env(safe-area-inset-bottom) + 11px);
@@ -265,6 +288,21 @@ THE SOFTWARE.
   <strong>驾驶操作</strong>
   <span id="drive-help-text">WASD 移动 · Space 刹车 · B 鸣笛 · E 下车</span>
 </aside>
+<aside id= hidden lang="zh-CN" aria-label="游戏说明">
+  <div class="game-help-head"><strong>游戏说明</strong><div class="game-help-actions"><button id="game-help-toggle" type="button" aria-controls="game-help-body" aria-expanded="true">收起</button><button id="game-help-close" class="game-help-close" type="button" aria-label="关闭游戏说明">×</button></div></div>
+  <div id="game-help-body">
+    <div class="game-help-line"><span class="game-help-key">W A S D</span><span>移动 / 驾驶转向</span></div>
+    <div class="game-help-line"><span class="game-help-key">E</span><span>互动 / 上车 / 下车</span></div>
+    <div class="game-help-line"><span class="game-help-key">Enter</span><span>打开聊天</span></div>
+    <div class="game-help-line"><span class="game-help-key">Space</span><span>刹车</span></div>
+    <div class="game-help-line"><span class="game-help-key">B</span><span>车铃 / 鸣笛</span></div>
+    <div class="game-help-line"><span class="game-help-key">V · M</span><span>全景视角 / 静音</span></div>
+    <div class="game-help-line"><span class="game-help-key">R · F</span><span>飞行器上升 / 下降</span></div>
+    <div class="game-help-line"><span class="game-help-key">鼠标</span><span>拖拽旋转视角 · 滚轮缩放</span></div>
+    <p class="game-help-note">制作方 QQ 群 289304672</p>
+  </div>
+</aside>
+<button id="game-help-reopen" type="button" aria-label="展开游戏说明" hidden>说明</button>
 <!-- ISC License
 
 Copyright (c) 2026 Lucide Icons and Contributors
@@ -3195,6 +3233,21 @@ useButton.addEventListener('click',()=>{
   foley.enable();interact();canvas.focus({preventScroll:true});
 });
 
+const gameHelp=(()=>{
+  const root=document.getElementById('game-help'),body=document.getElementById('game-help-body'),toggle=document.getElementById('game-help-toggle'),close=document.getElementById('game-help-close'),reopen=document.getElementById('game-help-reopen'),coarse=matchMedia('(pointer:coarse)');
+  let joined=false,closed=false,collapsed=false;
+  function render(){
+    const unavailable=coarse.matches||!joined;
+    root.hidden=unavailable||closed;reopen.hidden=unavailable||!closed;body.hidden=collapsed;
+    toggle.textContent=collapsed?'展开':'收起';toggle.setAttribute('aria-expanded',String(!collapsed));
+  }
+  toggle.onclick=()=>{collapsed=!collapsed;render()};
+  close.onclick=()=>{closed=true;render()};
+  reopen.onclick=()=>{closed=false;collapsed=false;render()};
+  addEventListener('resize',render);
+  return {enter(){joined=true;closed=false;collapsed=false;render()},leave(){joined=false;render()}};
+})();
+
 const netGame=(()=>{
   const $=id=>document.getElementById(id);
   const lobby=$('lobby'),form=$('join'),nick=$('nick'),roll=$('roll'),enter=$('enter'),issue=$('issue');
@@ -3313,7 +3366,7 @@ const netGame=(()=>{
     if(!me||world&&w.Tick<=world.Tick)return;
     const first=!world;world=w;receipt=performance.now();dirty=true;
     if(first){
-      clearTimeout(timeout);lobby.hidden=true;canvas.focus({preventScroll:true});
+      gameHelp.enter();clearTimeout(timeout);lobby.hidden=true;canvas.focus({preventScroll:true});
       lastInput=lastKeys=0;ride.follow=true;
     }
     for(const m of motorPool.all)m.seats=(m===tour?w.Cart:w.Fleet[m.index-1]).Seats.slice(0,m.spec.seats.length);
@@ -3346,7 +3399,7 @@ const netGame=(()=>{
   function resetLobby(msg){
     clearTimeout(timeout);const old=socket;socket=null;old?.close();
     for(const [id,a]of actors)remove(id,a);
-    me=0;world=null;clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
+    me=0;world=null;gameHelp.leave();clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
     waiting(false);issue.textContent=msg;composing=false;
     Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,inside:false,awning:false,reach:0,riding:false,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
     p.seat=-1;p.vehicle=null;Object.assign(ride,{heading:-.94,blend:0,bank:0,speed:0,steer:0,phase:.43,spin:0,vehicle:null});
