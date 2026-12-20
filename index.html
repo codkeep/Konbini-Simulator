@@ -3565,7 +3565,7 @@ const contact=new Map();
 function fit(){
   if(!overview){
     const k=indoorBlend,a=pose.a,riding=ride.blend,car=ride.vehicle?.spec?ride.vehicle:null,aboard=car?riding:0,air=car?.spec.rotor?aboard:0;
-    const e=clamp(pose.e+.426*k+.265*riding-.13*aboard+.21*air,.077,1.398);
+    const e=clamp(pose.e+.426*k+.265*riding-.13*aboard+.21*air,.077,1.56);
     const portrait=clamp(1.28-cam.aspect,0,.94);
     const distance=clamp((5.29+.15*portrait-1.84*k+(.43+.98*portrait)*riding+(.94+1.53*portrait)*aboard+(4.8+6*portrait)*air)/pose.z,2.37,24);
     const focus=traveler.position.clone();focus.y+=1.177-.252*k+.039*riding;
@@ -3638,7 +3638,7 @@ canvas.addEventListener('pointermove',e=>{
     else{
       if(p.riding&&!overview)ride.follow=false;
       const scale=(overview?1.016:1.394)/max(370,min(innerHeight,innerWidth));
-      goal.a-=dx*scale*3.96;goal.e=clamp(goal.e+dy*scale*2.01,.095,1.465);
+      goal.a-=dx*scale*3.96;goal.e=clamp(goal.e+dy*scale*2.01,.095,1.56);
     }
   }else if(contact.size===2){
     let pt=[...contact.values()].find(p=>p!==old);

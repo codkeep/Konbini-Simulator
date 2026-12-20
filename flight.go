@@ -16,12 +16,20 @@ func (w *world) skyClear(c *shuttle, x, z, h float64) bool {
 	hits := func(a, b, l, d float64) bool {
 		return math.Hypot(math.Max(0, math.Abs(x-a)-l/2), math.Max(0, math.Abs(z-b)-d/2)) < r
 	}
-	if h < 8 && hits(0, 0, 28, 28) {
-		return false
+	// The convenience store is also a valid rooftop landing surface. The body
+	// stops just above the roof so the rotor disc stays clear of the parapet.
+	if hits(-1.44, -1.21, 11.12, 8.52) {
+		onRoof := math.Abs(x+1.44)+r+.28 <= 11.12/2 && math.Abs(z+1.21)+r+.28 <= 8.52/2
+		if h < 3.2+1.45 && (!onRoof || h < 3.2+.82) {
+			return false
+		}
 	}
 	for _, a := range district.Blocks {
-		if h < a[4]+1.5 && hits(a[0], a[1], a[2], a[3]) {
-			return false
+		if h < a[4]+1.45 && hits(a[0], a[1], a[2], a[3]) {
+			onRoof := math.Abs(x-a[0])+r+.28 <= a[2]/2 && math.Abs(z-a[1])+r+.28 <= a[3]/2
+			if !onRoof || h < a[4]+.82 {
+				return false
+			}
 		}
 	}
 	if h < 5.5 {
