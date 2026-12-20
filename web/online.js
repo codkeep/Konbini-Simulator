@@ -18,6 +18,7 @@ const netGame=(()=>{
   const chat=$('chat'),line=$('line'),notice=$('notice'),tags=$('names');
   const actors=new Map(),anchor=v(),buttons=['KeyW','KeyS','KeyA','KeyD','Space','KeyR','KeyF'];
   let socket=null,me=0,world=null,timeout,tip,receipt=0,lastInput=0,lastKeys=0,lastYaw=0,composing=false;
+  let pendingReload=null;
   const live=()=>!!world,blocked=()=>!world||!chat.hidden;
   const rand=a=>a[Math.floor(Math.random()*a.length)];
   function reroll(){
@@ -27,7 +28,7 @@ const netGame=(()=>{
   }
   function validate(){
     const count=Array.from(nick.value.trim()).length;
-    $('count').textContent=count+' / 12';enter.disabled=!!socket||!count||count>12;
+    $('count').textContent=count+' / 12';enter.disabled=!!socket||!!pendingReload||!count||count>12;
   }
   function waiting(value){
     roll.disabled=nick.disabled=value;enter.querySelector('span').textContent=value?'正在加入…':'加入游戏';validate();
@@ -178,22 +179,51 @@ const netGame=(()=>{
     rigFor(1);shoeShade.visible=rackUmbrella.visible=true;soda.visible=checkout.visible=bikeLight.visible=false;
     doorPosition();overview=false;indoorBlend=0;pose=home();goal=home();dirty=true;
   }
+  function refreshAfterDisconnect(message){
+    if(pendingReload)return;
+    const pending={timer:0};pendingReload=pending;
+    resetLobby(message);
+    nick.disabled=roll.disabled=true;
+    enter.querySelector('span').textContent='等待服务器…';
+    async function refresh(){
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),4000);
+      let ready=false;
+      try{
+        const response=await fetch('/healthz',{cache:'no-store',signal:controller.signal});
+        ready=response.ok&&(await response.json()).status==='ok';
+      }catch{}finally{clearTimeout(timeout);}
+      if(pendingReload!==pending)return;
+      if(!ready){
+        issue.textContent='连接已断开，等待服务器恢复后自动刷新…';
+        pending.timer=setTimeout(refresh,1500);
+        return;
+      }
+      const url=new URL(location.href);
+      url.searchParams.set('reload',Date.now().toString());
+      location.replace(url.href);
+    }
+    pending.timer=setTimeout(refresh,900);
+  }
   form.onsubmit=e=>{
-    e.preventDefault();if(socket||enter.disabled||composing)return;
+    e.preventDefault();if(socket||pendingReload||enter.disabled||composing)return;
     if(!/^https?:$/.test(location.protocol)){issue.textContent='请通过游戏服务器地址进入';return;}
     foley.enable();issue.textContent='';
     const ws=socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');waiting(true);
-    timeout=setTimeout(()=>{if(socket===ws&&!world)resetLobby('连接超时，请重新加入')},14000);
+    timeout=setTimeout(()=>{if(socket===ws&&!world)refreshAfterDisconnect('连接超时，正在刷新页面…')},14000);
     ws.onopen=()=>{if(ws===socket)send({type:'join',name:nick.value.trim()})};
     ws.onmessage=e=>{
       if(socket!==ws)return;const data=JSON.parse(e.data);
       if(data.Error){if(!world)resetLobby(data.Error);else toast(data.Error);return;}
       if(data.You)me=data.You;else if(data.Players)receive(data);
     };
-    ws.onclose=()=>{if(ws===socket)resetLobby(world?'连接中断，请重新加入':'连接失败，请稍后重试')};
+    ws.onclose=()=>{if(ws===socket)refreshAfterDisconnect(world?'连接中断，正在刷新页面…':'连接失败，正在刷新页面…')};
   };
-  addEventListener('pagehide',()=>{if(socket)resetLobby('')});
-  setInterval(()=>{if(world){if(performance.now()-receipt>12000)resetLobby('连接已超时，请重新加入');else input()}},150);
+  addEventListener('pagehide',()=>{
+    if(pendingReload){clearTimeout(pendingReload.timer);pendingReload=null;resetLobby('');}
+    else if(socket)resetLobby('');
+  });
+  setInterval(()=>{if(world){if(performance.now()-receipt>12000)refreshAfterDisconnect('连接已超时，正在刷新页面…');else input()}},150);
 
   const lerp=(old,to,k)=>old+(to-old)*k;
   const angle=(old,to,k)=>old+Math.atan2(sin(to-old),cos(to-old))*k;
