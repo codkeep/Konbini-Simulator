@@ -89,6 +89,76 @@
 }
 @media(max-height:510px){#join{left:15%;width:min(310px,68vw);padding:18px}#join header{margin:0 0 10px}#join h1{font-size:18px}#join img{width:40px;height:40px}#issue{font-size:12px}}
 @media(max-width:500px) and (max-height:510px){#join{left:0;width:calc(100vw - 24px);margin:8px 0}}
+#touch-hud[hidden],#touch-hud [hidden],#touch-hud .disc[hidden],#chat #end-chat,#interaction button svg{display:none}
+body.touch{
+  --left:max(17px,env(safe-area-inset-left) + 9px);--right:max(17px,env(safe-area-inset-right) + 9px);
+  --top:max(13px,env(safe-area-inset-top) + 7px);--base:max(19px,env(safe-area-inset-bottom) + 11px);
+  --dial:clamp(110px,31vmin,138px);--main:74px;--action-x:calc(var(--right) + 7px);
+  --action-y:calc(var(--base) + (var(--dial) - var(--main)) / 2);
+  --hud-line:1px solid #c5f9f794;--hud-bg:linear-gradient(137deg,#123c4fd9,#10233ad6);
+  --hud-shadow:inset 0 1px #efffff29,0 3px 9px #05162c45;
+  -webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;
+}
+#touch-hud{position:fixed;inset:0;z-index:3;pointer-events:none;color:#edfffa;font:600 13px/1.25 'Microsoft YaHei UI','PingFang SC',sans-serif}
+#touch-hud button,#move-pad,body.touch #interaction button{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+#touch-hud button{position:absolute;background:none;outline-offset:3px;color:inherit;font:inherit;border:0;display:grid;place-items:center;box-sizing:border-box}
+#touch-hud .glass,#touch-hud .disc,.touch #interaction [role=status]{background:var(--hud-bg);box-shadow:var(--hud-shadow);border:var(--hud-line);backdrop-filter:blur(7px)}
+#touch-hud .glass{position:absolute;top:var(--top);border-radius:24px;height:46px;display:flex;align-items:center}
+#touch-hud #say-key{left:var(--left);width:46px;justify-content:center;color:#ffdf8b}
+#say-key svg{width:23px;height:23px}
+#view-tools{right:var(--right);box-sizing:border-box}
+#view-tools button{position:relative;width:46px;height:44px;border-radius:50%}
+#view-tools button+button:after{content:'';position:absolute;height:16px;width:1px;left:0;background:#b1e0e457}
+#view-tools button.alternate{color:#ffda7c}
+#touch-hud button:not(.alternate) svg+svg,#touch-hud button.alternate svg:first-child{display:none}
+#touch-hud button:active:not(.disc){background-color:#4abfb955;color:#ffdf8b}
+#move-pad{position:absolute;left:var(--left);bottom:var(--base);width:var(--dial);height:var(--dial);display:grid;place-items:center;border-radius:50%}
+#move-pad .dial,#move-pad .thumb{position:absolute;border-radius:50%;display:grid;place-items:center;pointer-events:none;box-sizing:border-box}
+#move-pad .dial{inset:1px;background:radial-gradient(closest-side,#10223845 51%,#0c263c88 76%,#102a3fb8);border:1px solid #ccfaf68a;box-shadow:inset 0 0 0 4px #19344866,inset 0 0 0 5px #c3ebe931,0 3px 10px #0f233c33}
+#move-pad .dial:before{content:'';position:absolute;inset:21%;border:1px solid #d7ffff55;border-radius:50%}
+#move-pad .dial svg{position:absolute;inset:5% auto auto;transform-origin:center 250%;width:18%;height:18%;filter:drop-shadow(0 1px 1px #153245);stroke-width:2.35}
+#move-pad .dial svg:first-child{color:#ffda7f}
+#move-pad .dial svg:nth-child(2){transform:rotate(90deg)}
+#move-pad .dial svg:nth-child(3){transform:rotate(180deg)}
+#move-pad .dial svg:nth-child(4){transform:rotate(270deg)}
+#move-pad .thumb{width:42%;height:42%;background:linear-gradient(145deg,#e2fff8f2,#74cacddd);border:1.5px solid #edfffc;box-shadow:0 3px 8px #00112766,0 0 0 3px #153b4b88,inset 0 -3px 0 #29738459;transition:transform .13s ease-out}
+#move-pad .thumb i{width:52%;height:52%;border:1px solid #28708054;border-radius:50%;box-shadow:0 1px 0 #e8fff8ad,inset 0 1px 4px #1d7e8526}
+#move-pad.held .thumb{transition:none;background:linear-gradient(#fff1bd,#ffbf57);border-color:#fff1ad}
+#move-pad.held .dial{border-color:#fff4c6}
+#touch-hud .disc,.touch #interaction button{
+  position:fixed;right:var(--action-x);bottom:var(--action-y);width:var(--main);height:var(--main);padding:0;min-width:0;box-sizing:border-box;
+  display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;font-size:13px;line-height:16px;font-weight:650;border-radius:50%;
+  transition:transform .1s ease-out;
+}
+#touch-hud .disc svg,.touch #interaction button svg{width:25px;height:25px;display:block;stroke-width:2.1}
+#touch-hud #idle-hand{opacity:.66;pointer-events:none}
+.touch #interaction:not([hidden]){position:static;transform:none;padding:0;background:none;border:none;animation:none;backdrop-filter:none;box-shadow:none;min-height:0;width:auto}
+.touch #interaction img,.touch #interaction kbd,.touch #interaction button:before{display:none}
+.touch #interaction [role=status]{position:fixed;z-index:2;right:var(--right);bottom:calc(var(--action-y) + var(--main) + 16px);max-width:calc(100vw - var(--dial) - var(--left) - var(--right) - 28px);padding:7px 11px;border-radius:8px;text-align:right}
+.touch #interaction strong{font-size:14px;line-height:20px;color:#ffdf8f}
+.touch #interaction [role=status] span{color:#e6fbf8;font-size:12px;line-height:17px;margin-top:1px}
+.touch #interaction button{z-index:3;color:#12394c;background:linear-gradient(155deg,#fff0b0,#ffc45d 84%);border:1.5px solid #fff6bb;box-shadow:inset 0 -3px #d69235ab,0 0 0 3px #17394f91,0 0 0 4px #ffe396c9,0 4px 11px #11223a61}
+.touch #interaction button:disabled{opacity:.87;background:var(--hud-bg);color:#dcf4f4;border:var(--hud-line);box-shadow:var(--hud-shadow)}
+.touch #interaction button:enabled:active,.touch #interaction button.pressed,#touch-hud .disc:active,#brake-key.held{transform:scale(.92)}
+#touch-hud #bell-key{right:calc(var(--action-x) + var(--main) + 12px);height:54px;width:54px;color:#ffdf8b}
+#bell-key svg{width:22px;height:22px}
+#touch-hud #brake-key{color:#fff8ee;background:linear-gradient(145deg,#aa4f47ea,#742f40ed);box-shadow:0 0 0 3px #142c3f94,0 0 0 4px #ffbd938a,inset 0 -3px #5520347a;border:1px solid #ffd6bd}
+#touch-hud #brake-key.held{background:#d94e38}
+.touch:is([data-control=bike],[data-control=driver]) #interaction button{bottom:calc(var(--action-y) + var(--main) + 13px);width:56px;height:56px;right:calc(var(--action-x) + 3px);font-size:12px;gap:1px;color:#fff1c4;background:var(--hud-bg);border:var(--hud-line);box-shadow:var(--hud-shadow)}
+.touch:is([data-control=bike],[data-control=driver]) #interaction button svg{width:19px;height:19px}
+.touch:is([data-control=bike],[data-control=driver],[data-control=passenger]) #interaction [role=status]{top:calc(var(--top) + 58px);left:var(--left);right:auto;bottom:auto;text-align:left;max-width:none}
+.touch #chat:not([hidden]){bottom:max(var(--base),var(--keyboard,0px) + 8px);gap:7px;padding:6px 6px 6px 12px}
+.touch #chat #end-chat{display:flex;min-width:38px;background:none;color:#d5f3ed}
+.touch #notice{top:calc(var(--top) + 61px)}
+@media (orientation:landscape) and (min-width:540px){
+  .touch #interaction:not([hidden]) [role=status]{left:50%;top:auto;bottom:var(--base);right:auto;transform:translateX(-50%);text-align:center;max-width:calc(100vw - 370px - env(safe-area-inset-left) - env(safe-area-inset-right));width:max-content}
+  body.touch{--left:max(24px,env(safe-area-inset-left) + 10px);--right:max(24px,env(safe-area-inset-right) + 10px)}
+}
+@media (max-width:359px),(max-height:390px){
+  body.touch{--main:65px;--dial:103px;--base:max(13px,env(safe-area-inset-bottom) + 6px)}
+  #touch-hud #bell-key{width:48px;height:48px}
+}
+@media (prefers-reduced-motion:reduce){#move-pad .thumb,#touch-hud .disc,.touch #interaction button{transition:none}}
 </style>
 <!-- The MIT License
 
@@ -132,8 +202,33 @@ THE SOFTWARE.
 </div>
 <form id="chat" hidden lang="zh-CN" autocomplete="off">
   <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg><input id="line" aria-label="聊天内容" placeholder="说点什么…" maxlength="160" enterkeyhint="send" autocomplete="off"><button type="submit" title="发送" aria-label="发送"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z"/><path d="M6 12h16"/></svg></button>
+  <button id="end-chat" type="button" title="关闭聊天" aria-label="关闭聊天"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
 </form>
 <div id="notice" role="status" lang="zh-CN" hidden></div>
+<div id="touch-hud" lang="zh-CN" hidden>
+  <button id="say-key" class="glass" type="button" aria-label="聊天" title="聊天"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M8 12h.01"/><path d="M12 12h.01"/><path d="M16 12h.01"/></svg></button>
+  <div id="view-tools" class="glass" role="group" aria-label="视角与声音">
+    <button type="button" id="view-key" aria-label="模型全景" title="模型全景"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4"/><path d="M4 13h4"/></svg></button>
+    <button type="button" id="center-key" aria-label="镜头复位" title="镜头复位"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button type="button" id="sound-key" aria-label="静音" title="静音"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></svg></button>
+  </div>
+  <div id="move-pad" role="group" aria-label="移动摇杆">
+    <div class="dial"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg></div>
+    <div class="thumb"><i></i></div>
+  </div>
+  <div id="drive-actions" hidden>
+    <button type="button" id="bell-key" class="disc" title="车铃" aria-label="车铃"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/></svg><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/></svg></button>
+    <button type="button" id="brake-key" class="disc" title="刹车"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="10" x2="10" y1="15" y2="9"/><line x1="14" x2="14" y1="15" y2="9"/></svg><span>刹车</span></button>
+  </div>
+  <div id="idle-hand" class="disc" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg><span>互动</span></div>
+  <div id="action-icons" hidden>
+    <i data-action="door"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20H2"/><path d="M11 4.562v16.157a1 1 0 0 0 1.242.97L19 20V5.562a2 2 0 0 0-1.515-1.94l-4-1A2 2 0 0 0 11 4.561z"/><path d="M11 4H8a2 2 0 0 0-2 2v14"/><path d="M14 12h.01"/><path d="M22 20h-3"/></svg></i><i data-action="umbrella"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13v7a2 2 0 0 0 4 0"/><path d="M12 2v2"/><path d="M20.992 13a1 1 0 0 0 .97-1.274 10.284 10.284 0 0 0-19.923 0A1 1 0 0 0 3 13z"/></svg></i>
+    <i data-action="bike"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg></i><i data-action="cart"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8"/><path d="M7 14h.01"/><path d="M17 14h.01"/><rect width="18" height="8" x="3" y="10" rx="2"/><path d="M5 18v2"/><path d="M19 18v2"/></svg></i>
+    <i data-action="machine"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 8 1.75 12.28a2 2 0 0 0 2 1.72h4.54a2 2 0 0 0 2-1.72L18 8"/><path d="M5 8h14"/><path d="M7 15a6.47 6.47 0 0 1 5 0 6.47 6.47 0 0 0 5 0"/><path d="m12 8 1-6h2"/></svg></i><i data-action="bin"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></i>
+    <i data-action="rack"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 11-1 9"/><path d="m19 11-4-7"/><path d="M2 11h20"/><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4"/><path d="M4.5 15.5h15"/><path d="m5 11 4-7"/><path d="m9 11 1 9"/></svg></i><i data-action="till"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 16H8"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/></svg></i>
+    <i data-action="leave"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg></i><i data-action="sit"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3"/><path d="M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"/><path d="M5 18v2"/><path d="M19 18v2"/></svg></i>
+  </div>
+</div>
 <!-- ISC License
 
 Copyright (c) 2026 Lucide Icons and Contributors
@@ -1866,7 +1961,7 @@ const foley=(()=>{
       rustle(o,hz*1.9,hz,.074,.047*outside);pulse(o,hz*.74,hz,.073,.014*outside);
     }
   }
-  return {enable,update,play,toggle(){muted=!muted;volume();}};
+  return {enable,update,play,get muted(){return muted},toggle(){muted=!muted;volume();}};
 })();
 
 const p={x:entryX,z:4.18,angle:.35,facing:.35,ground:0,floor:0,walk:0,stride:0,dist:.273,inside:false,awning:false,reach:0,
@@ -2348,12 +2443,18 @@ const netGame=(()=>{
     clearTimeout(tip);notice.hidden=false;notice.textContent=text;tip=setTimeout(()=>notice.hidden=true,2050);
   }
   function send(obj){if(socket?.readyState===1&&socket.bufferedAmount<16384)socket.send(JSON.stringify(obj));}
+  let lastStick=null;
   function input(){
     if(!world)return;
-    const bits=blocked()?0:buttons.reduce((mask,k,i)=>mask|(keys.has(k)?1<<i:0),0),now=performance.now();
-    if(bits===lastKeys&&now-lastInput<160&&(!bits||p.riding||abs(lastYaw-pose.a)<.005||now-lastInput<45))return;
-    lastInput=now;lastKeys=bits;lastYaw=pose.a;
-    send({type:'input',keys:bits,yaw:pose.a%TAU});
+    const bits=blocked()?0:buttons.reduce((mask,k,i)=>mask|(keys.has(k)?1<<i:0),touchHUD.braking?16:0);
+    const stick=blocked()?null:touchHUD.stick,now=performance.now(),elapsed=now-lastInput;
+    // Deliver releases immediately. Coalesce high-frequency touch moves, not key changes.
+    if(bits===lastKeys&&!!stick===!!lastStick&&elapsed<160){
+      const changed=stick&&(lastStick.x!==stick.x||lastStick.y!==stick.y);
+      if(elapsed<34||(!changed&&(!(bits||stick)||p.riding||abs(lastYaw-pose.a)<.005)))return;
+    }
+    lastInput=now;lastKeys=bits;lastYaw=pose.a;lastStick=stick;
+    send({type:'input',keys:bits,yaw:pose.a%TAU,stick:stick||undefined});
   }
   function use(id,target=proximity()){
     if(blocked()||!target)return;
@@ -2364,6 +2465,12 @@ const netGame=(()=>{
   function closeChat(){
     line.value='';chat.hidden=true;composing=false;canvas.focus({preventScroll:true});
   }
+  function openChat(){
+    if(blocked())return;
+    clearCommands();chat.hidden=false;line.oninput();line.focus({preventScroll:true});updatePrompt(null);
+  }
+  $('end-chat').onclick=closeChat;
+  $('say-key').onclick=openChat;
   function submit(){
     const text=line.value.trim();
     if(Array.from(text).length>80){toast('每条消息最多 80 个字');return;}
@@ -2384,7 +2491,7 @@ const netGame=(()=>{
     if(e.key!=='Enter'||e.ctrlKey||e.altKey||e.metaKey)return;
     e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
     if(!chat.hidden){submit();return;}
-    clearCommands();chat.hidden=false;line.oninput();line.focus({preventScroll:true});updatePrompt(null);
+    openChat();
   },true);
 
   // Keep geometry and face maps shared. Only the local transforms and shadow are per rig.
@@ -2442,6 +2549,7 @@ const netGame=(()=>{
       const riding=!!vehicle,a=actors.get(q.ID)||add(q,riding),s=a.state,b=a.b;
       a.q=q;
       if(s.riding!==riding||s.vehicle&&vehicle&&s.vehicle!==vehicle){
+        if(a.mine)touchHUD.release();
         b.step.set(s.x,s.ground,s.z);b.startYaw=s.angle;b.follow=true;s.riding=riding;
         s.x=q.X;s.z=q.Z;s.angle=q.Angle;s.ground=floorAt(s.x,s.z);a.steps=a.water=0;
       }
@@ -2461,7 +2569,7 @@ const netGame=(()=>{
   function resetLobby(msg){
     clearTimeout(timeout);const old=socket;socket=null;old?.close();
     for(const [id,a]of actors)remove(id,a);
-    me=0;world=null;keys.clear();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
+    me=0;world=null;clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
     waiting(false);issue.textContent=msg;composing=false;
     Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,inside:false,awning:false,reach:0,riding:false,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
     p.seat=-1;p.vehicle=null;Object.assign(ride,{heading:-.94,blend:0,bank:0,speed:0,steer:0,phase:.43,spin:0,vehicle:null});
@@ -2554,6 +2662,99 @@ const netGame=(()=>{
     }
   }
   return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},step,labels,use,input};
+})();
+
+// A captured thumb belongs to its control, never to the camera's pinch gesture.
+const touchHUD=(()=>{
+  const el=id=>document.getElementById(id),root=el('touch-hud'),body=document.body;
+  const pad=el('move-pad'),thumb=pad.querySelector('.thumb'),brake=el('brake-key'),bell=el('bell-key');
+  const view=el('view-key'),sound=el('sound-key'),drive=el('drive-actions'),idle=el('idle-hand');
+  const icons=new Map([...el('action-icons').children].map(n=>[n.dataset.action,n.firstElementChild]));
+  const coarse=matchMedia('(pointer:coarse)');
+  let enabled=coarse.matches,moveId=null,brakeId=null,stick=null,cx,cy,range,mode='',glyph='';
+  function setTouch(active){
+    enabled=active;body.classList.toggle('touch',active);
+    if(!active)release();
+  }
+  setTouch(enabled);
+  coarse.addEventListener('change',()=>setTouch(coarse.matches));
+  addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!enabled)setTouch(true)},true);
+  function move(e){
+    if(e.pointerId!==moveId)return;
+    const dx=(e.clientX-cx)/range,dy=(e.clientY-cy)/range,d=Math.hypot(dx,dy),k=1/max(1,d);
+    const x=dx*k,y=dy*k;
+    thumb.style.transform=`translate3d(${x*range}px,${y*range}px,0)`;
+    const axis=q=>Math.sign(q)*Math.round(100*clamp((abs(q)-.135)/.84,0,1))/100;
+    const sx=axis(x),sy=axis(y);
+    stick=sx||sy?{x:sx,y:sy}:null;
+    netGame.input();
+  }
+  pad.onpointerdown=e=>{
+    if(moveId!==null||netGame.blocked||overview||e.button!==0)return;
+    e.preventDefault();foley.enable();moveId=e.pointerId;pad.setPointerCapture(moveId);
+    const rect=pad.getBoundingClientRect();cx=rect.left+rect.width/2;cy=rect.top+rect.height/2;range=rect.width*.337;
+    pad.classList.add('held');move(e);
+  };
+  pad.onpointermove=move;
+  brake.onpointerdown=e=>{
+    if(brakeId!==null||netGame.blocked||drive.hidden||e.button!==0)return;
+    e.preventDefault();brakeId=e.pointerId;brake.setPointerCapture(brakeId);
+    brake.classList.add('held');netGame.input();
+  };
+  function release(e){
+    let changed=false;
+    if(moveId!==null&&(!e||e.pointerId===moveId)){
+      moveId=null;stick=null;changed=true;pad.classList.remove('held');thumb.style.transform='';
+    }
+    if(brakeId!==null&&(!e||e.pointerId===brakeId)){
+      brakeId=null;changed=true;brake.classList.remove('held');
+    }
+    if(changed)netGame.input();
+  }
+  for(const event of ['pointerup','pointercancel','lostpointercapture']){
+    pad.addEventListener(event,release);brake.addEventListener(event,release);
+  }
+  addEventListener('resize',()=>release());
+  root.oncontextmenu=e=>e.preventDefault();
+  root.addEventListener('pointerdown',()=>foley.enable());
+  view.onclick=toggleOverview;el('center-key').onclick=reset;
+  bell.onclick=ringBike;sound.onclick=()=>{foley.toggle();updateSound()};
+  function updateSound(){iconButton(sound,foley.muted,foley.muted?'恢复声音':'静音')}
+  function iconButton(button,on,label){
+    if(button.title===label)return;
+    button.title=label;button.setAttribute('aria-label',label);button.classList.toggle('alternate',on);
+  }
+  function update(target){
+    const hidden=!enabled||netGame.blocked;
+    if(hidden!==root.hidden)root.hidden=hidden;
+    if(hidden)return;
+    const driver=p.vehicle===tour&&p.seat===0,passenger=p.vehicle===tour&&!driver;
+    const next=overview?'overview':passenger?'passenger':driver?'driver':p.riding?'bike':'foot';
+    if(next!==mode){
+      mode=next;body.dataset.control=mode;
+      pad.hidden=overview||passenger;drive.hidden=overview||!p.riding||passenger;
+      pad.setAttribute('aria-label',p.riding?'方向与油门':'移动摇杆');
+      iconButton(bell,driver,driver?'鸣笛':'车铃');
+      iconButton(view,overview,overview?'返回角色':'模型全景');
+    }
+    updateSound();
+    const hideHand=!!target||overview;
+    if(idle.hidden!==hideHand)idle.hidden=hideHand;
+    const action=p.riding?'leave':target===tour&&tour.seats[0]?'sit':target?.id;
+    if(action&&action!==glyph){
+      icons.get(glyph)?.remove();useButton.prepend(icons.get(action));glyph=action;
+    }
+  }
+  // Keep the composer just above the on-screen keyboard on browsers that only
+  // resize the visual viewport. Do not push the 3D camera or the scene around.
+  function keyboard(){
+    const vv=window.visualViewport;
+    if(!vv||!enabled)return;
+    body.style.setProperty('--keyboard',max(0,innerHeight-vv.height-vv.offsetTop)+'px');
+  }
+  window.visualViewport?.addEventListener('resize',keyboard);
+  window.visualViewport?.addEventListener('scroll',keyboard);
+  return {get stick(){return stick},get braking(){return brakeId!==null},release,update};
 })();
 
 const corners=[];
@@ -2660,6 +2861,7 @@ for(const k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEven
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode===1?.041:.00136),-.51,.51)),e.clientX,e.clientY);},{passive:false});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 function reset(){goal=home();ride.follow=true;pose.a=goal.a+Math.atan2(sin(pose.a-goal.a),cos(pose.a-goal.a));}
+function toggleOverview(){clearCommands();overview=!overview;pose=home();goal=home();dirty=true;}
 canvas.addEventListener('dblclick',reset);
 const commands=new Set(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyB','Space','KeyV','KeyM','Home','Digit0']);
 addEventListener('keydown',e=>{
@@ -2667,7 +2869,7 @@ addEventListener('keydown',e=>{
   if(!commands.has(e.code)||e.metaKey||e.altKey||e.ctrlKey)return;
   e.preventDefault();if(e.repeat)return;
   foley.enable();
-  if(e.code==='KeyV'){overview=!overview;pose=home();goal=home();dirty=true;}
+  if(e.code==='KeyV')toggleOverview();
   else if(e.code==='KeyM')foley.toggle();
   else if(e.code==='KeyE')interact();
   else if(e.code==='KeyB')ringBike();
@@ -2678,7 +2880,7 @@ addEventListener('keydown',e=>{
   netGame?.input();
 });
 addEventListener('keyup',e=>{if(keys.delete(e.code))netGame?.input();});
-function clearCommands(){keys.clear();contact.clear();p.vx=p.vz=p.speed=ride.speed=ride.steer=0;netGame?.input();}
+function clearCommands(){keys.clear();contact.clear();touchHUD.release();p.vx=p.vz=p.speed=ride.speed=ride.steer=0;netGame?.input();}
 addEventListener('blur',clearCommands);
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{dirty=true;last=performance.now();clearCommands();});
@@ -2762,7 +2964,8 @@ function render(now){
   }
   renderer.setRenderTarget(null);renderer.render(film,screenCam);
   renderer.autoClear=false;weather.visible=true;renderer.render(weather,cam);renderer.autoClear=true;
-  updatePrompt(overview||netGame?.blocked?null:proximity());
+  const nearby=overview||netGame?.blocked?null:proximity();
+  updatePrompt(nearby);touchHUD.update(nearby);
   netGame?.labels();
   if(stale){canvas.dataset.ready='1';stale=false;}
 }

@@ -102,6 +102,7 @@ for(const k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEven
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode===1?.041:.00136),-.51,.51)),e.clientX,e.clientY);},{passive:false});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 function reset(){goal=home();ride.follow=true;pose.a=goal.a+Math.atan2(sin(pose.a-goal.a),cos(pose.a-goal.a));}
+function toggleOverview(){clearCommands();overview=!overview;pose=home();goal=home();dirty=true;}
 canvas.addEventListener('dblclick',reset);
 const commands=new Set(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyB','Space','KeyV','KeyM','Home','Digit0']);
 addEventListener('keydown',e=>{
@@ -109,7 +110,7 @@ addEventListener('keydown',e=>{
   if(!commands.has(e.code)||e.metaKey||e.altKey||e.ctrlKey)return;
   e.preventDefault();if(e.repeat)return;
   foley.enable();
-  if(e.code==='KeyV'){overview=!overview;pose=home();goal=home();dirty=true;}
+  if(e.code==='KeyV')toggleOverview();
   else if(e.code==='KeyM')foley.toggle();
   else if(e.code==='KeyE')interact();
   else if(e.code==='KeyB')ringBike();
@@ -120,7 +121,7 @@ addEventListener('keydown',e=>{
   netGame?.input();
 });
 addEventListener('keyup',e=>{if(keys.delete(e.code))netGame?.input();});
-function clearCommands(){keys.clear();contact.clear();p.vx=p.vz=p.speed=ride.speed=ride.steer=0;netGame?.input();}
+function clearCommands(){keys.clear();contact.clear();touchHUD.release();p.vx=p.vz=p.speed=ride.speed=ride.steer=0;netGame?.input();}
 addEventListener('blur',clearCommands);
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{dirty=true;last=performance.now();clearCommands();});
@@ -204,7 +205,8 @@ function render(now){
   }
   renderer.setRenderTarget(null);renderer.render(film,screenCam);
   renderer.autoClear=false;weather.visible=true;renderer.render(weather,cam);renderer.autoClear=true;
-  updatePrompt(overview||netGame?.blocked?null:proximity());
+  const nearby=overview||netGame?.blocked?null:proximity();
+  updatePrompt(nearby);touchHUD.update(nearby);
   netGame?.labels();
   if(stale){canvas.dataset.ready='1';stale=false;}
 }

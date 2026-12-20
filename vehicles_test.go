@@ -6,6 +6,66 @@ import (
 	"testing"
 )
 
+func TestTouchInput(t *testing.T) {
+	w := fresh()
+	p, _ := w.join("touch")
+	input := func(x, y float64) { w.apply(p, command{Type: "input", Stick: &stickInput{x, y}}) }
+	tick := func(n int) {
+		for i := 0; i < n; i++ {
+			w.step()
+		}
+	}
+	input(2, 0)
+	tick(5)
+	if p.stick != nil {
+		t.Fatal("unbounded input")
+	}
+	input(.5, 0)
+	tick(40)
+	if math.Abs(p.vx-1.0495) > .01 || p.vz != 0 {
+		t.Fatal("walking speed", p.vx, p.vz)
+	}
+	input(1, 1)
+	tick(40)
+	if math.Hypot(p.vx, p.vz) > 2.1 {
+		t.Fatal("diagonal boost")
+	}
+	tick(60)
+	if p.stick != nil || math.Hypot(p.vx, p.vz) > .001 {
+		t.Fatal("input timeout")
+	}
+	p.X, p.Z = 4.5, -.87
+	if msg := w.use(p, "cart"); msg != "" {
+		t.Fatal(msg)
+	}
+	input(-.25, -.25)
+	tick(50)
+	if w.Cart.Steer < .23 || w.Cart.Speed != 4.35*.25 {
+		t.Fatal("cart axes", w.Cart)
+	}
+	w.apply(p, command{Type: "input", Keys: brake})
+	tick(15)
+	if w.Cart.Speed != 0 || p.stick != nil {
+		t.Fatal("braking")
+	}
+	w.leave(p)
+	p, _ = w.join("bike")
+	p.X, p.Z = 1.22, 2.2
+	if msg := w.use(p, "bike"); msg != "" {
+		t.Fatal(msg)
+	}
+	input(.22, -.33)
+	tick(50)
+	if w.Bikes[0].Steer > -.2 || math.Abs(w.Bikes[0].Speed-3.55*.33) > .001 {
+		t.Fatal("bike axes", w.Bikes[0])
+	}
+	w.apply(p, command{Type: "input"})
+	tick(50)
+	if w.Bikes[0].Speed != 0 {
+		t.Fatal("stick release")
+	}
+}
+
 func TestFleet(t *testing.T) {
 	w := fresh()
 	var players [9]*player

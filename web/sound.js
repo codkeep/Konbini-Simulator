@@ -119,5 +119,5 @@ const foley=(()=>{
       rustle(o,hz*1.9,hz,.074,.047*outside);pulse(o,hz*.74,hz,.073,.014*outside);
     }
   }
-  return {enable,update,play,toggle(){muted=!muted;volume();}};
+  return {enable,update,play,get muted(){return muted},toggle(){muted=!muted;volume();}};
 })();

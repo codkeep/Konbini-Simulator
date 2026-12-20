@@ -11,20 +11,20 @@ const imports = {
   'three': pack(text(three+'build/three.module.min.js').replaceAll('./three.core.min.js','three/core'))
 };
 const online=true;
-const modules=['scene','print','ground','shop','street',...(online?['fleet']:[]),'garden','weather','actor','sound','play','ride','prompt',...(online?['online']:[]),'viewer'];
+const modules=['scene','print','ground','shop','street',...(online?['fleet']:[]),'garden','weather','actor','sound','play','ride','prompt',...(online?['online','touch']:[]),'viewer'];
 const app = (online?'':'const netGame=null;\n')+modules.map(s=>text(s+'.js')).join('\n');
 let lobby='';
 if(online){
   const dir=path.resolve('node_modules/lucide');
   const icons=require(dir);
-  lobby=text('lobby.html').replace(/\{\{(\w+)\}\}/g,(_,key)=>`<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icons[key].map(([tag,props])=>`<${tag} ${Object.entries(props).map(([k,v])=>`${k}="${v}"`).join(' ')}/>`).join('')}</svg>`);
+  lobby=(text('lobby.html')+text('touch.html')).replace(/\{\{(\w+)\}\}/g,(_,key)=>`<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icons[key].map(([tag,props])=>`<${tag} ${Object.entries(props).map(([k,v])=>`${k}="${v}"`).join(' ')}/>`).join('')}</svg>`);
   lobby+=`<!-- ${text(dir+'/LICENSE')} -->`;
 }
 const html = `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>${online?'月见便利店 · 雨夜街角':'月見マート ・ 雨の帰り道'}</title><link rel="icon" href="data:,">
 <style>*{margin:0;padding:0}html,body,canvas{width:100%;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none;user-select:none}body{background:#101630}canvas{display:block;cursor:grab;outline:0}canvas:active{cursor:grabbing}
-${text('prompt.css')}${online?text('lobby.css'):''}</style>
+${text('prompt.css')}${online?text('lobby.css')+text('touch.css'):''}</style>
 <!-- ${text(three+'LICENSE')} -->
 <script type="importmap">${JSON.stringify({imports})}</script></head><body>
 <canvas tabindex="0" aria-label="雨の夜、街角の月見マート"></canvas>

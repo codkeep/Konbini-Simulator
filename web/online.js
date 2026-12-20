@@ -22,12 +22,18 @@ const netGame=(()=>{
     clearTimeout(tip);notice.hidden=false;notice.textContent=text;tip=setTimeout(()=>notice.hidden=true,2050);
   }
   function send(obj){if(socket?.readyState===1&&socket.bufferedAmount<16384)socket.send(JSON.stringify(obj));}
+  let lastStick=null;
   function input(){
     if(!world)return;
-    const bits=blocked()?0:buttons.reduce((mask,k,i)=>mask|(keys.has(k)?1<<i:0),0),now=performance.now();
-    if(bits===lastKeys&&now-lastInput<160&&(!bits||p.riding||abs(lastYaw-pose.a)<.005||now-lastInput<45))return;
-    lastInput=now;lastKeys=bits;lastYaw=pose.a;
-    send({type:'input',keys:bits,yaw:pose.a%TAU});
+    const bits=blocked()?0:buttons.reduce((mask,k,i)=>mask|(keys.has(k)?1<<i:0),touchHUD.braking?16:0);
+    const stick=blocked()?null:touchHUD.stick,now=performance.now(),elapsed=now-lastInput;
+    // Deliver releases immediately. Coalesce high-frequency touch moves, not key changes.
+    if(bits===lastKeys&&!!stick===!!lastStick&&elapsed<160){
+      const changed=stick&&(lastStick.x!==stick.x||lastStick.y!==stick.y);
+      if(elapsed<34||(!changed&&(!(bits||stick)||p.riding||abs(lastYaw-pose.a)<.005)))return;
+    }
+    lastInput=now;lastKeys=bits;lastYaw=pose.a;lastStick=stick;
+    send({type:'input',keys:bits,yaw:pose.a%TAU,stick:stick||undefined});
   }
   function use(id,target=proximity()){
     if(blocked()||!target)return;
@@ -38,6 +44,12 @@ const netGame=(()=>{
   function closeChat(){
     line.value='';chat.hidden=true;composing=false;canvas.focus({preventScroll:true});
   }
+  function openChat(){
+    if(blocked())return;
+    clearCommands();chat.hidden=false;line.oninput();line.focus({preventScroll:true});updatePrompt(null);
+  }
+  $('end-chat').onclick=closeChat;
+  $('say-key').onclick=openChat;
   function submit(){
     const text=line.value.trim();
     if(Array.from(text).length>80){toast('每条消息最多 80 个字');return;}
@@ -58,7 +70,7 @@ const netGame=(()=>{
     if(e.key!=='Enter'||e.ctrlKey||e.altKey||e.metaKey)return;
     e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
     if(!chat.hidden){submit();return;}
-    clearCommands();chat.hidden=false;line.oninput();line.focus({preventScroll:true});updatePrompt(null);
+    openChat();
   },true);
 
   // Keep geometry and face maps shared. Only the local transforms and shadow are per rig.
@@ -116,6 +128,7 @@ const netGame=(()=>{
       const riding=!!vehicle,a=actors.get(q.ID)||add(q,riding),s=a.state,b=a.b;
       a.q=q;
       if(s.riding!==riding||s.vehicle&&vehicle&&s.vehicle!==vehicle){
+        if(a.mine)touchHUD.release();
         b.step.set(s.x,s.ground,s.z);b.startYaw=s.angle;b.follow=true;s.riding=riding;
         s.x=q.X;s.z=q.Z;s.angle=q.Angle;s.ground=floorAt(s.x,s.z);a.steps=a.water=0;
       }
@@ -135,7 +148,7 @@ const netGame=(()=>{
   function resetLobby(msg){
     clearTimeout(timeout);const old=socket;socket=null;old?.close();
     for(const [id,a]of actors)remove(id,a);
-    me=0;world=null;keys.clear();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
+    me=0;world=null;clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
     waiting(false);issue.textContent=msg;composing=false;
     Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,inside:false,awning:false,reach:0,riding:false,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
     p.seat=-1;p.vehicle=null;Object.assign(ride,{heading:-.94,blend:0,bank:0,speed:0,steer:0,phase:.43,spin:0,vehicle:null});

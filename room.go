@@ -17,6 +17,7 @@ type player struct {
 	Chat                                   string `json:",omitempty"`
 	Until                                  int64  `json:",omitempty"`
 	keys                                   int
+	stick                                  *stickInput
 	facing, yaw, vx, vz                    float64
 	lastInput, chatAfter, bellAfter        int64
 }
@@ -39,6 +40,17 @@ type command struct {
 	Type, Name, Text, Target string
 	Keys, Vehicle            int
 	Yaw                      float64
+	Stick                    *stickInput `json:",omitempty"`
+}
+
+// Screen-relative axes, positive right and down. Never trust client magnitude.
+type stickInput struct{ X, Y float64 }
+
+func (p *player) axes() (float64, float64) {
+	if p.stick != nil {
+		return p.stick.X, p.stick.Y
+	}
+	return axis(p.keys, right, left), axis(p.keys, back, forward)
 }
 
 func fresh() *world {
@@ -157,6 +169,7 @@ func (w *world) step() {
 	for _, p := range w.Players {
 		if w.Tick-p.lastInput > 65 {
 			p.keys = 0
+			p.stick = nil
 		}
 		if p.Until != 0 && w.Tick >= p.Until {
 			p.Chat = ""
@@ -192,7 +205,10 @@ func (w *world) apply(p *player, m command) string {
 				w.sound("stop", p.X, p.Z)
 			}
 		}
-		p.keys = m.Keys
+		if m.Stick != nil && (math.Abs(m.Stick.X) > 1 || math.Abs(m.Stick.Y) > 1) {
+			return ""
+		}
+		p.keys, p.stick = m.Keys, m.Stick
 		p.yaw = m.Yaw
 		p.lastInput = w.Tick
 	case "chat":

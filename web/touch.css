@@ -1,0 +1,70 @@
+#touch-hud[hidden],#touch-hud [hidden],#touch-hud .disc[hidden],#chat #end-chat,#interaction button svg{display:none}
+body.touch{
+  --left:max(17px,env(safe-area-inset-left) + 9px);--right:max(17px,env(safe-area-inset-right) + 9px);
+  --top:max(13px,env(safe-area-inset-top) + 7px);--base:max(19px,env(safe-area-inset-bottom) + 11px);
+  --dial:clamp(110px,31vmin,138px);--main:74px;--action-x:calc(var(--right) + 7px);
+  --action-y:calc(var(--base) + (var(--dial) - var(--main)) / 2);
+  --hud-line:1px solid #c5f9f794;--hud-bg:linear-gradient(137deg,#123c4fd9,#10233ad6);
+  --hud-shadow:inset 0 1px #efffff29,0 3px 9px #05162c45;
+  -webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;
+}
+#touch-hud{position:fixed;inset:0;z-index:3;pointer-events:none;color:#edfffa;font:600 13px/1.25 'Microsoft YaHei UI','PingFang SC',sans-serif}
+#touch-hud button,#move-pad,body.touch #interaction button{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+#touch-hud button{position:absolute;background:none;outline-offset:3px;color:inherit;font:inherit;border:0;display:grid;place-items:center;box-sizing:border-box}
+#touch-hud .glass,#touch-hud .disc,.touch #interaction [role=status]{background:var(--hud-bg);box-shadow:var(--hud-shadow);border:var(--hud-line);backdrop-filter:blur(7px)}
+#touch-hud .glass{position:absolute;top:var(--top);border-radius:24px;height:46px;display:flex;align-items:center}
+#touch-hud #say-key{left:var(--left);width:46px;justify-content:center;color:#ffdf8b}
+#say-key svg{width:23px;height:23px}
+#view-tools{right:var(--right);box-sizing:border-box}
+#view-tools button{position:relative;width:46px;height:44px;border-radius:50%}
+#view-tools button+button:after{content:'';position:absolute;height:16px;width:1px;left:0;background:#b1e0e457}
+#view-tools button.alternate{color:#ffda7c}
+#touch-hud button:not(.alternate) svg+svg,#touch-hud button.alternate svg:first-child{display:none}
+#touch-hud button:active:not(.disc){background-color:#4abfb955;color:#ffdf8b}
+#move-pad{position:absolute;left:var(--left);bottom:var(--base);width:var(--dial);height:var(--dial);display:grid;place-items:center;border-radius:50%}
+#move-pad .dial,#move-pad .thumb{position:absolute;border-radius:50%;display:grid;place-items:center;pointer-events:none;box-sizing:border-box}
+#move-pad .dial{inset:1px;background:radial-gradient(closest-side,#10223845 51%,#0c263c88 76%,#102a3fb8);border:1px solid #ccfaf68a;box-shadow:inset 0 0 0 4px #19344866,inset 0 0 0 5px #c3ebe931,0 3px 10px #0f233c33}
+#move-pad .dial:before{content:'';position:absolute;inset:21%;border:1px solid #d7ffff55;border-radius:50%}
+#move-pad .dial svg{position:absolute;inset:5% auto auto;transform-origin:center 250%;width:18%;height:18%;filter:drop-shadow(0 1px 1px #153245);stroke-width:2.35}
+#move-pad .dial svg:first-child{color:#ffda7f}
+#move-pad .dial svg:nth-child(2){transform:rotate(90deg)}
+#move-pad .dial svg:nth-child(3){transform:rotate(180deg)}
+#move-pad .dial svg:nth-child(4){transform:rotate(270deg)}
+#move-pad .thumb{width:42%;height:42%;background:linear-gradient(145deg,#e2fff8f2,#74cacddd);border:1.5px solid #edfffc;box-shadow:0 3px 8px #00112766,0 0 0 3px #153b4b88,inset 0 -3px 0 #29738459;transition:transform .13s ease-out}
+#move-pad .thumb i{width:52%;height:52%;border:1px solid #28708054;border-radius:50%;box-shadow:0 1px 0 #e8fff8ad,inset 0 1px 4px #1d7e8526}
+#move-pad.held .thumb{transition:none;background:linear-gradient(#fff1bd,#ffbf57);border-color:#fff1ad}
+#move-pad.held .dial{border-color:#fff4c6}
+#touch-hud .disc,.touch #interaction button{
+  position:fixed;right:var(--action-x);bottom:var(--action-y);width:var(--main);height:var(--main);padding:0;min-width:0;box-sizing:border-box;
+  display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;font-size:13px;line-height:16px;font-weight:650;border-radius:50%;
+  transition:transform .1s ease-out;
+}
+#touch-hud .disc svg,.touch #interaction button svg{width:25px;height:25px;display:block;stroke-width:2.1}
+#touch-hud #idle-hand{opacity:.66;pointer-events:none}
+.touch #interaction:not([hidden]){position:static;transform:none;padding:0;background:none;border:none;animation:none;backdrop-filter:none;box-shadow:none;min-height:0;width:auto}
+.touch #interaction img,.touch #interaction kbd,.touch #interaction button:before{display:none}
+.touch #interaction [role=status]{position:fixed;z-index:2;right:var(--right);bottom:calc(var(--action-y) + var(--main) + 16px);max-width:calc(100vw - var(--dial) - var(--left) - var(--right) - 28px);padding:7px 11px;border-radius:8px;text-align:right}
+.touch #interaction strong{font-size:14px;line-height:20px;color:#ffdf8f}
+.touch #interaction [role=status] span{color:#e6fbf8;font-size:12px;line-height:17px;margin-top:1px}
+.touch #interaction button{z-index:3;color:#12394c;background:linear-gradient(155deg,#fff0b0,#ffc45d 84%);border:1.5px solid #fff6bb;box-shadow:inset 0 -3px #d69235ab,0 0 0 3px #17394f91,0 0 0 4px #ffe396c9,0 4px 11px #11223a61}
+.touch #interaction button:disabled{opacity:.87;background:var(--hud-bg);color:#dcf4f4;border:var(--hud-line);box-shadow:var(--hud-shadow)}
+.touch #interaction button:enabled:active,.touch #interaction button.pressed,#touch-hud .disc:active,#brake-key.held{transform:scale(.92)}
+#touch-hud #bell-key{right:calc(var(--action-x) + var(--main) + 12px);height:54px;width:54px;color:#ffdf8b}
+#bell-key svg{width:22px;height:22px}
+#touch-hud #brake-key{color:#fff8ee;background:linear-gradient(145deg,#aa4f47ea,#742f40ed);box-shadow:0 0 0 3px #142c3f94,0 0 0 4px #ffbd938a,inset 0 -3px #5520347a;border:1px solid #ffd6bd}
+#touch-hud #brake-key.held{background:#d94e38}
+.touch:is([data-control=bike],[data-control=driver]) #interaction button{bottom:calc(var(--action-y) + var(--main) + 13px);width:56px;height:56px;right:calc(var(--action-x) + 3px);font-size:12px;gap:1px;color:#fff1c4;background:var(--hud-bg);border:var(--hud-line);box-shadow:var(--hud-shadow)}
+.touch:is([data-control=bike],[data-control=driver]) #interaction button svg{width:19px;height:19px}
+.touch:is([data-control=bike],[data-control=driver],[data-control=passenger]) #interaction [role=status]{top:calc(var(--top) + 58px);left:var(--left);right:auto;bottom:auto;text-align:left;max-width:none}
+.touch #chat:not([hidden]){bottom:max(var(--base),var(--keyboard,0px) + 8px);gap:7px;padding:6px 6px 6px 12px}
+.touch #chat #end-chat{display:flex;min-width:38px;background:none;color:#d5f3ed}
+.touch #notice{top:calc(var(--top) + 61px)}
+@media (orientation:landscape) and (min-width:540px){
+  .touch #interaction:not([hidden]) [role=status]{left:50%;top:auto;bottom:var(--base);right:auto;transform:translateX(-50%);text-align:center;max-width:calc(100vw - 370px - env(safe-area-inset-left) - env(safe-area-inset-right));width:max-content}
+  body.touch{--left:max(24px,env(safe-area-inset-left) + 10px);--right:max(24px,env(safe-area-inset-right) + 10px)}
+}
+@media (max-width:359px),(max-height:390px){
+  body.touch{--main:65px;--dial:103px;--base:max(13px,env(safe-area-inset-bottom) + 6px)}
+  #touch-hud #bell-key{width:48px;height:48px}
+}
+@media (prefers-reduced-motion:reduce){#move-pad .thumb,#touch-hud .disc,.touch #interaction button{transition:none}}

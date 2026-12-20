@@ -149,7 +149,7 @@ func (b *bicycle) release() { b.Owner = 0; b.Speed = 0; b.Steer = 0; b.Bank = 0 
 
 func (p *player) inside() bool { return p.X > -5.67 && p.X < 2.47 && p.Z < doorZ && p.Z > -5.231 }
 func (w *world) walk(p *player) {
-	strafe, move := axis(p.keys, right, left), axis(p.keys, back, forward)
+	strafe, move := p.axes()
 	speed := 2.099
 	if p.inside() {
 		speed = 1.64
@@ -188,10 +188,11 @@ func (w *world) walk(p *player) {
 	p.Stride += dist * math.Pi / .609
 }
 func (w *world) ride(p *player, b *bicycle) {
-	steer, throttle := axis(p.keys, left, right), axis(p.keys, forward, back)
+	xAxis, yAxis := p.axes()
+	steer, throttle := -xAxis, -yAxis
 	target := throttle * 1.43
 	if throttle > 0 {
-		target = 3.55
+		target = throttle * 3.55
 	}
 	acc := 3.25
 	switch {

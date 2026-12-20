@@ -141,10 +141,11 @@ func (w *world) cartClear(c shuttle) bool {
 }
 func (w *world) drive(p *player) {
 	c := &w.Cart
-	throttle := axis(p.keys, forward, back)
+	xAxis, yAxis := p.axes()
+	throttle := -yAxis
 	target, acc := throttle*1.65, 3.8
 	if throttle > 0 {
-		target = 4.35
+		target = throttle * 4.35
 	}
 	if c.Speed*target < 0 {
 		acc = 8
@@ -153,7 +154,7 @@ func (w *world) drive(p *player) {
 		target, acc = 0, 14
 	}
 	c.Speed += clamp(target-c.Speed, -acc*dt, acc*dt)
-	c.Steer += (axis(p.keys, left, right) - c.Steer) * ease(10)
+	c.Steer += (-xAxis - c.Steer) * ease(10)
 	if math.Abs(c.Steer) < .001 {
 		c.Steer = 0
 	}
