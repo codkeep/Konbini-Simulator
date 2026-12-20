@@ -4,6 +4,8 @@ process.chdir(__dirname);
 const text = file => fs.readFileSync(file,'utf8');
 const pack = s => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
 const three = 'node_modules/three/';
+const gameVersion = process.env.VERSION?.trim() || 'dev';
+if (!/^[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(gameVersion)) throw new Error('Invalid VERSION');
 const imports = {
   'three/capsule':pack(text(three+'examples/jsm/math/Capsule.js')),
   'three/octree':pack(text(three+'examples/jsm/math/Octree.js').replaceAll('../math/Capsule.js','three/capsule')),
@@ -11,14 +13,19 @@ const imports = {
   'three': pack(text(three+'build/three.module.min.js').replaceAll('./three.core.min.js','three/core'))
 };
 const online=true;
-const modules=['scene','print','ground','shop','street',...(online?['fleet']:[]),'garden','weather','actor','sound','play','ride','prompt',...(online?['zombies','online','touch']:[]),'viewer'];
+const modules=['scene','print','ground','shop','street',...(online?['fleet']:[]),'garden','weather','actor','sound','play','ride','prompt',...(online?['infected','zombies','online','touch']:[]),'viewer'];
 modules.splice(modules.indexOf('weather'),0,'district','weapons','city','motors');
-const app = 'const district='+JSON.stringify(JSON.parse(text('district.json')))+';\n'+modules.map(s=>text(s+'.js')).join('\n');
+modules.splice(modules.indexOf('online'),0,'suburbs','railway');
+const district=JSON.parse(text('district.json'));
+district.line=require('./railpath.cjs')(district);
+fs.writeFileSync('line.json',JSON.stringify(district.line)+'\n');
+const app = 'const district='+JSON.stringify(district)+';\n'+modules.map(s=>text(s+'.js')).join('\n');
 let lobby='';
 if(online){
   const dir=path.resolve('node_modules/lucide');
   const icons=require(dir);
-  lobby=(text('lobby.html')+text('touch.html')).replace(/\{\{(\w+)\}\}/g,(_,key)=>`<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icons[key].map(([tag,props])=>`<${tag} ${Object.entries(props).map(([k,v])=>`${k}="${v}"`).join(' ')}/>`).join('')}</svg>`);
+  const lobbySource=(text('lobby.html')+text('touch.html')).replaceAll('__GAME_VERSION__',gameVersion);
+  lobby=lobbySource.replace(/\{\{(\w+)\}\}/g,(_,key)=>`<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icons[key].map(([tag,props])=>`<${tag} ${Object.entries(props).map(([k,v])=>`${k}="${v}"`).join(' ')}/>`).join('')}</svg>`);
   lobby+=`<!-- ${text(dir+'/LICENSE')} -->`;
 }
 const html = `<!doctype html>

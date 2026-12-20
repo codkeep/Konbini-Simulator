@@ -1,10 +1,18 @@
 <div id="touch-hud" lang="zh-CN" hidden>
   <button id="say-key" class="glass" type="button" aria-label="聊天" title="聊天">{{MessageCircleMore}}</button>
-  <div id="view-tools" class="glass" role="group" aria-label="视角与声音">
-    <button type="button" id="view-key" aria-label="模型全景" title="模型全景">{{Box}}{{Footprints}}</button>
+  <div id="view-tools" class="glass" role="group" aria-label="视角、声音与游戏信息">
+    <button type="button" id="view-key" aria-label="切换第一人称，长按查看全景" title="切换第一人称，长按查看全景">{{Eye}}{{Footprints}}</button>
     <button type="button" id="center-key" aria-label="镜头复位" title="镜头复位">{{LocateFixed}}</button>
     <button type="button" id="sound-key" aria-label="静音" title="静音">{{Volume2}}{{VolumeX}}</button>
     <button type="button" id="fullscreen-key" aria-label="进入全屏" title="进入全屏" aria-pressed="false">{{Maximize}}{{Minimize}}</button>
+    <details id="touch-info">
+      <summary aria-label="游戏信息" title="游戏信息">{{Info}}</summary>
+      <div class="game-help-credit">
+        <div class="game-help-maker">{{Moon}}<b>CodKeep</b><span class="game-help-build">版本 __GAME_VERSION__</span></div>
+        <div class="game-help-meta"><span>制作方 QQ 群</span><span>289304672</span></div>
+        <a class="game-help-meta" href="https://game.codkeep.com" target="_blank" rel="noreferrer"><span>游戏入口</span><span>game.codkeep.com {{ArrowUpRight}}</span></a>
+      </div>
+    </details>
   </div>
   <div id="move-pad" role="group" aria-label="移动摇杆">
     <div class="dial">{{ChevronUp}}{{ChevronUp}}{{ChevronUp}}{{ChevronUp}}</div>
@@ -52,11 +60,16 @@
     <div class="game-help-line"><span class="game-help-key">Enter</span><span>打开聊天</span></div>
     <div class="game-help-line"><span class="game-help-key">Space</span><span>跳跃 / 驾驶时刹车</span></div>
     <div class="game-help-line"><span class="game-help-key">B</span><span>车铃 / 鸣笛</span></div>
+    <div class="game-help-line"><span class="game-help-key">T</span><span>切换第一 / 第三人称（含载具）</span></div>
     <div class="game-help-line"><span class="game-help-key">V · M</span><span>全景视角 / 静音</span></div>
     <div class="game-help-line"><span class="game-help-key">R · F</span><span>飞行器上升 / 下降</span></div>
     <div class="game-help-line"><span class="game-help-key">鼠标</span><span>移动转向 · 滚轮缩放</span></div>
     <div class="game-help-line"><span class="game-help-key">Esc</span><span>释放鼠标 · 点击画面锁定</span></div>
-    <p class="game-help-note">制作方 QQ 群 289304672</p>
+    <footer class="game-help-credit" aria-label="制作方信息">
+      <div class="game-help-maker">{{Moon}}<b>CodKeep</b><span class="game-help-build">版本 __GAME_VERSION__</span></div>
+      <div class="game-help-meta"><span>制作方 QQ 群</span><span>289304672</span></div>
+      <a class="game-help-meta" href="https://game.codkeep.com" target="_blank" rel="noreferrer"><span>游戏入口</span><span>game.codkeep.com {{ArrowUpRight}}</span></a>
+    </footer>
   </div>
 </aside>
 <button id="game-help-reopen" type="button" aria-label="展开游戏说明" hidden>说明</button>

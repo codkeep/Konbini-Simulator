@@ -13,6 +13,7 @@ type player struct {
 	X, Z, Angle, Walk, Stride, Reach, Lock float64
 	Crouching                              bool    `json:",omitempty"`
 	JumpY                                  float64 `json:",omitempty"`
+	JumpEnd                                int64   `json:",omitempty"`
 	Can, Basket, Paid                      bool
 	Deck                                   int    `json:",omitempty"`
 	Chat                                   string `json:",omitempty"`
@@ -37,6 +38,7 @@ type player struct {
 }
 type sound struct {
 	Kind            string
+	Voice           string `json:",omitempty"`
 	X, Z            float64
 	Y, Angle, Pitch float64 `json:",omitempty"`
 }
@@ -53,6 +55,7 @@ type world struct {
 	Players                []*player
 	Bikes                  [4]bicycle
 	Cart                   shuttle
+	Rail                   railwayState
 	Fleet                  []shuttle
 	Props                  []prop
 	Weapons                []groundWeapon
@@ -75,6 +78,7 @@ type command struct {
 	Yaw                      float64
 	Aim                      *float64    `json:",omitempty"`
 	Pitch                    *float64    `json:",omitempty"`
+	FirstPerson              bool        `json:",omitempty"`
 	Stick                    *stickInput `json:",omitempty"`
 	Tick                     int64
 }
@@ -99,6 +103,7 @@ func fresh() *world {
 	for i, s := range district.Fleet {
 		*w.at(i) = shuttle{X: s.X, Z: s.Z, index: i}
 	}
+	w.stepRailway()
 	w.initPhysics()
 	w.scatterWeapons()
 	w.initZombies()
@@ -237,6 +242,7 @@ func (w *world) inDoor() bool {
 }
 func (w *world) step() {
 	w.Tick++
+	w.stepRailway()
 	w.stepStreet()
 	if !w.Open && w.Door > 0 && w.inDoor() {
 		w.Open = true
@@ -336,7 +342,7 @@ func (w *world) apply(p *player, m command) string {
 		p.Until = w.Tick + 650
 		p.chatAfter = w.Tick + 55
 	case "attack":
-		return w.attackDirected(p, m.Aim, m.Pitch)
+		return w.attackDirected(p, m.Aim, m.Pitch, m.FirstPerson)
 	case "drop":
 		return w.dropWeapon(p)
 	case "use":
@@ -390,6 +396,12 @@ func (w *world) use(p *player, id string) string {
 	return w.useVehicle(p, id, 0)
 }
 func (w *world) useVehicle(p *player, id string, index int) string {
+	if id == "railLink" {
+		return w.railTransfer(p, index)
+	}
+	if id == "rail" {
+		return w.useRailway(p, index)
+	}
 	if (id == "bike" || id == "cart") && w.Tick < p.jumpLandTick {
 		return ""
 	}

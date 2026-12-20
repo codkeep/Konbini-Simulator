@@ -24,10 +24,20 @@ func (w *world) car(id int) *shuttle {
 			return c
 		}
 	}
+	for i := range w.Rail.Cars {
+		if c := &w.Rail.Cars[i]; c.seat(id) >= 0 {
+			return c
+		}
+	}
 	return nil
 }
-func (c *shuttle) spec() vehicleSpec { return district.Fleet[c.index] }
-func (c *shuttle) airborne() bool    { return c.Alt > 0 && c.Deck == 0 }
+func (c *shuttle) spec() vehicleSpec {
+	if c.index < 0 {
+		return district.Railway.Car
+	}
+	return district.Fleet[c.index]
+}
+func (c *shuttle) airborne() bool { return c.index >= 0 && c.Alt > 0 && c.Deck == 0 }
 
 func (w *world) mount(id int) *bicycle {
 	for i := range w.Bikes {
@@ -82,6 +92,12 @@ func (c *shuttle) place(p *player, i int) {
 }
 func (w *world) vehicleContact(q *point, r float64, ignore *bicycle, skipCart bool) bool {
 	hit := false
+	for i := range w.Rail.Cars {
+		c := &w.Rail.Cars[i]
+		if c.Alt < 2 && math.Abs(q.x-c.X) < 6+r && math.Abs(q.z-c.Z) < 6+r {
+			hit = (box{c.X, c.Z, c.spec().W, c.spec().D, c.Angle}).push(q, r) || hit
+		}
+	}
 	for i := range w.Bikes {
 		b := &w.Bikes[i]
 		if b != ignore && b.push(q, r) {

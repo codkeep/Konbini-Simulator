@@ -77,6 +77,7 @@ const netGame=(()=>{
     if(blocked()||!target)return;
     if(id==='bell'&&target.id==='cart'){if(!p.riding||p.seat!==0)return;id='horn';}
     if(id==='bell'&&target.id!=='bike')return;
+    if((id==='rail'||id==='railLink')&&coastLine.describe(target)[3])return;
     input();send({type:'use',target:id,vehicle:target.index||0,tick:neighborhood.tick});
   }
   function jump(){
@@ -106,7 +107,9 @@ const netGame=(()=>{
     if(blocked()||overview||!canUseWeapon(p))return;
     const spec=weaponSpecs.get(p.weapon);
     lastAttackInput=performance.now();
-    input();send({type:'attack',...(spec?.speed?rangedAim(spec):p.riding?{aim:weaponAim()}:{})});
+    const firstPerson=isFirstPerson();
+    const direction=spec?.speed?rangedAim(spec):p.riding||firstPerson?{aim:weaponAim(),firstPerson}:{};
+    input();send({type:'attack',...direction});
   }
   function weaponAim(){
     if(!canUseWeapon(p))return null;
@@ -206,20 +209,21 @@ const netGame=(()=>{
     health.setAttribute('aria-valuemin','0');health.setAttribute('aria-valuemax','100');
     health.append(document.createElement('i'));tag.append(bubble,name,health);tags.append(tag);tag.hidden=true;
     Object.assign(state,{x:q.X,z:q.Z,angle:q.Angle,walk:q.Walk,stride:q.Stride,ground:deckLevels[q.Deck-1]??floorAt(q.X,q.Z),deck:q.Deck||0,riding,
-      crouch:q.Crouching?1:0,jumpY:q.JumpY||0,landing:0,run:0,stepSize:1});
+      crouch:q.Crouching?1:0,jumpY:q.JumpY||0,landing:0,run:0,stepSize:1,hp:undefined});
     const b=mine?ride:{step:v()};b.blend=riding?1:0;b.step.set(q.X,state.ground,q.Z);b.startYaw=q.Angle;
     const motion={stride:q.Stride,run:0,stepSize:1};
     const actor={rig,state,b,tag,bubble,health,mine,motion,steps:0,water:0};actors.set(q.ID,actor);return actor;
   }
   function updateHealth(actor,hp){
     hp=clamp(Number.isFinite(hp)?hp:100,0,100);
-    if(actor.hp===hp)return;
+    if(actor.state.hp===hp)return;
     const bar=actor.health;
     bar.hidden=hp>=100;bar.setAttribute('aria-valuenow',hp);
+    if(actor.mine)actor.tag.dataset.hp=hp;
     bar.classList.toggle('worn',hp<=50);bar.classList.toggle('low',hp<=25);
     bar.style.setProperty('--hp',hp/100);
-    if(actor.hp>hp)bar.animate([{filter:'brightness(2)'},{filter:'brightness(1)'}],190);
-    actor.hp=hp;
+    if(actor.state.hp>hp)bar.animate([{filter:'brightness(2)'},{filter:'brightness(1)'}],190);
+    actor.state.hp=hp;
   }
   function remove(id,a){
     a.effects?.dispose();
@@ -234,22 +238,31 @@ const netGame=(()=>{
       lastInput=lastKeys=0;ride.follow=true;
     }
     syncWeapons(w.Weapons);
+    coastLine.receive(w);
+    if(first)coastLine.update(w.Tick*.01,.04,true);
     for(const m of motorPool.all)m.seats=(m===tour?w.Cart:w.Fleet[m.index-1]).Seats.slice(0,m.spec.seats.length);
     for(const m of bikes)m.owner=w.Bikes[m.index].Owner;
     if(first)vehicles(w,1,1);
     for(const [id,a]of actors)if(!w.Players.some(q=>q.ID===id))remove(id,a);
     for(const q of w.Players){
-      const car=motorPool.all.find(m=>m.seats.includes(q.ID)),seat=car?car.seats.indexOf(q.ID):-1,vehicle=car||bikes.find(m=>m.owner===q.ID);
+      const car=motorPool.all.find(m=>m.seats.includes(q.ID))||coastLine.cars.find(m=>m.seats.includes(q.ID)),seat=car?car.seats.indexOf(q.ID):-1,vehicle=car||bikes.find(m=>m.owner===q.ID);
       const riding=!!vehicle,a=actors.get(q.ID)||add(q,riding),s=a.state,b=a.b;
-      if(a.q){
+      if(a.q&&Math.hypot(q.X-a.q.X,q.Z-a.q.Z)>65){
+        s.x=q.X;s.z=q.Z;s.angle=q.Angle;s.ground=floorAt(s.x,s.z);b.blend=0;
+        if(a.mine){touchHUD.release();goal.a=pose.a=q.Angle+PI;goal.e=pose.e=.21;}
+      }else if(a.q){
         // Server stride records distance at the original walking step length.
         const meters=max(0,q.Stride-a.q.Stride)*walkStep/PI;
-        advanceGait(a.motion,meters,elapsed,!riding&&!q.DownUntil&&!q.JumpY);
+        advanceGait(a.motion,meters,elapsed,!riding&&!q.DownUntil&&!q.JumpEnd);
       }
-      if(a.q&&!riding&&!q.DownUntil&&!!a.q.JumpY!==!!q.JumpY){
-        if(!document.hidden)foley.play(q.JumpY?'jump':'land',q.X,q.Z);
-        if(!q.JumpY){s.landing=.43;if(!q.Deck&&!floorAt(q.X,q.Z))kickWater(q.X,q.Z);}
+      if(riding||q.DownUntil){
+        a.jump=null;s.jumpY=s.landing=0;
+      }else if(q.JumpEnd&&q.JumpEnd!==a.q?.JumpEnd){
+        const age=(w.Tick-q.JumpEnd)*.01;
+        a.jump={end:q.JumpEnd*.01,age,first:true,compression:s.landing};
+        if(a.q&&!document.hidden)foley.play('jump',q.X,q.Z);
       }
+      wounds.playerHit(a,q,w.Tick);
       a.q=q;
       if(a.mine)Object.assign(p,{toys:q.Toys,prizes:q.Prizes,baskets:q.Baskets,meal:q.Meal/100});
       updateHealth(a,q.HP??100);
@@ -273,7 +286,7 @@ const netGame=(()=>{
       a.bubble.hidden=!q.Chat;
     }
     updateGunEffects(w.Sounds,0);
-    for(const e of w.Sounds||[])if(!document.hidden)foley.play(e.Kind,e.X,e.Z,e.Y,e.Angle,e.Pitch);
+    for(const e of w.Sounds||[])if(!document.hidden)foley.play(e.Kind,e.X,e.Z,e.Y,e.Angle,e.Pitch,e.Voice);
     rackUmbrella.visible=!w.Umbrella;
     p.open=w.Open;p.ready=w.Ready;p.vend=w.Vend;p.bell=0;p.till=w.Till;
     soda.visible=p.ready||p.vend>0&&p.vend<.22;soda.position.y=.002+.182*min(1,p.vend/.22)**2;
@@ -285,11 +298,12 @@ const netGame=(()=>{
     desktopLook.release();
     clearTimeout(timeout);const old=socket;socket=null;old?.close();
     for(const [id,a]of actors)remove(id,a);
-    me=0;world=null;updateHorde(null);gameHelp.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
+    me=0;world=null;updateHorde(null);wounds.clear();gameHelp.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
     waiting(false);issue.textContent=msg;composing=false;
     Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,weapon:'',attack:0,hit:0,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
     p.downUntil=p.guardUntil=p.crouch=p.jumpY=p.landing=p.run=0;syncWeapons();drawBubbles();
     p.seat=-1;p.vehicle=null;Object.assign(ride,{heading:-.94,blend:0,bank:0,speed:0,steer:0,phase:.43,spin:0,vehicle:null});
+    coastLine.receive(null);
     for(const m of bikes){Object.assign(m,m.home);positionBike(1,false,m,m);m.bellTongue.position.x=0;}
     for(const m of motorPool.all){Object.assign(m,m.home);motorPool.place(m,0);}
     rigFor(1);shoeShade.visible=rackUmbrella.visible=true;soda.visible=checkout.visible=bikeLight.visible=false;
@@ -361,11 +375,37 @@ const netGame=(()=>{
       positionBike(dt,!!m.owner,m,m);
     }
   }
+  // Run the server's 600 ms arc on a monotone display clock. Packets only
+  // correct drift, so a late grounded snapshot cannot snap the boots down.
+  function jumpPose(a,now,dt){
+    const j=a.jump,s=a.state;
+    if(!j)return;
+    const prev=j.age,delta=now-j.end;
+    if(!j.first)j.age+=dt+clamp((delta-prev-dt)*.15,-dt*.2,dt*.2);
+    j.first=false;
+    if(delta-j.age>.3)j.age=delta;
+    const age=j.age,u=clamp(.6+age,0,.6);
+    const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
+    s.jumpY=max(0,u*(4.8-8*u));
+    if(age<0){
+      s.landing=j.compression*(1-smooth(u/.115));
+    }else{
+      if(prev<0&&!document.hidden&&age<.2){
+        foley.play('land',s.x,s.z);
+        if(!s.deck&&!s.floor)kickWater(s.x,s.z);
+      }
+      // Plant the feet before absorbing the impact, then unwind more slowly.
+      s.landing=.39*sin(PI*.5*min(1,age/.085))*(1-smooth((age-.085)/.195));
+      if(age>=.28){a.jump=null;s.landing=s.jumpY=0;}
+    }
+    dirty=true;
+  }
   function step(t,dt,yaw){
     if(!world){neighborhood.update(t,null,0);animatePlayer(p,t,dt);updateGunEffects(null,dt);foley.update(p,yaw,p.door);return;}
     input();repeatAttack();
     const w=world,k=1-Math.exp(-dt*33),now=w.Tick*.01+clamp((performance.now()-receipt)/1000,0,.08);
     neighborhood.update(now,w,me);
+    coastLine.update(now,dt);suburbs.update(now);
     updateHorde(w,now,dt);
     p.door=lerp(p.door,w.Door,k);if(abs(p.door-w.Door)<.001)p.door=w.Door;doorPosition();
     vehicles(w,dt,k);
@@ -380,10 +420,10 @@ const netGame=(()=>{
       const car=s.vehicle?.spec?s.vehicle:null;
       s.floor=car?car.alt:deckLevels[s.deck-1]??floorAt(s.x,s.z);
       s.ground=car?s.floor:lerp(s.ground,s.floor,k);
-      const crouch=q.Crouching?1:0,jumpY=q.JumpY||0;
-      if(jumpY||s.jumpY||s.crouch!==crouch||s.landing)dirty=true;
+      const crouch=q.Crouching?1:0;
+      if(s.crouch!==crouch)dirty=true;
       s.crouch=s.riding||s.downUntil||abs(s.crouch-crouch)<.002?crouch:lerp(s.crouch,crouch,1-Math.exp(-19*dt));
-      s.jumpY=jumpY?lerp(s.jumpY,jumpY,k):0;
+      jumpPose(a,now,dt);
       s.inside=!car&&!s.deck&&insideShop(s.x,s.z);
       s.awning=car?car.spec.model!=='convertible':!s.deck&&s.x> -6.102&&s.x<2.88&&s.z<1.41&&s.z> -5.41;
       const ds=Math.hypot(x-s.x,z-s.z);
@@ -403,14 +443,13 @@ const netGame=(()=>{
         if(seconds)a.tag.dataset.revive=`${seconds} 秒后复活`;
         else delete a.tag.dataset.revive;
       }
-      s.landing=max(0,s.landing-3.2*dt);
-      if(s.attack||s.hit&&now-s.hit*.01<.2)a.effects??=meleeEffects();
-      a.effects?.update(s,rig.handItem,now);
       b.blend=clamp(b.blend+(s.riding?1:-1)*dt*3.45,0,1);
       if(b.blend>0&&b.vehicle){
         const m=b.vehicle;b.heading=m.heading;b.speed=m.speed;b.phase=m.phase;b.steer=m.steer;
         if(m.spec)posePassenger(rig,s,b,now);else poseRider(rig,s,b,now,m);
       }else {rig.shoeShade.visible=true;b.vehicle=null;}
+      if(s.attack&&!weaponSpecs.get(s.weapon)?.speed)a.effects??=meleeEffects();
+      a.effects?.update(s,rig.handItem,now);
       if(ds>.0001||s.reach>0||s.attack||s.downUntil||s.hit&&now-s.hit*.01<.32||b.blend>0&&b.blend<1)dirty=true;
     }
     foley.update(p,yaw,p.door);
@@ -418,7 +457,16 @@ const netGame=(()=>{
   function labels(){
     if(!world)return;
     const placed=[],visible=[];
-    for(const {tag,rig,state:s,bubble} of actors.values()){
+    for(const {tag,rig,state:s,bubble,mine} of actors.values()){
+      if(mine){
+        const eye=isFirstPerson();
+        tag.classList.toggle('eye-vital',eye);
+        if(eye){
+          tag.hidden=s.hp>=100;
+          tag.style.transform='none';
+          continue;
+        }
+      }
       anchor.copy(rig.traveler.position);anchor.y+=s.vehicle?.spec?(s.vehicle.spec.rotor?2.85:2.27):s.riding?2.08:(rig.parasol.visible?2.2:1.87)+rig.hips.position.y-.666-.61*s.prone;
       anchor.project(cam);tag.hidden=abs(anchor.z)>1||abs(anchor.x)>1.04||anchor.y< -1.08||anchor.y>1.4;
       if(!tag.hidden)visible.push({tag,x:(1+anchor.x)*innerWidth*.5,y:(1-anchor.y)*innerHeight*.5,talking:!bubble.hidden});

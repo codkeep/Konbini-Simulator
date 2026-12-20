@@ -4,7 +4,9 @@ const useButton=hint.querySelector('button'),verbText=useButton.querySelector('s
 const driveMoveText=hint.querySelector('.drive-move-label'),driveHornText=hint.querySelector('.drive-horn span');
 hint.querySelector('img').src=badge.image.toDataURL();
 
-function describe({id,name,owner,seats,spec,speed,alt,airborne,deck}){
+function describe(target){
+  const {id,name,owner,seats,spec,speed,alt,airborne,deck}=target;
+  if(id==='rail'||id==='railLink')return coastLine.describe(target);
   if(district.targets[id])return neighborhood.describe(id);
   switch(id){
     case 'door':
@@ -58,6 +60,7 @@ const hotspots={
   bin:[[-4.22,1.14,.83],[-3.54,1.14,.83]],
   bike:[[0,0,0],[0,0,0]],
   cart:[[0,0,0],[0,0,0]],
+  rail:[[0,0,0]],railLink:[[0,0,0]],
   till:[[-1.03,1.38,-2.86],[-1.93,1.32,-2.76]],
   weapon:[[0,0,0]]
 };
@@ -67,8 +70,9 @@ for(const rack of racks){
   rack.pins=[-.36,.36,0].map(s=>[rack.x+s*rack.width*cos(rack.rot),rack.bounds.max.y+.06,rack.z-s*rack.width*sin(rack.rot)]);
 }
 const screenPoint=v(),headPoint=v(),footPoint=v();
-function markTarget({id,rack,cycleFrame,body,root}){
+function markTarget({id,rack,cycleFrame,body,root,x,z}){
   if(p.riding)return false;
+  if(id==='rail'||id==='railLink')hotspots[id][0]=[x,2.32,z];
   if(id==='weapon'&&root){
     root.updateMatrixWorld();
     screenPoint.set(0,.28,0).applyMatrix4(root.matrixWorld).toArray(hotspots.weapon[0]);

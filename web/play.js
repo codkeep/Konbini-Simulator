@@ -83,7 +83,7 @@ function proximity(){
     if(it.owner||it.seats?.every(Boolean))rank+=.32;
     if(rank<score){score=rank;winner=it.id==='bike'||it.id==='cart'||it.id==='weapon'?it:{id:it.id,x,z,rack:it.rack};}
   }
-  return winner;
+  return winner||coastLine.nearby();
 }
 function inThreshold(){return abs(p.z-entryZ)<radius+.111&&abs(p.x-entryX)<1.142;}
 function interact(){

@@ -165,13 +165,13 @@ func (w *world) canFight(p *player) bool {
 	return true
 }
 
-// A ranged aim is a world yaw from atan2(dx, dz). A missing aim keeps the
+// Aim is a world yaw from atan2(dx, dz). A missing aim keeps the
 // movement-based controls and aim assist used by older clients.
 func (w *world) attackAimed(p *player, aim *float64) string {
-	return w.attackDirected(p, aim, nil)
+	return w.attackDirected(p, aim, nil, false)
 }
 
-func (w *world) attackDirected(p *player, aim, pitch *float64) string {
+func (w *world) attackDirected(p *player, aim, pitch *float64, firstPerson bool) string {
 	if pitch != nil && (math.IsNaN(*pitch) || math.Abs(*pitch) > math.Pi/2) {
 		return ""
 	}
@@ -189,7 +189,7 @@ func (w *world) attackDirected(p *player, aim, pitch *float64) string {
 			continue
 		}
 		spec := w.Weapons[i].spec
-		if (spec.Speed > 0 || w.car(p.ID) != nil) && aim != nil {
+		if aim != nil && (firstPerson || spec.Speed > 0 || w.car(p.ID) != nil) {
 			if math.IsNaN(*aim) || math.Abs(*aim) > math.Pi {
 				return ""
 			}

@@ -5,7 +5,28 @@ bounds([-half,half],[-.8,.2],[-half,half]);bounds([-13.98,13.94],[5.6],[-13.95,2
 bounds([-13.54,13.35],[3.8],[13.78]);bounds([-10.5],[7.1],[-12.9]);
 bounds([-6.9,-5.25],[5.56],[2.42]);bounds([3.72],[6.98],[-5.72,-4.08]);bounds([-6.5],[6.39],[-6.695,-5.04]);
 bounds([3.78,5.56],[6.24],[2.14]);
-let overview=false,indoorBlend=0,aimBlend=0;
+let overview=false,indoorBlend=0,aimBlend=0,jumpFocus=0,jumpVelocity=0;
+let firstPerson=false,eyeProgress=0,eyeBlend=0,returnView=null;
+const eyePoint=v();
+function isFirstPerson(){return firstPerson&&!overview&&!p.downUntil&&!!netGame?.live;}
+function updatePerspective(dt){
+  if(!netGame?.live){firstPerson=false;returnView=null;}
+  const target=Number(isFirstPerson());
+  if(eyeProgress===target)return;
+  eyeProgress=overview||!netGame?.live?0:clamp(eyeProgress+(target?1:-1)*dt*4,0,1);
+  eyeBlend=eyeProgress*eyeProgress*(3-2*eyeProgress);
+  dirty=true;
+}
+function followJump(dt){
+  if(p.riding||p.downUntil||!netGame?.live){jumpFocus=jumpVelocity=0;return;}
+  // Critically damped camera, independent of the foot and weapon transforms.
+  const target=.32*(p.jumpY||0)-.065*(p.landing||0),offset=jumpFocus-target;
+  if(abs(offset)+abs(jumpVelocity)<.0002){jumpFocus=target;jumpVelocity=0;return;}
+  const rate=22,decay=Math.exp(-rate*dt),impulse=jumpVelocity+rate*offset;
+  jumpFocus=target+(offset+impulse*dt)*decay;
+  jumpVelocity=(jumpVelocity-rate*impulse*dt)*decay;
+  dirty=true;
+}
 const home=()=>overview?{a:.46,e:.59,z:1,x:0,y:0}:{a:0,e:.182,z:1,x:0,y:0};
 let pose=home(),goal=home(),dirty=true,busy=false,stale=true;
 const contact=new Map();
@@ -19,12 +40,13 @@ function fit(){
     const pitch=clamp(pose.e+framing*clamp(1+3*pose.e,0,1)-.135*aimBlend,-maxSkyPitch,1.56);
     const orbitElevation=max(.04,pitch);
     const portrait=clamp(1.28-cam.aspect,0,.94);
-    const distance=clamp((5.29+.15*portrait-1.84*k+(.43+.98*portrait)*riding+(.94+1.53*portrait)*aboard+(4.8+6*portrait)*air)/pose.z,2.37,24);
+    const rail=car?.id==='rail'?aboard:0;
+    const distance=clamp((5.29+.15*portrait-1.84*k+(.43+.98*portrait)*riding+(.94+1.53*portrait)*aboard+(4.8+6*portrait)*air+rail*(3.1+portrait*1.8))/pose.z,2.37,24);
     // Clear the centre sightline while leaving room for the avatar on narrow screens.
     const shoulder=.205+aimBlend*clamp(.36*distance*cam.aspect-.48,0,.415);
     const focus=traveler.position.clone();
     const passengerAim=aimBlend>0&&canUseWeapon(p)&&p.riding;
-    focus.y+=1.177-.252*k*(1-aimBlend)+.039*riding+.15*aimBlend-.65*(p.jumpY||0)-.14*(p.crouch||0);
+    focus.y+=1.177-.252*k*(1-aimBlend)+.039*riding+.15*aimBlend-(p.jumpY||0)+jumpFocus-.14*(p.crouch||0);
     focus.y-=.48*p.prone;
     focus.x+=shoulder*cos(a)*(1-riding)+.285*sin(ride.heading)*riding;
     focus.z-=shoulder*sin(a)*(1-riding)-.285*cos(ride.heading)*riding;
@@ -37,7 +59,18 @@ function fit(){
     // Keep the orbit above the floor while the view can tilt straight up.
     if(pitch<orbitElevation)focus.copy(cam.position).addScaledVector(v(-sin(a)*cos(pitch),-sin(pitch),-cos(a)*cos(pitch)),distance);
     cam.fov=max(46+8.3*portrait+4*k,2*Math.atan(1.16/distance)*180/PI);
-    neighborhood.focus(cam,focus);
+    if(eyeBlend){
+      // Use the animated seat transform (including aircraft bank), not the
+      // head joint: sprint, weapon wind-up and hit reactions must not steer aim.
+      const seated=riding*riding*(3-2*riding);
+      const height=1.39-.34*(p.crouch||0)+2.1*jumpFocus-.68*(p.jumpY||0);
+      traveler.localToWorld(eyePoint.set(0,height+(1.64-height)*seated,.085*seated));
+      cam.position.lerp(eyePoint,eyeBlend);
+      const elevation=pitch+(clamp(pose.e-.135,-maxSkyPitch,1.56)-pitch)*eyeBlend;
+      focus.set(-sin(a)*cos(elevation),-sin(elevation),-cos(a)*cos(elevation)).add(cam.position);
+      cam.near=.15-.10*eyeBlend;
+      cam.fov+=(69+12*portrait-cam.fov)*eyeBlend;
+    }else neighborhood.focus(cam,focus);
     cam.lookAt(focus);cam.updateMatrixWorld();
     cam.updateProjectionMatrix();
     mirrored(focus);return;
@@ -74,6 +107,7 @@ function resize(){
 }
 function zoom(s,x,y){
   neighborhood.cancel();
+  if(isFirstPerson())return;
   if(!overview){goal.z=clamp(goal.z*s,.388,1.85);return;}
   const z=clamp(goal.z*s,.61,24),t=z/goal.z;
   goal.x=(goal.x-(2*x/innerWidth-1))*t+2*x/innerWidth-1;
@@ -174,14 +208,29 @@ function release(e){
 for(const k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(k,release);
 canvas.addEventListener('wheel',e=>{if(netGame?.blocked)return;e.preventDefault();zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode===1?.041:.00136),-.51,.51)),e.clientX,e.clientY);},{passive:false});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-function reset(){neighborhood.cancel();goal=home();ride.follow=true;pose.a=goal.a+Math.atan2(sin(pose.a-goal.a),cos(pose.a-goal.a));}
+function reset(){
+  neighborhood.cancel();goal=home();ride.follow=true;
+  if(isFirstPerson()&&p.riding)goal.a=ride.heading+PI;
+  pose.a=goal.a+Math.atan2(sin(pose.a-goal.a),cos(pose.a-goal.a));
+}
+function togglePerspective(){
+  if(netGame?.blocked)return;
+  if(overview){toggleOverview();return;}
+  neighborhood.cancel();firstPerson=!firstPerson;dirty=true;
+}
 function toggleOverview(){
-  clearCommands();overview=!overview;pose=home();goal=home();dirty=true;
+  if(!overview)returnView={pose,goal};
+  clearCommands();overview=!overview;dirty=true;
+  if(overview){pose=home();goal=home();}
+  else{
+    pose=returnView.pose;goal=returnView.goal;returnView=null;
+    eyeProgress=eyeBlend=Number(isFirstPerson());
+  }
   document.body.classList.toggle('city-overview',overview);
   if(overview)desktopLook.release();else desktopLook.request();
 }
 canvas.addEventListener('dblclick',()=>{if(!netGame?.blocked&&document.pointerLockElement!==canvas)reset()});
-const commands=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyC','KeyE','KeyB','KeyG','KeyQ','KeyR','KeyF','Space','KeyV','KeyM','Home','Digit0']);
+const commands=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyC','KeyE','KeyB','KeyG','KeyQ','KeyR','KeyF','Space','KeyT','KeyV','KeyM','Home','Digit0']);
 addEventListener('keydown',e=>{
   if(netGame?.blocked)return;
   if(e.code==='Space'&&e.target.closest?.('#game-help, #game-help-reopen, #touch-hud'))return;
@@ -189,6 +238,7 @@ addEventListener('keydown',e=>{
   e.preventDefault();if(e.repeat)return;
   foley.enable();
   if(e.code==='KeyV')toggleOverview();
+  else if(e.code==='KeyT')togglePerspective();
   else if(e.code==='KeyM')foley.toggle();
   else if(e.code==='KeyE')interact();
   else if(e.code==='KeyB')ringBike();
@@ -234,7 +284,7 @@ function revealAisle(dt){
   const distance=cam.position.distanceTo(lookRay.origin);
   lookRay.direction.subVectors(cam.position,lookRay.origin).normalize();
   for(const r of racks){
-    const blocked=!overview&&p.inside&&lookRay.intersectBox(r.bounds,intersection)&&intersection.distanceTo(lookRay.origin)<distance;
+    const blocked=!overview&&eyeBlend<.85&&p.inside&&lookRay.intersectBox(r.bounds,intersection)&&intersection.distanceTo(lookRay.origin)<distance;
     r.opacity=clamp(r.opacity+(blocked?-1:1)*dt*7,0,1);
     r.rack.visible=r.opacity>.005;
     for(const obj of r.rack.children){
@@ -243,17 +293,61 @@ function revealAisle(dt){
     }
   }
 }
+// Only the forearm and its weapon are duplicated; geometry and materials stay shared.
+const drawFirstPersonWeapon=(()=>{
+  const layer=new T.Scene(),lens=new T.PerspectiveCamera(64,1,.035,3),pivot=group(layer);
+  const source=gait[1],arm=source.fore.clone(true);
+  const palm=arm.children[source.fore.children.indexOf(source.palm)];
+  const grip=palm.children[source.palm.children.indexOf(handItem)];
+  arm.rotation.set(2.14,0,.6,'ZXY');
+  arm.position.copy(palm.position).add(grip.position).applyQuaternion(arm.quaternion).negate();
+  pivot.add(arm,grip);grip.position.set(0,0,0);grip.visible=true;
+  // Reserve a thin foreground depth band instead of clearing the scene depth
+  // texture, which rain and reflections still need after the colour pass.
+  const band=new T.Matrix4().makeScale(1,1,.06).setPosition(0,0,-.94);
+  let aspect=0;
+  return ()=>{
+    const spec=weaponSpecs.get(p.weapon);if(!spec)return;
+    if(aspect!==cam.aspect){
+      lens.aspect=aspect=cam.aspect;lens.updateProjectionMatrix();
+      lens.projectionMatrix.premultiply(band);
+      lens.projectionMatrixInverse.copy(lens.projectionMatrix).invert();
+    }
+    for(const model of grip.children)model.visible=model.name===spec.id;
+    const {kind,windup,active,cooldown}=spec,age=p.attack?max(0,neighborhood.tick-p.attack):0;
+    const walk=p.riding?0:p.walk,width=min(1,aspect),sway=.012*walk*sin(p.stride);
+    const lower=(1-eyeBlend)*2.7+.009*walk*cos(2*p.stride)+.032*(p.landing||0);
+    const scale=.67+.33*width;
+    pivot.scale.setScalar(scale);
+    if(spec.speed){
+      const rocket=kind==='rocket',kick=p.attack&&age>=windup?Math.exp(-(age-windup)/(rocket?9:kind==='smg'?4:6)):0;
+      pivot.position.set((rocket?.3:.19)*width+sway,-(rocket?.24:.205)-lower+.026*kick,(rocket?-.61:-.465)+.046*kick);
+      grip.rotation.set(-.062-kick*(rocket?.15:.105),PI+.14*width,-.04-.05*kick,'YXZ');
+    }else{
+      const end=windup+active,smooth=x=>x*x*(3-2*x);
+      const power=smooth(clamp(age/windup,0,1))*(1-smooth(clamp((age-end)/(cooldown-end),0,1)));
+      const phase=clamp((age-windup)/active,0,1),drive=sin(PI*phase)*power;
+      pivot.position.set((.25+power*(.13-.57*phase))*width+sway,-.244-lower+.077*drive,-.48-.13*drive);
+      grip.rotation.set(-.44+power*(.92*phase-.34),PI+width*(power*(1.73*phase-.74)-.13),kind==='pan'||kind==='wrench'?1.12:.25,'YXZ');
+    }
+    renderer.autoClear=false;
+    try{renderer.render(layer,lens);}finally{renderer.autoClear=true;}
+  };
+})();
 let last=0,actorFrame=0;
 function render(now){
   requestAnimationFrame(render);
   if(document.hidden)return;
   const dt=clamp((now-last)*.001,.001,.11);last=now;movie.value=now*.001;
+  updatePerspective(dt);
   const ease=1-Math.exp(-(contact.size?33:19)*dt);
+  const cabin=p.riding&&isFirstPerson()?p.vehicle:null,heading=cabin?.heading;
   if(p.riding&&ride.follow&&!overview&&!contact.size){
     const nearShop=clamp((3.85-p.z)/2.42,0,1)*clamp((3.45-p.x)/1.26,0,1)*clamp((p.z-.15)/.96,0,1);
     const parking=clamp((-p.x-1.94)/.82,0,1)*clamp((p.z-3.04)/.69,0,1);
-    const angle=ride.heading+PI-(p.vehicle?.spec?(p.vehicle.spec.rotor?.12:.4):.46+.75*nearShop+1.16*parking)-goal.a;
-    goal.a+=Math.atan2(sin(angle),cos(angle))*(1-Math.exp(-dt*4.8));
+    const offset=p.vehicle?.id==='rail'?1.24:cabin?0:p.vehicle?.spec?(p.vehicle.spec.rotor?.12:.4):.46+.75*nearShop+1.16*parking;
+    const angle=(heading??ride.heading)+PI-offset-goal.a;
+    goal.a+=Math.atan2(sin(angle),cos(angle))*(1-Math.exp(-dt*(cabin?11:4.8)));
   }
   busy=false;
   for(let k in goal){
@@ -262,6 +356,12 @@ function render(now){
     dirty=true;
   }
   stepGame(now*.001,dt,pose.a);
+  // Free look is relative to the cabin, even after a manual look disabled follow.
+  if(cabin){
+    const turn=cabin.heading-heading;
+    pose.a+=turn;goal.a+=turn;
+  }
+  followJump(dt);
   const enter=p.riding?0:p.inside?1:abs(p.x-entryX)<1.54&&p.z>entryZ?clamp((1.25-p.z)/.92,0,.73)*p.door:0;
   indoorBlend+=(enter-indoorBlend)*(1-Math.exp(-dt*8.8));
   const aiming=Number(canUseWeapon(p)&&weaponSpecs.get(p.weapon)?.speed>0);
@@ -272,19 +372,27 @@ function render(now){
     const renderDt=clamp((now-actorFrame)*.001,.001,.12);
     actorFrame=now;fit();weather.visible=false;foundation.visible=false;renderer.setClearColor(0x0c1531,1);
     cover.value.w=0;canopy.visible=fronts.visible=sidewall.visible=true;
-    for(const m of motorPool.all)m.roof.visible=overview||p.vehicle!==m||pose.e<.39;
+    const inEyes=eyeBlend>=.85;
+    for(const m of motorPool.all)m.roof.visible=overview||inEyes||p.vehicle!==m||(!eyeBlend&&pose.e<.39);
     glassWings.forEach(m=>m.visible=true);
     renderer.setRenderTarget(reflectRT);renderer.render(scene,mirrorCam);
     foundation.visible=true;renderer.setClearColor(0,0);
-    const cut=!overview&&(p.inside||indoorBlend>.32);
+    const cut=!overview&&!inEyes&&(p.inside||indoorBlend>.32);
     canopy.visible=!cut;
-    fronts.visible=!(p.inside&&!overview&&cam.position.z>.239);
-    sidewall.visible=!(p.inside&&!overview&&cam.position.x>2.354);
+    fronts.visible=!(p.inside&&cut&&cam.position.z>.239);
+    sidewall.visible=!(p.inside&&cut&&cam.position.x>2.354);
     glassWings.forEach(m=>m.visible=fronts.visible);
     revealAisle(renderDt);
-    cover.value.set(p.x,p.ground+.942+(p.jumpY||0)-.27*(p.crouch||0)-.65*p.prone,p.z,overview?0:1);
+    cover.value.set(p.x,p.ground+.942+(p.jumpY||0)-.27*(p.crouch||0)-.65*p.prone,p.z,overview?0:1-eyeBlend);
     roofCut.value=cut?1:0;
-    renderer.setRenderTarget(buffer);renderer.render(scene,cam);
+    renderer.setRenderTarget(buffer);
+    // Remote players clone this rig. Hide it only for the local colour pass.
+    const hideSelf=inEyes||eyeBlend>0&&cam.position.distanceToSquared(eyePoint)<.49;
+    const bodyVisible=traveler.visible,shadowVisible=shoeShade.visible;
+    if(hideSelf)traveler.visible=shoeShade.visible=false;
+    try{renderer.render(scene,cam);}
+    finally{traveler.visible=bodyVisible;shoeShade.visible=shadowVisible;}
+    if(inEyes&&canUseWeapon(p))drawFirstPersonWeapon();
     lightBlur();dirty=false;
   }
   renderer.setRenderTarget(null);renderer.render(film,screenCam);

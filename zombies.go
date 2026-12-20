@@ -542,7 +542,7 @@ func (w *world) attackZombie(z *zombie, target *player) {
 		return
 	}
 	z.Attack = w.Tick
-	w.sound("zombie-attack", z.X, z.Z)
+	w.Sounds = append(w.Sounds, sound{Kind: "zombie-attack", Voice: z.Kind, X: z.X, Z: z.Z, Y: 1.2})
 	spec := zombieBiteSpec
 	spec.Damage = tuning.Damage
 	spec.Reach = tuning.Reach
@@ -624,5 +624,5 @@ func (w *world) hurtZombie(z *zombie, dir float64, spec *weaponSpec) {
 	}
 	z.HP = 0
 	z.deadUntil = w.Tick + 90
-	w.sound("zombie-death", z.X, z.Z)
+	w.Sounds = append(w.Sounds, sound{Kind: "zombie-death", Voice: z.Kind, X: z.X, Z: z.Z, Y: 1.2})
 }

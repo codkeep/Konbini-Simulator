@@ -11,6 +11,7 @@ type simulation struct {
 	space       b2.B2World
 	cars, props []*b2.B2Body
 	bikes       [4]*b2.B2Body
+	rail        [railCars]*b2.B2Body
 	feet        map[*player]*b2.B2Body
 	room        *world
 	soundAfter  int64
@@ -94,6 +95,9 @@ func (w *world) initPhysics() {
 	for i, b := range w.Bikes {
 		s.bikes[i] = s.body(box{b.X, b.Z, .39, 1.85, b.Angle}, -1)
 	}
+	for i, c := range w.Rail.Cars {
+		s.rail[i] = s.body(box{c.X, c.Z, c.spec().W, c.spec().D, c.Angle}, -1)
+	}
 	for _, a := range district.Pucks {
 		b := s.body(box{a[0], a[1], .36, 0, 0}, 1.2)
 		b.SetLinearDamping(1.65)
@@ -168,6 +172,12 @@ func (w *world) simulate() {
 			continue
 		}
 		c.drive(b, driver)
+	}
+	for i, b := range s.rail {
+		c := &w.Rail.Cars[i]
+		b.SetActive(c.Alt < 2.65)
+		b.SetTransform(vec(c.X, c.Z), -c.Angle)
+		b.SetLinearVelocity(vec(math.Sin(c.Angle)*c.Speed, math.Cos(c.Angle)*c.Speed))
 	}
 	s.space.Step(dt, 8, 4)
 	for i, b := range s.cars {

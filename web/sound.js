@@ -3,12 +3,17 @@ const foley=(()=>{
   let ctx,bus,master,room,noiseSample,rainBed,rainEq,fan,hum,drips,nextDrop=0,muted=false;
   let listenerX=0,listenerZ=0,listenerY=0,yaw=0,tyres,tyreEq,driveTone,driveGain,drivePan;
   function tap(source,target,gain){const g=ctx.createGain();g.gain.value=gain;source.connect(g);g.connect(target);return g;}
-  function field(x,z,y=listenerY,sourceAngle=null,sourcePitch=0){
-    const dx=x-listenerX,dy=y-listenerY,dz=z-listenerZ,d=Math.hypot(dx,dy,dz),horizontal=Math.hypot(dx,dz);
+  function field(x,z,y=listenerY,sourceAngle=null,sourcePitch=0,reach=1){
+    const dx=x-listenerX,dy=y-listenerY,dz=z-listenerZ,d=Math.hypot(dx,dy,dz),range=d/reach;
     const pan=ctx.createStereoPanner();pan.pan.value=clamp((dx*cos(yaw)-dz*sin(yaw))/max(1.1,d),-.87,.87);
     const cp=cos(sourcePitch||0),direction=Number.isFinite(sourceAngle)?
       .78+.22*clamp((dx*sin(sourceAngle)*cp+dy*sin(sourcePitch||0)+dz*cos(sourceAngle)*cp)/max(1.1,d),-1,1):1;
-    tap(pan,bus,direction/(1+.42*d*d));tap(pan,room,.15*direction/(1+d));return pan;
+    tap(pan,bus,direction/(1+.42*range*range));tap(pan,room,.15*direction/(1+range));
+    if(reach>1&&d>5){
+      const air=filter('lowpass',max(1100,12000/(1+.084*(d-5))),.62);
+      air.connect(pan);return air;
+    }
+    return pan;
   }
   function filter(type,hz,Q=.5){const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=hz;f.Q.value=Q;return f;}
   function bed(type,f,q,out){
@@ -58,14 +63,99 @@ const foley=(()=>{
   function ringOut(o,f,amp,dur,delay=0){
     for(const [ratio,g,d] of [[1,1,1],[2.031,.37,.59],[3.81,.114,.31]])pulse(o,f*ratio,f*ratio*.997,dur*d,amp*g,delay);
   }
-  function play(kind,x=listenerX,z=listenerZ,y=listenerY,angle=null,pitch=0){
-    if(!ctx||muted)return;
-    const o=kind==='moon-rise'?field(listenerX,listenerZ):field(x,z,y,angle,pitch),r=.91+.16*Math.random();
+  // A ragged glottal pulse and its subharmonic pass through moving vowel
+  // resonances. Breath continues after the throat closes on a death rattle.
+  const cries={
+    'zombie-attack':{length:.52,pitch:[92,207,148,67],vowel:[480,920,540],level:.58,gap:.15},
+    'zombie-hurt':  {length:.37,pitch:[161,275,135,89],vowel:[870,1120,570],level:.43,gap:.19},
+    'zombie-death': {length:1.14,pitch:[158,182,83,39],vowel:[760,680,270],level:.51,gap:.22},
+    'zombie-groan': {length:1.61,pitch:[62,109,94,53],vowel:[310,615,325],level:.38,gap:1.1}
+  };
+  const voiceAfter=new Map();let idleAfter=0;
+  function infectedVoice(kind,x,y,z,variant){
+    const call=cries[kind],t=ctx.currentTime,dist=Math.hypot(x-listenerX,y-listenerY,z-listenerZ);
+    const idle=kind==='zombie-groan',dying=kind==='zombie-death';
+    if(!call||dist>(idle?18:32)||t<(voiceAfter.get(kind)||0)||idle&&t<idleAfter)return;
+    const size=variant==='brute'?.76:variant==='runner'?1.26:1;
+    const tune=size*(.86+.26*Math.random()),duration=call.length*(.87+.25*Math.random())/sqrt(size);
+    voiceAfter.set(kind,t+call.gap);idleAfter=max(idleAfter,t+duration);
+    const out=field(x,z,y,null,0,idle?3.9:4.4),larynx=ctx.createGain(),voice=tap(larynx,out,0);
+    const onset=idle?.18:.026;
+    voice.gain.setValueAtTime(0,t);voice.gain.linearRampToValueAtTime(call.level,t+onset);
+    voice.gain.linearRampToValueAtTime(call.level*(dying?.38:.78),t+duration*.56);
+    voice.gain.exponentialRampToValueAtTime(.0001,t+duration);
+    const throat=ctx.createGain(),cord=ctx.createOscillator(),sub=ctx.createOscillator();
+    cord.type='sawtooth';sub.type='triangle';cord.connect(throat);tap(sub,throat,.72);
+    // Irregular pitch and breath breaks keep the horde from singing in unison.
+    const steps=Math.ceil(duration*32);
+    for(let i=0;i<=steps;i++){
+      const u=i/steps,at=t+duration*u,s=u<.2?u*5:u<.58?1+(u-.2)/.38:2+(u-.58)/.42,j=min(2,Math.floor(s));
+      const hz=(call.pitch[j]+(call.pitch[j+1]-call.pitch[j])*(s-j))*tune*(.94+.12*Math.random());
+      cord.frequency.linearRampToValueAtTime(hz,at);sub.frequency.linearRampToValueAtTime(hz*.497,at);
+      throat.gain.linearRampToValueAtTime(.48+.52*Math.random(),at);
+    }
+    for(const [lo,hi,end,q,g] of [[...call.vowel,3.7,1.45],[1030,1530,870,4.9,.91],[2420,3010,1960,5.8,.61]]){
+      const f=filter('bandpass',lo*size,q);throat.connect(f);tap(f,larynx,g);
+      f.frequency.setValueAtTime(lo*size,t);f.frequency.exponentialRampToValueAtTime(hi*size,t+duration*.34);
+      f.frequency.exponentialRampToValueAtTime(end*size,t+duration);
+    }
+    for(const source of [cord,sub]){source.start(t);source.stop(t+duration+.01);}
+    rustle(out,875*tune,245,duration,.27,0,.82,onset);
+    rustle(out,idle?1530:3500,660,duration*.68,idle?.1:.23,onset,1.2,.028);
+    if(dying)for(const d of [.46,.62,.79])rustle(out,640*tune,180,.32,.145,d*duration,1.6,.014);
+  }
+  function gunshot(o,auto,r){
+    // Short pressure front, powder crack, cycling action, then street reflections.
+    const power=auto?.76:1,cycle=(auto?.039:.071)*r;
+    rustle(o,auto?6700:5180,1350,.055,.89*power,0,.58,.0008);
+    rustle(o,1350*r,105,auto?.14:.23,.7*power,.001,.56,.002);
+    pulse(o,(auto?176:142)*r,43,auto?.14:.22,.34*power,.002,'triangle',.0015);
+    rustle(o,4350,1750,.036,.21,.011,1.35,.001);
+    rustle(o,2700*r,590,.06,.26,cycle,.87,.001);
+    pulse(o,985*r,676,.048,.066,cycle,'triangle',.001);
+    const echo=.081+Math.random()*.034;
+    rustle(o,1780,285,auto?.23:.39,.23*power,echo,.69,.006);
+    if(!auto)rustle(o,960,176,.41,.098,echo+.075,.74,.013);
+  }
+  function contact(o,kind,r){
+    const heavy=kind==='hit-mallet'||kind==='hit-wrench'||kind==='hit-rocket';
+    const sharp=kind==='hit-pistol'||kind==='hit-smg'||kind==='hit-bite';
+    // Cloth, low body resonance and short irregular wet transients share
+    // the existing hit event, never a second sound from the visual burst.
+    rustle(o,sharp?5200:2480,370,.061,.33,0,.63,.001);
+    pulse(o,(heavy?134:198)*r,heavy?42:67,heavy?.23:.14,heavy?.24:.17,.006,'sine',.002);
+    for(let i=0;i<(sharp?3:2);i++){
+      const delay=.011+i*.022+Math.random()*.013,f=480+Math.random()*930;
+      rustle(o,f*2.1,f*.4,.062,.17,delay,1.85,.001);
+      pulse(o,f*.49,f*.22,.043,.062,delay,'triangle',.002);
+    }
+  }
+  let nextBlastHit=0;
+  function play(kind,x=listenerX,z=listenerZ,y=listenerY,angle=null,pitch=0,variant){
+    if(!ctx||muted||document.hidden||ctx.state!=='running')return;
+    if(kind.startsWith('zombie-'))return infectedVoice(kind,x,variant?y:floorAt(x,z)+1.2,z,variant);
+    const hit=kind.startsWith('hit-'),swing=kind.startsWith('swing-');
+    const reach=kind==='explosion'?7:kind.startsWith('fire-')?4.2:kind.startsWith('impact-')?2.5:hit?2:swing?1.6:1;
+    if(reach>1&&Math.hypot(x-listenerX,y-listenerY,z-listenerZ)>reach*14)return;
+    // Do not stack dozens of synchronous transient layers on an area hit.
+    if(kind==='hit-rocket'){
+      if(ctx.currentTime<nextBlastHit)return;
+      nextBlastHit=ctx.currentTime+.018;
+    }
+    const o=kind==='moon-rise'?field(listenerX,listenerZ):field(x,z,y,angle,pitch,reach),r=.91+.16*Math.random();
+    if(hit)contact(o,kind,r);
+    if(swing){
+      const fast=kind==='swing-pipe'||kind==='swing-bokken',apex=(fast?.049:.078)*r;
+      rustle(o,1280*r,395,.112,.15,0,.78,.011);
+      rustle(o,fast?3800:1740,220*r,fast?.13:.2,.26,apex,.55,.008);
+    }
     if(kind.startsWith('note')||kind==='record'){
       const hz=[392,494,587,740,659,494,440,330][Number(kind.slice(4))||0];
       ringOut(o,hz,.134,.75);pulse(o,hz/2,hz/2,.46,.069,.06,'triangle');return;
     }
     switch(kind){
+      case 'rail-chime':for(const [i,f] of [659,880,988,1318].entries())ringOut(o,f,.103,.67,i*.153);break;
+      case 'crossing':ringOut(o,932,.058,.38);ringOut(o,1244,.023,.29,.027);break;
       case 'hoop':pulse(o,209,57,.26,.19);rustle(o,1030,470,.19,.15);break;
       case 'win':for(const [i,f] of [659,830,988,1318].entries())ringOut(o,f,.109,.43,i*.085);break;
       case 'miss':pulse(o,319,142,.33,.148,0,'triangle');pulse(o,181,58,.22,.111,.29);break;
@@ -114,14 +204,11 @@ const foley=(()=>{
       case 'land':pulse(o,118*r,55,.16,.13,0,'triangle');rustle(o,1520,310,.17,.21);rustle(o,1670,527,.09,.105,.048);break;
       case 'fire-bubble':
         pulse(o,385*r,1120,.14,.17);rustle(o,3300,540,.22,.28);pulse(o,620,165,.12,.1,.055);break;
-      case 'fire-pistol':
-        pulse(o,1760*r,430,.105,.31,0,'triangle',.002);rustle(o,4700,760,.16,.42,.003,.7,.001);pulse(o,92,44,.24,.17,.012,'triangle',.006);break;
-      case 'fire-smg':
-        pulse(o,2130*r,520,.075,.24,0,'triangle',.001);rustle(o,6200,980,.12,.34,.002,.72,.001);
-        pulse(o,136*r,51,.19,.13,.012,'triangle',.004);break;
+      case 'fire-pistol':case 'fire-smg':gunshot(o,kind==='fire-smg',r);break;
       case 'fire-rocket':
-        pulse(o,128*r,39,.76,.38,0,'triangle',.018);rustle(o,860,108,.84,.55,.008,.55,.012);
-        rustle(o,3500,480,.38,.26,.08,.72,.008);break;
+        rustle(o,3890*r,275,.09,.71,0,.56,.001);pulse(o,162*r,38,.43,.37,.003,'triangle',.006);
+        rustle(o,330,1420,.58,.67,.018,.54,.064);rustle(o,1960,136,1.14,.51,.084,.66,.037);
+        rustle(o,4250,555,.52,.36,.081,.72,.008);break;
       case 'pop-bubble':case 'hit-bubble':
         rustle(o,2450,440,.24,.41);pulse(o,720*r,125,.15,.17);pulse(o,1140,360,.1,.08,.06);break;
       case 'hit-pistol':
@@ -130,21 +217,19 @@ const foley=(()=>{
         pulse(o,188*r,48,.25,.31,0,'triangle');rustle(o,4020,630,.12,.36);pulse(o,920*r,260,.1,.1,.025);break;
       case 'hit-rocket':
         pulse(o,116*r,33,.42,.34,0,'triangle');rustle(o,1240,155,.36,.39);break;
-      case 'impact-pistol':
-        rustle(o,2800,390,.16,.35);pulse(o,214*r,64,.2,.25,0,'triangle');ringOut(o,740*r,.06,.2,.018);break;
-      case 'impact-smg':
-        rustle(o,3600,480,.13,.4);pulse(o,156*r,43,.24,.3,0,'triangle');ringOut(o,1080*r,.08,.24,.012);break;
+      case 'impact-pistol':case 'impact-smg':
+        rustle(o,5710*r,560,.102,.59,0,.65,.001);pulse(o,197*r,62,.19,.23,0,'triangle');
+        rustle(o,2190*r,730,.19,.18,.009,8,.002);
+        for(const d of [.043,.09,.156])rustle(o,3600*r,1250,.051,.12,d*Math.random()+d,1.8,.002);break;
       case 'explosion':
-        pulse(o,74*r,24,1.05,.56,0,'triangle',.02);rustle(o,980,62,1.18,.68,.01,.48,.02);
-        rustle(o,3200,180,.7,.35,.035,.6,.006);ringOut(o,212*r,.16,.58,.08);break;
+        rustle(o,5200,170,.17,.83,0,.55,.001);pulse(o,104*r,28,1.05,.6,0,'triangle',.008);
+        rustle(o,980,62,1.23,.8,.01,.48,.02);rustle(o,3200,180,.7,.39,.035,.6,.006);
+        rustle(o,490,81,1.56,.47,.13,.7,.031);
+        for(let i=0;i<6;i++)rustle(o,1700+Math.random()*2400,410,.13,.18,.17+i*.085*Math.random(),1.35,.002);break;
       case 'hit-bite':
-        rustle(o,1880,520,.2,.42);pulse(o,231*r,78,.27,.26,0,'sawtooth');rustle(o,680,160,.31,.21,.035);break;
-      case 'zombie-attack':
-        rustle(o,420,1100,.42,.3,0,.72,.02);pulse(o,178,58,.39,.18,.04,'sawtooth');rustle(o,2350,440,.19,.2,.11);break;
+        rustle(o,1880,520,.2,.42);pulse(o,231*r,78,.21,.16,0,'triangle');rustle(o,680,160,.31,.21,.035);break;
       case 'moon-rise':
         ringOut(o,523,.1,1.7);ringOut(o,784,.075,2.25,.22);pulse(o,131,196,.9,.045,.14,'sine',.08);break;
-      case 'zombie-death':
-        rustle(o,370,72,.82,.37,0,.54,.025);pulse(o,196,49,.68,.2,.03,'triangle');ringOut(o,98,.07,.72,.11);break;
       case 'swing-bokken':
         rustle(o,920,4700*r,.18,.48,0,1.7,.056);pulse(o,515*r,174,.15,.053,.028);break;
       case 'hit-bokken':

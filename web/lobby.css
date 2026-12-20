@@ -40,6 +40,14 @@
 .vital i{background:linear-gradient(#91ffbf,#2ac79d);transform:scaleX(var(--hp))}
 .vital.worn i{background:linear-gradient(#ffe38b,#fb9c44)}
 .vital.low i{background:linear-gradient(#ff9d89,#ef4357)}
+.tag.eye-vital{top:calc(env(safe-area-inset-top,0px) + 17px);left:calc(env(safe-area-inset-left,0px) + 18px);flex-direction:row;gap:7px;background:#101f32bd;border:1px solid #ffe4d755;border-radius:6px;padding:5px 8px}
+.tag.eye-vital b,.tag.eye-vital .say{display:none}
+.tag.eye-vital:before{content:'+';color:#ff888b;font:bold 17px/16px Arial,sans-serif}
+.tag.eye-vital .vital{margin:0;width:88px}
+.tag.eye-vital:after{content:attr(data-hp);color:#fff;font:700 12px/16px Consolas,monospace;min-width:2ch}
+.touch .tag.eye-vital{top:calc(var(--top) + 54px);left:var(--left)}
+@media(max-width:520px){.touch .tag.eye-vital{top:calc(var(--top) + 87px)}}
+@media(orientation:portrait){.touch:not([data-control=foot]) .tag.eye-vital{top:calc(var(--top) + 154px)}}
 .vital:after{background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),#131e403d calc(25% - 1px) 25%)}
 @media(prefers-reduced-motion:reduce){.vital:before{transition:none}}
 .say{position:relative;margin-bottom:8px;padding:8px 13px;color:#112d41;background:#fffcf0;white-space:pre-wrap;max-width:min(226px,72vw);overflow-wrap:anywhere;border-radius:13px;text-align:left;font-size:15px;line-height:1.46;font-weight:500}

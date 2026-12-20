@@ -368,9 +368,9 @@ function runLeg(j,phase,hipY,stepSize,blend){
 }
 function animatePlayer(p,t,dt,rig=localRig){
   const {traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,handItem,gait,tresses,shoeShade}=rig;
-  const height=p.jumpY||0,air=clamp(height*3.2,0,1),crouch=(p.crouch||0)*(1-air);
+  const height=p.jumpY||0,tuck=clamp(height/.54,0,1),air=tuck*tuck*(3-2*tuck),crouch=(p.crouch||0)*(1-air);
   const squat=max(crouch,p.landing||0),stride=p.stride,amount=p.walk*(1-air),reach=sin(clamp(p.reach/.49,0,1)*PI),breath=sin(2.75*t);
-  const run=p.riding||p.downUntil?0:p.run*amount*(1-squat);
+  const run=p.riding||p.downUntil?0:p.run*amount*(1-squat)*(1-min(1,2.6*(p.landing||0)));
   const stepPhase=((stride/PI)%1+1)%1;
   const flight=sin(PI*clamp((stepPhase-.68)/.32,0,1));
   const drive=cos(stride+.62),bounce=sin(2*stride+.18);

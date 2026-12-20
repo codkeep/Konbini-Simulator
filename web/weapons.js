@@ -318,15 +318,113 @@ function spawnGunBurst(e,kind){
   const b=gunBurstPool.find(x=>!x.root.visible)||gunBurstPool[gunBurstPool.push(makeGunBurst())-1],explosion=kind==='explosion';
   b.root.position.copy(effectPoint(e));b.age=0;b.life=explosion?.72:.23;b.explosion=explosion;b.root.visible=true;
   b.spark.visible=!explosion;b.cloud.visible=explosion;b.ring.visible=explosion;
-  b.spark.material.color.set(kind==='hit-bite'?0xff6b72:kind==='hit-rocket'?0xffb44e:0xfff4c6);
+  b.spark.material.color.set(0xfff4c6);
   b.cloud.material.color.set(kind==='explosion'?0xff6e36:0xffa04b);
 }
+// Hit sounds have no victim ID. Use only authoritative HP transitions for
+// flesh effects, including when multiple contacts share a server tick.
+const wounds=(()=>{
+  const capacity=384,drops=[],labels=[],stamp=new T.Object3D(),direction=v(),side=v();
+  const colors=[0x8d0924,0xc20c29,0xf32138,0xff4a49].map(c=>new T.Color(c));
+  const spray=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshBasicMaterial(),capacity);
+  spray.frustumCulled=false;spray.visible=false;spray.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(spray);
+  const stain=tex(128,128,c=>{
+    c.translate(64,64);
+    for(let i=0;i<21;i++){
+      c.rotate(2.4);
+      const len=24+31*abs(sin(i*4.3)),width=2+6*abs(cos(i*1.4));
+      poly(c,[[-width,0],[0,len],[width,0]],i%2?'#af041f':'#ee1430');
+      disc(c,0,len+4,width*.48,'#ff2036');
+    }
+    disc(c,0,0,17,'#bf0824');
+  });
+  stain.colorSpace=T.SRGBColorSpace;
+  const edge=document.createElement('div');edge.setAttribute('aria-hidden','true');
+  edge.style.cssText='position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 46%,#db0d281c 69%,#c40124a3);z-index:1';
+  document.body.append(edge);
+  let cursor=0,flash=0;
+  function damage(q,previous,now){
+    if(!previous||!q.Hit||q.Hit<=(previous.Hit||0)||now-q.Hit>35||document.hidden||overview)return 0;
+    return max(0,previous.HP-q.HP);
+  }
+  function playerHit(actor,q,tick){
+    const loss=damage(q,actor.q,tick);
+    if(!loss||(q.X-p.x)**2+(q.Z-p.z)**2>96**2)return;
+    if(actor.mine)flash=.32;
+    const base=deckLevels[q.Deck-1]??floorAt(q.X,q.Z);
+    burst(q.X,base+1.06+(q.JumpY||0)-(q.Crouching?.39:0),q.Z,loss);
+  }
+  function newLabel(){
+    const map=tex(192,96,()=>{});map.colorSpace=T.SRGBColorSpace;
+    const text=new T.Sprite(new T.SpriteMaterial({map,depthWrite:false}));
+    const splash=new T.Sprite(new T.SpriteMaterial({map:stain,depthWrite:false}));
+    text.renderOrder=7;splash.renderOrder=4;scene.add(text,splash);
+    const label={text,splash,point:v()};labels.push(label);return label;
+  }
+  function burst(x,y,z,loss){
+    const power=clamp(loss/45,.18,1),angle=Math.random()*TAU;
+    const b=labels.find(l=>!l.text.visible)||(labels.length<24?newLabel():labels.reduce((a,b)=>a.age>b.age?a:b));
+    b.point.set(x,y,z);direction.subVectors(cam.position,b.point);
+    if(direction.lengthSq()>.36)b.point.addScaledVector(direction.normalize(),.27);
+    b.age=0;b.power=power;b.sign=Math.random()<.5?-1:1;
+    b.text.visible=b.splash.visible=true;b.splash.position.copy(b.point);b.splash.material.rotation=angle;
+    if(b.loss!==loss){
+      const map=b.text.material.map,c=map.image.getContext('2d');b.loss=loss;
+      c.clearRect(0,0,192,96);c.font='italic 900 65px Arial, sans-serif';c.textAlign='center';c.textBaseline='middle';
+      c.lineWidth=15;c.strokeStyle='#360f21';c.strokeText('-'+loss,96,51);
+      c.lineWidth=8;c.strokeStyle='#e01837';c.strokeText('-'+loss,96,49);
+      c.fillStyle=loss>=30?'#ffcc83':'#fff4ee';c.fillText('-'+loss,96,49);map.needsUpdate=true;
+    }
+    // One draw call for all droplets, even during a full-moon explosion.
+    for(let i=0;i<12+12*power;i++){
+      const d=drops[cursor]??={pos:v(),vel:v()};cursor=(cursor+1)%capacity;
+      const a=angle+(Math.random()-.5)*(i%3?TAU:1.15),speed=(1.2+Math.random()*3)*(1+.33*power);
+      d.pos.copy(b.point);d.vel.set(sin(a)*speed,Math.random()*4.5-1,cos(a)*speed);
+      d.radius=.015+Math.random()*.031;d.life=.29+Math.random()*.27;d.age=0;d.color=colors[i%4];
+    }
+  }
+  function step(dt){
+    if(!dt)return false;
+    let active=flash>0;
+    if(flash>0){flash=max(0,flash-dt);edge.style.opacity=(flash/.32)**2;}
+    let n=0;
+    for(const d of drops){
+      if(d.age>=d.life)continue;
+      d.age+=dt;d.vel.y-=13*dt;d.pos.addScaledVector(d.vel,dt);d.vel.multiplyScalar(Math.exp(-2.5*dt));
+      const r=d.radius*max(0,1-(d.age/d.life)**2);
+      stamp.position.copy(d.pos);stamp.scale.set(r,r*(1+.75*d.vel.length()),r);
+      stamp.quaternion.setFromUnitVectors(yAxis,direction.copy(d.vel).normalize());stamp.updateMatrix();
+      spray.setMatrixAt(n,stamp.matrix);spray.setColorAt(n++,d.color);
+    }
+    spray.count=n;spray.visible=n>0;
+    if(n)spray.instanceMatrix.needsUpdate=spray.instanceColor.needsUpdate=true;
+    side.set(1,0,0).applyQuaternion(cam.quaternion);
+    for(const b of labels){
+      if(!b.text.visible)continue;
+      active=true;b.age+=dt;
+      const k=b.age/.78,s=b.age/.23;
+      b.splash.visible=s<1;b.splash.scale.setScalar((.53+.32*b.power)*(1+s));b.splash.material.opacity=max(0,1-s*s);
+      b.text.visible=k<1;
+      const unit=cam.position.distanceTo(b.point)*2*Math.tan(cam.fov*PI/360)/max(1,innerHeight);
+      const size=unit*(32+7*b.power)*(1+.29*sin(PI*min(1,k*4)));
+      b.text.position.copy(b.point).addScaledVector(side,b.sign*(.19+size*(.56+.33*k)));
+      b.text.position.y+=.22+(.45+size*.55)*(1-(1-k)**3);
+      b.text.scale.set(2*size,size,1);b.text.material.opacity=clamp((1-k)*3,0,1);
+    }
+    return active||n>0;
+  }
+  function clear(){
+    flash=cursor=drops.length=0;edge.style.opacity=0;spray.visible=false;
+    for(const b of labels)b.text.visible=b.splash.visible=false;
+  }
+  return {damage,playerHit,burst,step,clear};
+})();
 function updateGunEffects(sounds,dt=0){
   if(Array.isArray(sounds))for(const e of sounds){
     if(!e?.Kind)continue;
     const kind=e.Kind;
     if(kind==='fire-pistol'||kind==='fire-smg'||kind==='fire-rocket')spawnGunFlash(e,kind.slice(5));
-    else if(kind==='explosion'||kind.startsWith('hit-')||kind.startsWith('impact-'))spawnGunBurst(e,kind);
+    else if(kind==='explosion'||kind.startsWith('impact-'))spawnGunBurst(e,kind);
   }
   const step=clamp(numeric(dt,0),0,.12);let active=false;
   for(const f of gunFlashPool){
@@ -340,7 +438,7 @@ function updateGunEffects(sounds,dt=0){
     if(b.explosion){const grow=.28+1.72*k;b.cloud.scale.setScalar(grow);b.cloud.material.opacity=.55*(1-k);b.ring.scale.setScalar(1.7*grow);b.ring.material.opacity=.47*(1-k)*(1-k);}
     else{b.spark.scale.setScalar(.38+.68*(1-k));b.spark.material.opacity=.85*(1-k);}
   }
-  return active;
+  return wounds.step(step)||active;
 }
 const streakPaint=new T.ShaderMaterial({
   transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
@@ -354,18 +452,12 @@ const streakPaint=new T.ShaderMaterial({
 // The ribbon records the real palm transform, not a second simulated swing.
 function meleeEffects(){
   const count=16,points=Array.from({length:count},()=>({outer:v(),inner:v(),time:-1}));
-  const ribbon=new T.Mesh(new T.PlaneGeometry(1,1,count-1,1),streakPaint),burst=new T.Sprite(contactPaint);
-  ribbon.frustumCulled=false;ribbon.visible=burst.visible=false;
-  ribbon.renderOrder=2;burst.renderOrder=3;scene.add(ribbon,burst);
+  const ribbon=new T.Mesh(new T.PlaneGeometry(1,1,count-1,1),streakPaint);
+  ribbon.frustumCulled=false;ribbon.visible=false;
+  ribbon.renderOrder=2;scene.add(ribbon);
   const {position,uv}=ribbon.geometry.attributes;
   let lastAttack=0;
   function update(s,grip,now){
-    const hit=s.hit?(now-s.hit*.01)/.19:1;
-    burst.visible=hit>=0&&hit<1;
-    if(burst.visible){
-      burst.position.set(s.x,s.ground+1+s.jumpY-.25*s.crouch,s.z).lerp(cam.position,.055);
-      burst.scale.setScalar(.67*(1-hit*hit));
-    }
     const spec=s.attack&&weaponSpecs.get(s.weapon);
     ribbon.visible=false;
     if(!spec||spec.speed||!grip.visible)return;
@@ -388,5 +480,5 @@ function meleeEffects(){
     }
     position.needsUpdate=uv.needsUpdate=true;ribbon.visible=true;
   }
-  return {update,dispose(){scene.remove(ribbon,burst);ribbon.geometry.dispose()}};
+  return {update,dispose(){scene.remove(ribbon);ribbon.geometry.dispose()}};
 }

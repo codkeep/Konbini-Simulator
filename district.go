@@ -13,7 +13,7 @@ import (
 var districtData []byte
 
 type vehicleSpec struct {
-	Name                     string
+	Name, Model              string
 	X, Z, W, D, Speed, Rotor float64
 	Seats                    [][2]float64
 }
@@ -26,6 +26,7 @@ type weaponSpec struct {
 }
 
 var district struct {
+	Railway                 struct{ Car vehicleSpec }
 	Fleet                   []vehicleSpec
 	Weapons                 []weaponSpec
 	WeaponZones             [][][2]float64
@@ -80,6 +81,7 @@ func init() {
 	for _, a := range district.Groves {
 		poles = append(poles, post{a[0], a[1], .34})
 	}
+	initRailway()
 }
 
 var cityEvents = map[string]int64{"train": 900, "wheel": 1600, "cinema": 1200, "beacon": 1400, "pins": 150, "fountain": 900}

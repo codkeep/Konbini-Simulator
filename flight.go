@@ -16,13 +16,40 @@ func (d roofDeck) contains(q point, margin float64) bool {
 	return math.Abs(q.x-d.x)+margin <= d.w/2 && math.Abs(q.z-d.z)+margin <= d.d/2
 }
 
-func aircraftFootprint(s vehicleSpec) float64 {
-	return math.Max(s.Rotor, math.Hypot(s.W/2, s.D/2)) + .22
+func (s vehicleSpec) rotorHeight() float64 {
+	switch s.Model {
+	case "helicopter":
+		return 2.68
+	case "skybus6":
+		return 2.56
+	default:
+		return 2.39
+	}
+}
+
+// Project the other vehicle onto both pairs of local axes, not a circle
+// around its longest diagonal. This leaves room alongside a parked bus.
+func bodiesOverlap(a, b box) bool {
+	dx, dz := b.x-a.x, b.z-a.z
+	s, c := math.Sincos(a.a - b.a)
+	s, c = math.Abs(s), math.Abs(c)
+	for _, pair := range [2][2]box{{a, b}, {b, a}} {
+		u, v := pair[0], pair[1]
+		sn, cs := math.Sincos(u.a)
+		if 2*math.Abs(dx*cs-dz*sn) >= u.w+c*v.w+s*v.d || 2*math.Abs(dx*sn+dz*cs) >= u.d+s*v.w+c*v.d {
+			return false
+		}
+	}
+	return true
 }
 
 func (c *shuttle) deckAt(q point) int {
+	s := c.spec()
+	sn, cs := math.Sincos(c.Angle)
+	w := math.Abs(cs)*s.W + math.Abs(sn)*s.D
+	h := math.Abs(sn)*s.W + math.Abs(cs)*s.D
 	for i, d := range rooftops {
-		if d.contains(q, aircraftFootprint(c.spec())) {
+		if math.Abs(q.x-d.x)+w/2+.22 <= d.w/2 && math.Abs(q.z-d.z)+h/2+.22 <= d.d/2 {
 			return i + 1
 		}
 	}
@@ -103,54 +130,90 @@ func (w *world) skyClear(c *shuttle, x, z, h float64) bool {
 			return false
 		}
 	}
-	if h < 5.5 {
-		for _, a := range district.Groves {
-			if math.Hypot(x-a[0], z-a[1]) < r+1.65 {
+	body := box{x, z, s.W, s.D, c.Angle}
+	rotorBottom := h + s.rotorHeight() - .15
+	if h < 8.8 {
+		for _, lot := range line.Lots {
+			q := point{x, z}
+			if math.Abs(x-lot[0]) < 11 && math.Abs(z-lot[1]) < 11 && (box{lot[0], lot[1], 8.51, 6.85, lot[2]}).push(&q, r) {
 				return false
 			}
 		}
 	}
+	for i := range w.Rail.Cars {
+		m := &w.Rail.Cars[i]
+		q := point{x, z}
+		if h < m.Alt+2.9 && h+2.8 > m.Alt-.3 && (box{m.X, m.Z, m.spec().W, m.spec().D, m.Angle}).push(&q, r) {
+			return false
+		}
+	}
+	if h < 5.5 {
+		for _, a := range district.Groves {
+			q := point{a[0], a[1]}
+			if body.push(&q, 1.85) || (rotorBottom < 5.5 && math.Hypot(x-a[0], z-a[1]) < r+1.85) {
+				return false
+			}
+		}
+	}
+	// A vertical ascent can only increase clearance from low ground objects.
+	// Do not trap a parked craft if a bike or a player brushes its skids.
+	rising := h > c.Alt && x == c.X && z == c.Z
 	for i, otherSpec := range district.Fleet {
 		other := w.at(i)
 		if other == c || math.Abs(other.Alt-h) > 3 {
 			continue
 		}
-		if math.Hypot(x-other.X, z-other.Z) < r+math.Max(otherSpec.Rotor, math.Hypot(otherSpec.W, otherSpec.D)*.5) {
+		if otherSpec.Rotor > 0 {
+			if math.Hypot(x-other.X, z-other.Z) < r+otherSpec.Rotor {
+				return false
+			}
+			continue
+		}
+		top := 2.48
+		if otherSpec.Model == "convertible" {
+			top = 1.85
+		}
+		if h >= top || rising {
+			continue
+		}
+		otherBody := box{other.X, other.Z, otherSpec.W, otherSpec.D, other.Angle}
+		center := point{x, z}
+		if bodiesOverlap(body, otherBody) || (rotorBottom < top && otherBody.push(&center, r)) {
 			return false
 		}
 	}
-	if deck != 0 && h < rooftops[deck-1].height+1.75 {
-		for _, p := range w.Players {
-			if p.Deck != deck || w.car(p.ID) != nil {
-				continue
-			}
-			q := point{p.X, p.Z}
-			body := box{x, z, s.W + .12, s.D + .12, c.Angle}
-			if body.push(&q, radius) {
-				return false
-			}
+	if rising {
+		return true
+	}
+	for _, p := range w.Players {
+		if p.Deck != deck {
+			continue
+		}
+		top := 1.75 + p.JumpY
+		if deck != 0 {
+			top += rooftops[deck-1].height
+		}
+		q := point{p.X, p.Z}
+		if h < top && (body.push(&q, radius) || (rotorBottom < top && math.Hypot(p.X-x, p.Z-z) < r+radius)) && w.car(p.ID) == nil {
+			return false
 		}
 	}
-	if h >= 3 {
+	if h >= 2 {
 		return true
 	}
 	for _, a := range district.Targets {
-		if hits(a[0], a[1], .72, .55) {
-			return false
-		}
-	}
-	for _, p := range w.Players {
-		if p.Deck == 0 && w.car(p.ID) == nil && math.Hypot(p.X-x, p.Z-z) < r+radius {
+		if bodiesOverlap(body, box{a[0], a[1], .72, .55, 0}) {
 			return false
 		}
 	}
 	for _, b := range w.Bikes {
-		if math.Hypot(b.X-x, b.Z-z) < r+1 {
+		if h < 1.25 && bodiesOverlap(body, box{b.X, b.Z, .47, 1.94, b.Angle}) {
 			return false
 		}
 	}
 	for _, b := range w.Props {
-		if math.Hypot(b.X-x, b.Z-z) < r+.39 {
+		q := point{b.X, b.Z}
+		if h < 1 && body.push(&q, .39) {
 			return false
 		}
 	}
@@ -206,7 +269,13 @@ func (w *world) fly(c *shuttle, p *player) {
 		}
 	}
 	c.Steer += (-x - c.Steer) * ease(7)
-	c.Angle = turn(c.Angle + c.Steer*1.6*dt)
+	if c.Steer != 0 {
+		previous := c.Angle
+		c.Angle = turn(c.Angle + c.Steer*1.6*dt)
+		if !w.skyClear(c, c.X, c.Z, c.Alt) {
+			c.Angle = previous
+		}
+	}
 	rate := 2.6
 	if p.keys&brake != 0 {
 		rate = 9

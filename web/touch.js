@@ -67,7 +67,26 @@ const touchHUD=(()=>{
   addEventListener('resize',()=>release());
   root.oncontextmenu=e=>e.preventDefault();
   root.addEventListener('pointerdown',()=>foley.enable());
-  view.onclick=toggleOverview;el('center-key').onclick=reset;
+  // A short tap changes perspective; keep the city overview on a long press.
+  let viewPointer=null,viewTimer=0;
+  function cancelView(){clearTimeout(viewTimer);viewPointer=null;}
+  view.onpointerdown=e=>{
+    if(e.button!==0||viewPointer!==null||netGame.blocked)return;
+    viewPointer=e.pointerId;view.setPointerCapture(viewPointer);
+    viewTimer=setTimeout(()=>{
+      cancelView();
+      if(!netGame.blocked)toggleOverview();
+    },480);
+  };
+  view.onpointerup=e=>{
+    if(e.pointerId!==viewPointer)return;
+    cancelView();
+    if(view.contains(document.elementFromPoint(e.clientX,e.clientY)))togglePerspective();
+  };
+  view.onpointercancel=view.onlostpointercapture=e=>{if(e.pointerId===viewPointer)cancelView()};
+  view.onclick=e=>{if(e.detail===0)togglePerspective()};
+  addEventListener('blur',cancelView);
+  el('center-key').onclick=reset;
   bell.onclick=ringBike;sound.onclick=()=>{foley.toggle();updateSound()};
   const fullscreen=el('fullscreen-key'),screenRoot=document.documentElement;
   const inFullscreen=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
@@ -155,8 +174,8 @@ const touchHUD=(()=>{
       pad.hidden=overview||passenger;drive.hidden=overview||!p.riding||passenger;
       pad.setAttribute('aria-label',p.riding?'方向与油门':'移动摇杆');
       iconButton(bell,driver,driver?'鸣笛':'车铃');
-      iconButton(view,overview,overview?'返回角色':'模型全景');
     }
+    iconButton(view,overview||firstPerson,overview?'返回角色':firstPerson?'切换第三人称，长按查看全景':'切换第一人称，长按查看全景');
     updateSound();
     const onFoot=mode==='foot'&&!p.downUntil;
     if(!onFoot&&crouched)setCrouched(false);
@@ -171,7 +190,7 @@ const touchHUD=(()=>{
       iconButton(attack,firing,firing?'发射':'攻击');
       const label=attack.querySelector('span');if(label.textContent!==attack.title)label.textContent=attack.title;
     }
-    const action=p.riding?'leave':target?.seats?.[0]?'sit':target?.spec?.rotor?'flight':target?.id;
+    const action=p.riding?'leave':target?.id==='rail'||target?.id==='railLink'||target?.seats?.[0]?'sit':target?.spec?.rotor?'flight':target?.id;
     if(action&&action!==glyph){
       icons.get(glyph)?.remove();useButton.prepend(icons.get(action));glyph=action;
     }

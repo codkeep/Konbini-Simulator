@@ -20,16 +20,17 @@ func (w *world) jump(p *player) {
 		return
 	}
 	p.jumpLandTick = w.Tick + jumpTicks
+	p.JumpEnd = p.jumpLandTick
 	p.Crouching = false
 }
 
 func (p *player) resetPosture() {
-	p.Crouching, p.JumpY, p.jumpLandTick = false, 0, 0
+	p.Crouching, p.JumpY, p.JumpEnd, p.jumpLandTick = false, 0, 0, 0
 }
 
 func (p *player) stepPosture(tick int64) {
 	if tick >= p.jumpLandTick {
-		p.JumpY = 0
+		p.JumpY, p.JumpEnd = 0, 0
 		p.Crouching = p.HP > 0 && p.keys&crouch != 0
 		return
 	}

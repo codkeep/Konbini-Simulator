@@ -15,13 +15,24 @@
 #game-help button{min-width:38px;padding:2px 7px}
 #game-help button:hover,#game-help button:focus-visible,#game-help-reopen:hover,#game-help-reopen:focus-visible{color:#fff;border-color:rgba(255,255,255,.52);background:rgba(255,255,255,.08);outline:0}
 #game-help .game-help-close{width:23px;min-width:23px;padding:0;font-size:16px;line-height:20px}
-#game-help-body{display:grid;gap:5px;padding-top:9px}
+#game-help-body{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding-top:9px}
 #game-help-body[hidden]{display:none}
-.game-help-line{display:grid;grid-template-columns:68px 1fr;gap:9px;align-items:center}
+.game-help-line{display:grid;grid-template-columns:68px minmax(0,1fr);gap:9px;align-items:center;overflow-wrap:anywhere}
 .game-help-key{display:inline-block;padding:0 5px;border:1px solid rgba(255,255,255,.28);border-radius:3px;color:rgba(255,255,255,.94);font:600 11px/18px Arial,sans-serif;text-align:center;white-space:nowrap}
-.game-help-note{margin:4px 0 0;padding-top:7px;border-top:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.68)}
+.game-help-credit{display:grid;gap:5px;font:500 12px/18px 'Microsoft YaHei UI','PingFang SC',sans-serif;overflow-wrap:anywhere}
+#game-help .game-help-credit{margin-top:5px;padding-top:9px;border-top:1px solid #a4f4eb55}
+.game-help-maker,.game-help-meta{display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px;color:#f4fffe}
+.game-help-maker svg{color:#91ffef;width:16px;height:16px;fill:#91ffef36}
+.game-help-maker b{font:700 14px/20px Arial,sans-serif}
+.game-help-build{margin-left:auto;padding:1px 6px;border:1px solid #ffdb8d75;border-radius:4px;color:#ffdc92;background:#ffcb6314;font:600 11px/16px Consolas,monospace}
+.game-help-meta{justify-content:space-between;font-variant-numeric:tabular-nums}
+.game-help-meta span:first-child{color:#c0d6df}
+a.game-help-meta{color:#9cfbed;text-decoration:none}
+a.game-help-meta svg{width:13px;height:13px;vertical-align:-2px}
+a.game-help-meta:is(:hover,:focus-visible) span:last-child{text-decoration:underline;text-underline-offset:3px}
 #game-help-reopen{position:fixed;right:18px;bottom:max(86px,env(safe-area-inset-bottom) + 78px);z-index:4;padding:6px 10px;letter-spacing:.04em;backdrop-filter:blur(8px)}
 @media(pointer:coarse){#game-help,#game-help-reopen{display:none!important}}
+@media (max-width:300px){.game-help-meta{flex-direction:column;align-items:flex-start;gap:0}}
 body.touch{
   --left:max(17px,env(safe-area-inset-left) + 9px);--right:max(17px,env(safe-area-inset-right) + 9px);
   --top:max(13px,env(safe-area-inset-top) + 7px);--base:max(19px,env(safe-area-inset-bottom) + 11px);
@@ -38,9 +49,17 @@ body.touch{
 #touch-hud .glass{position:absolute;top:var(--top);border-radius:24px;height:46px;display:flex;align-items:center}
 #touch-hud #say-key{left:var(--left);width:46px;justify-content:center;color:#ffdf8b}
 #say-key svg{width:23px;height:23px}
-#view-tools{right:var(--right);box-sizing:border-box}
-#view-tools button{position:relative;width:46px;height:44px;border-radius:50%}
-#view-tools button+button:after{content:'';position:absolute;height:16px;width:1px;left:0;background:#b1e0e457}
+#view-tools{right:var(--right);z-index:1;box-sizing:border-box;max-width:calc(100vw - var(--left) - var(--right) - 54px)}
+#view-tools button,#touch-info{min-width:0;flex:1 1 46px;width:46px;height:44px}
+#view-tools button{position:relative;border-radius:50%}
+#view-tools button+button:after,#touch-info summary:after{content:'';position:absolute;height:16px;width:1px;left:0;background:#b1e0e457}
+#touch-info{pointer-events:auto}
+#touch-info:not([open]) .game-help-credit{display:none}
+#touch-info summary{display:grid;place-items:center;position:relative;height:100%;list-style:none;cursor:pointer}
+#touch-info summary::-webkit-details-marker{display:none}
+#touch-info[open] summary{color:#ffda7c}
+#touch-info .game-help-credit{position:absolute;right:0;top:calc(100% + 8px);width:min(262px,calc(100vw - var(--left) - var(--right)));box-sizing:border-box;padding:10px 13px;border:var(--hud-line);background:var(--hud-bg);box-shadow:var(--hud-shadow);border-radius:8px}
+#touch-info a{min-height:34px}
 #view-tools button.alternate{color:#ffda7c}
 #touch-hud button:not(.alternate) svg+svg,#touch-hud button.alternate svg:first-child{display:none}
 #touch-hud button:active:not(.disc){background-color:#4abfb955;color:#ffdf8b}
