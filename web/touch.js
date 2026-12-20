@@ -1,6 +1,6 @@
 // A captured thumb belongs to its control, never to the camera's pinch gesture.
 const touchHUD=(()=>{
-  const el=id=>document.getElementById(id),root=el('touch-hud'),body=document.body;
+  const el=id=>document.getElementById(id),root=el('touch-hud'),body=document.body,help=el('drive-help'),helpText=el('drive-help-text');
   const pad=el('move-pad'),thumb=pad.querySelector('.thumb'),brake=el('brake-key'),bell=el('bell-key');
   const view=el('view-key'),sound=el('sound-key'),drive=el('drive-actions'),idle=el('idle-hand');
   const icons=new Map([...el('action-icons').children].map(n=>[n.dataset.action,n.firstElementChild]));
@@ -70,6 +70,9 @@ const touchHUD=(()=>{
     button.title=label;button.setAttribute('aria-label',label);button.classList.toggle('alternate',on);
   }
   function update(target){
+    const riding=!!p.riding,flightMode=!!p.vehicle?.spec?.rotor;
+    help.hidden=!riding;
+    if(riding)helpText.textContent=flightMode?'WASD 飞行 · R 上升 · F 下降 · Space 刹车 · E 下机':'WASD 油门/转向 · Space 刹车 · B 鸣笛 · E 下车';
     const hidden=!enabled||netGame.blocked;
     if(hidden!==root.hidden)root.hidden=hidden;
     if(hidden)return;
