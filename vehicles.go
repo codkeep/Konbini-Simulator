@@ -18,14 +18,12 @@ func (w *world) at(i int) *shuttle {
 	return &w.Fleet[i-1]
 }
 func (w *world) car(id int) *shuttle {
+	if rider := w.Rail.Riders[id]; rider != nil {
+		return &w.Rail.Cars[rider.Car]
+	}
 	for i := range district.Fleet {
 		c := w.at(i)
 		if c.seat(id) >= 0 {
-			return c
-		}
-	}
-	for i := range w.Rail.Cars {
-		if c := &w.Rail.Cars[i]; c.seat(id) >= 0 {
 			return c
 		}
 	}
@@ -81,6 +79,10 @@ func (c *shuttle) place(p *player, i int) {
 	p.X, p.Z = q.x, q.z
 	if i == 0 || p.Weapon == "" {
 		p.Angle, p.facing = c.Angle, c.Angle
+		if c.index < 0 && i != 0 {
+			p.Angle = turn(c.Angle - math.Copysign(math.Pi/2, pos[0]))
+			p.facing = p.Angle
+		}
 	} else if p.swing == nil {
 		p.facing = turn(p.yaw + math.Pi)
 		if p.aim != nil {

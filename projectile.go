@@ -3,6 +3,8 @@ package main
 import (
 	"math"
 	"sync"
+
+	b2 "github.com/ByteArena/box2d"
 )
 
 const rocketBlastRadius = 4.8
@@ -18,6 +20,8 @@ type projectile struct {
 	X, Y, Z    float64
 	VX, VY, VZ float64
 	owner      int
+	focus      float64
+	sight      *sightRay
 	remaining  float64
 	spec       *weaponSpec
 	carrier    *shuttle
@@ -25,10 +29,11 @@ type projectile struct {
 	attack     int64
 	pending    bool
 	pitch      *float64
+	body       *b2.B2Body
 }
 
 func (w *world) shotSound(kind string, b projectile) {
-	w.Sounds = append(w.Sounds, sound{Kind: kind, X: b.X, Y: b.Y, Z: b.Z,
+	w.Sounds = append(w.Sounds, sound{Kind: kind, Shot: b.ID, Shooter: b.owner, Focus: b.focus, X: b.X, Y: b.Y, Z: b.Z,
 		Angle: math.Atan2(b.VX, b.VZ), Pitch: math.Atan2(b.VY, math.Hypot(b.VX, b.VZ))})
 }
 
@@ -37,6 +42,9 @@ func (w *world) canHit(id, deck int, q *player) bool {
 }
 
 func (w *world) combatFloor(p *player) float64 {
+	if rider := w.Rail.Riders[p.ID]; rider != nil && rider.Seat == 0 {
+		return rider.ground
+	}
 	if c := w.car(p.ID); c != nil {
 		return c.Alt
 	}
@@ -47,15 +55,17 @@ func (w *world) combatFloor(p *player) float64 {
 }
 
 func (w *world) shotOrigin(p *player) (float64, float64, float64) {
+	var lift float64
 	x, z := p.X, p.Z
-	if c := w.car(p.ID); c != nil {
+	if c := w.car(p.ID); c != nil && c.index >= 0 {
 		seat := c.seat(p.ID)
 		pos := c.spec().Seats[seat]
 		q := c.at(pos[0], pos[1])
 		x, z = q.x, q.z
+		lift = c.spec().SeatLift
 	}
-	y := w.combatFloor(p) + p.JumpY + 1.04
-	if w.car(p.ID) != nil {
+	y := w.combatFloor(p) + lift + p.JumpY + 1.04
+	if r := w.Rail.Riders[p.ID]; w.car(p.ID) != nil && (r == nil || r.Seat != 0) {
 		y += .23
 	}
 	if p.Crouching {
@@ -81,7 +91,7 @@ func (w *world) aimBubble(p *player, reach float64) float64 {
 		}
 	}
 	for _, q := range w.Players {
-		if q.ID != p.ID && q.HP > 0 && q.GuardUntil <= w.Tick && w.car(q.ID) == nil && w.mount(q.ID) == nil {
+		if w.canHit(p.ID, p.Deck, q) {
 			consider(q.X, w.combatFloor(q)+q.JumpY+.9, q.Z)
 		}
 	}
@@ -110,7 +120,7 @@ func (w *world) shotSlope(p *player, yaw float64, s *weaponSpec) float64 {
 		}
 	}
 	for _, q := range w.Players {
-		if q.ID != p.ID && q.HP > 0 && q.GuardUntil <= w.Tick && w.car(q.ID) == nil && w.mount(q.ID) == nil {
+		if q.ID != p.ID && (s.Kind != "bubble" || q.Deck == p.Deck) && q.HP > 0 && q.GuardUntil <= w.Tick && w.car(q.ID) == nil && w.mount(q.ID) == nil {
 			consider(q.X, w.combatFloor(q)+q.JumpY+.9, q.Z)
 		}
 	}
@@ -122,18 +132,58 @@ func (w *world) shotSlope(p *player, yaw float64, s *weaponSpec) float64 {
 	return slope
 }
 
-func (w *world) queueShot(p *player, s *weaponSpec, launchAt int64, pitch *float64) {
+// Both points are offsets from the authoritative hand, not world positions.
+type sightRay struct{ X, Y, Z, DX, DY, DZ, MX, MY, MZ float64 }
+
+func (w *world) alignMuzzle(b *projectile, ray sightRay) {
+	length := math.Sqrt(ray.DX*ray.DX + ray.DY*ray.DY + ray.DZ*ray.DZ)
+	if !(length > .99 && length < 1.01 && ray.X*ray.X+ray.Y*ray.Y+ray.Z*ray.Z <= 4) {
+		return
+	}
+	probe := *b
+	probe.X, probe.Y, probe.Z = b.X+ray.X, b.Y+ray.Y, b.Z+ray.Z
+	r := 0.
+	if b.Kind == "rocket" {
+		r = rocketRadius
+	}
+	scale := b.spec.Reach / length
+	t, _, _ := w.shotContact(probe, ray.DX*scale, ray.DY*scale, ray.DZ*scale, r)
+	scale *= math.Min(t, 1)
+	dx, dy, dz := ray.X+ray.DX*scale, ray.Y+ray.DY*scale, ray.Z+ray.DZ*scale
+	// A clipped view model must never shoot from inside or beyond cover.
+	arm := math.Sqrt(ray.MX*ray.MX + ray.MY*ray.MY + ray.MZ*ray.MZ)
+	forward := (ray.MX*ray.DX + ray.MY*ray.DY + ray.MZ*ray.DZ) / length
+	limit := 1.65
+	if b.Kind == "pistol" || b.Kind == "bubble" {
+		limit = 1.12
+	}
+	if arm > 0 && arm <= limit && forward > 0 && arm*arm-forward*forward < .8*.8 &&
+		(dx-ray.MX)*ray.DX+(dy-ray.MY)*ray.DY+(dz-ray.MZ)*ray.DZ > .03 {
+		if hit, _, _ := w.shotContact(*b, ray.MX, ray.MY, ray.MZ, r); hit > 1 {
+			b.X, b.Y, b.Z = b.X+ray.MX, b.Y+ray.MY, b.Z+ray.MZ
+			b.remaining -= arm
+			dx, dy, dz = dx-ray.MX, dy-ray.MY, dz-ray.MZ
+		}
+	}
+	if distance := math.Sqrt(dx*dx + dy*dy + dz*dz); distance > .001 {
+		b.focus = math.Min(distance, b.remaining)
+		k := b.spec.Speed / distance
+		b.VX, b.VY, b.VZ = dx*k, dy*k, dz*k
+	}
+}
+
+func (w *world) queueShot(p *player, s *weaponSpec, launchAt int64, pitch *float64, sight *sightRay) {
 	w.nextShot++
 	x, y, z := w.shotOrigin(p)
 	ux, uz := math.Sincos(p.facing)
-	w.Shots = append(w.Shots, projectile{ID: w.nextShot, Kind: s.Kind, Deck: p.Deck,
+	w.windups = append(w.windups, projectile{ID: w.nextShot, Kind: s.Kind, Deck: p.Deck,
 		X: x, Y: y, Z: z, VX: ux * s.Speed, VZ: uz * s.Speed, owner: p.ID,
-		remaining: s.Reach, spec: s, carrier: w.car(p.ID), LaunchAt: launchAt, attack: p.Attack, pending: true, pitch: pitch})
+		remaining: s.Reach, spec: s, carrier: w.car(p.ID), LaunchAt: launchAt, attack: p.Attack, pending: true, pitch: pitch, sight: sight})
 }
 
 // Kept as the common ranged entry point for older callers.
 func (w *world) fireBubble(p *player, s *weaponSpec) {
-	w.queueShot(p, s, w.Tick, nil)
+	w.queueShot(p, s, w.Tick, nil, nil)
 }
 
 // Intersect a segment with a finite vertical cylinder, returning its first
@@ -192,11 +242,25 @@ func shotBox(b projectile, dx, dy, dz float64, body box, bottom, top float64) fl
 // Buildings and vehicles stop projectiles but never receive damage. Only the
 // launch vehicle is ignored, even if the shooter later changes seats or exits.
 func (w *world) shotObstacle(b projectile, dx, dy, dz float64) float64 {
+	return w.sweepObstacles(b, dx, dy, dz, 0)
+}
+
+func (w *world) sweepObstacles(b projectile, dx, dy, dz, r float64) float64 {
 	best := math.Inf(1)
 	shotGeometryOnce.Do(func() {
 		shotWallTops = make([]float64, len(walls))
 		for i, body := range walls {
 			shotWallTops[i] = 3.8
+			for _, bay := range line.Water {
+				if body == (box{bay[0], bay[1], bay[2], bay[3], bay[4]}) {
+					shotWallTops[i] = -1 // movement boundary, not a wall above water
+				}
+			}
+			for _, lot := range line.Lots {
+				if body.x == lot[0] && body.z == lot[1] {
+					shotWallTops[i] = 5.6
+				}
+			}
 			for _, block := range district.Blocks {
 				if body.x == block[0] && body.z == block[1] && body.w == block[2] && body.d == block[3] {
 					shotWallTops[i] = block[4] + .15
@@ -205,31 +269,59 @@ func (w *world) shotObstacle(b projectile, dx, dy, dz float64) float64 {
 			}
 		}
 	})
-	for i, body := range walls {
-		best = math.Min(best, shotBox(b, dx, dy, dz, body, 0, shotWallTops[i]))
+	block := func(q box, bottom, top float64) {
+		q.w += 2 * r
+		q.d += 2 * r
+		best = math.Min(best, shotBox(b, dx, dy, dz, q, bottom-r, top+r))
 	}
+	for i, body := range walls {
+		if shotWallTops[i] > 0 {
+			block(body, 0, shotWallTops[i])
+		}
+	}
+	block(box{-1.6, -2.015, 9.084, 6.891, 0}, 2.86, 4.003)
 	for _, side := range [...]float64{-1, 1} {
 		panel := box{doorX + side*(.491+.952*w.Door), doorZ, .99, .114, 0}
-		best = math.Min(best, shotBox(b, dx, dy, dz, panel, 0, 2.8))
+		block(panel, 0, 2.8)
 	}
 	for _, pole := range poles {
-		best = math.Min(best, shotCylinder(b, dx, dy, dz, pole.x, pole.z, pole.r, 0, 5.5))
+		best = math.Min(best, shotCylinder(b, dx, dy, dz, pole.x, pole.z, pole.r+r, -r, 5.5+r))
 	}
 	for i, s := range district.Fleet {
 		c := w.at(i)
 		if c == b.carrier {
 			continue
 		}
-		best = math.Min(best, shotBox(b, dx, dy, dz, box{c.X, c.Z, s.W, s.D, c.Angle}, c.Alt, c.Alt+2.25))
+		block(box{c.X, c.Z, s.W, s.D, c.Angle}, c.Alt, c.Alt+2.25)
 	}
-	if dy < 0 && b.Y+dy <= .015 {
-		best = math.Min(best, math.Max(0, (.015-b.Y)/dy))
+	for i := range w.Rail.Cars {
+		c := &w.Rail.Cars[i]
+		if c != b.carrier {
+			block(box{c.X, c.Z, c.spec().W, c.spec().D, c.Angle}, c.Alt-.15, c.Alt+2.78)
+		}
+	}
+	for _, c := range w.Bikes {
+		block(box{c.X, c.Z, .39, 1.85, c.Angle}, 0, 1.04)
+	}
+	for _, q := range w.Props {
+		best = math.Min(best, shotCylinder(b, dx, dy, dz, q.X, q.Z, .366+r, -r, .923+r))
+	}
+	if b.Kind == "rocket" {
+		for _, bridge := range elevatedSurfaces() {
+			if math.Abs(b.X-bridge.x) <= math.Abs(dx)+6 && math.Abs(b.Z-bridge.z) <= math.Abs(dz)+6 {
+				block(bridge.box, bridge.bottom, bridge.top)
+			}
+		}
+	}
+	if dy < 0 && b.Y+dy <= .015+r {
+		best = math.Min(best, math.Max(0, (.015+r-b.Y)/dy))
 	}
 	return best
 }
 
 func (w *world) explodeShot(b projectile, hits []weaponContact) []weaponContact {
 	w.shotSound("explosion", b)
+	w.blastImpulse(b)
 	appendHit := func(x, y, z float64, p *player, zombie *zombie) {
 		d := math.Sqrt((x-b.X)*(x-b.X) + (y-b.Y)*(y-b.Y) + (z-b.Z)*(z-b.Z))
 		if d > rocketBlastRadius {
@@ -267,7 +359,49 @@ func (w *world) explodeShot(b projectile, hits []weaponContact) []weaponContact 
 	return hits
 }
 
+func (w *world) shotContact(b projectile, dx, dy, dz, r float64) (float64, *player, *zombie) {
+	closest := w.sweepObstacles(b, dx, dy, dz, r)
+	var target *player
+	var zombieTarget *zombie
+	for _, q := range w.Players {
+		if q.ID == b.owner || (b.Kind == "bubble" && b.Deck != q.Deck) || q.HP == 0 || q.GuardUntil > w.Tick || w.car(q.ID) != nil || w.mount(q.ID) != nil {
+			continue
+		}
+		floor := w.combatFloor(q) + q.JumpY
+		top := floor + 1.65
+		if q.Crouching {
+			top -= .44
+		}
+		if t := shotCylinder(b, dx, dy, dz, q.X, q.Z, radius+math.Max(.06, r), floor+.05-r, top+r); t < closest {
+			closest, target, zombieTarget = t, q, nil
+		}
+	}
+	for _, q := range w.Zombies {
+		if !q.alive() {
+			continue
+		}
+		top := 1.65
+		if q.Kind == "brute" {
+			top = 1.95
+		}
+		if t := shotCylinder(b, dx, dy, dz, q.X, q.Z, q.tuning().Radius+math.Max(.06, r), .05-r, top+r); t < closest {
+			closest, target, zombieTarget = t, nil, q
+		}
+	}
+	return closest, target, zombieTarget
+}
+
 func (w *world) advanceShots(hits []weaponContact) []weaponContact {
+	// Accepted aim is private until the muzzle event; cancelled shots never replicate.
+	queued := w.windups[:0]
+	for _, b := range w.windups {
+		if w.Tick >= b.LaunchAt {
+			w.Shots = append(w.Shots, b)
+		} else {
+			queued = append(queued, b)
+		}
+	}
+	w.windups = queued
 	live := w.Shots[:0]
 	for _, b := range w.Shots {
 		if b.spec == nil || b.spec.Speed <= 0 {
@@ -277,10 +411,6 @@ func (w *world) advanceShots(hits []weaponContact) []weaponContact {
 		if b.pending {
 			p := w.playerByID(b.owner)
 			if p == nil || p.HP == 0 || !w.canFight(p) || p.Weapon != b.spec.ID || p.Attack != b.attack {
-				continue
-			}
-			if w.Tick < b.LaunchAt {
-				live = append(live, b)
 				continue
 			}
 			b.X, b.Y, b.Z = w.shotOrigin(p)
@@ -294,51 +424,42 @@ func (w *world) advanceShots(hits []weaponContact) []weaponContact {
 			}
 			horizontal := b.spec.Speed * math.Cos(pitch)
 			b.VX, b.VY, b.VZ = math.Sin(yaw)*horizontal, math.Sin(pitch)*b.spec.Speed, math.Cos(yaw)*horizontal
+			if b.sight != nil && b.pitch != nil {
+				w.alignMuzzle(&b, *b.sight)
+				b.sight = nil
+			}
 			b.pending = false
+			if b.Kind == "rocket" {
+				w.launchRocket(&b, p)
+			}
 			w.shotSound("fire-"+b.Kind, b)
 		}
 		step := dt * b.spec.Speed
-		if first {
+		if first && b.remaining == b.spec.Reach {
 			step += .69
 		}
 		step = math.Min(step, b.remaining)
 		dx, dy, dz := b.VX/b.spec.Speed*step, b.VY/b.spec.Speed*step, b.VZ/b.spec.Speed*step
-		closest := w.shotObstacle(b, dx, dy, dz)
-		var target *player
-		var zombieTarget *zombie
-		for _, q := range w.Players {
-			if q.ID == b.owner || q.HP == 0 || q.GuardUntil > w.Tick || w.car(q.ID) != nil || w.mount(q.ID) != nil {
-				continue
-			}
-			floor := w.combatFloor(q) + q.JumpY
-			top := floor + 1.65
-			if q.Crouching {
-				top -= .44
-			}
-			if t := shotCylinder(b, dx, dy, dz, q.X, q.Z, radius+.06, floor+.05, top); t < closest {
-				closest, target, zombieTarget = t, q, nil
-			}
+		r := 0.
+		if b.body != nil {
+			dx, dy, dz, step = b.rocketTravel(first)
+			r = rocketRadius
 		}
-		for _, q := range w.Zombies {
-			if !q.alive() {
-				continue
-			}
-			top := 1.65
-			if q.Kind == "brute" {
-				top = 1.95
-			}
-			if t := shotCylinder(b, dx, dy, dz, q.X, q.Z, q.tuning().Radius+.06, .05, top); t < closest {
-				closest, target, zombieTarget = t, nil, q
-			}
-		}
+		closest, target, zombieTarget := w.shotContact(b, dx, dy, dz, r)
 		fraction := math.Min(closest, 1)
 		b.X += dx * fraction
 		b.Y += dy * fraction
 		b.Z += dz * fraction
 		b.remaining -= step * fraction
+		if first && b.body != nil {
+			b.body.SetTransform(vec(b.X, b.Z), -math.Atan2(b.VX, b.VZ))
+		}
 		impact := closest <= 1 || math.Max(math.Abs(b.X), math.Abs(b.Z)) > district.Half
 		if impact || b.remaining <= 0 {
 			if b.Kind == "rocket" {
+				if b.body != nil {
+					w.physics.space.DestroyBody(b.body)
+				}
 				hits = w.explodeShot(b, hits)
 			} else if target != nil {
 				hits = append(hits, weaponContact{to: target, direction: math.Atan2(b.VX, b.VZ), spec: b.spec})

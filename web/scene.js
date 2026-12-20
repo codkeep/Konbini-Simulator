@@ -11,12 +11,60 @@ function rnd(a=0,b=1){ seed=(Math.imul(seed,1664525)+1013904223)>>>0;return a+(b
 const pick=a=>a[Math.floor(rnd(0,a.length))];
 const scene=new T.Scene(), island=new T.Group(), foundation=new T.Group(), weather=new T.Group();
 scene.add(island,foundation,weather);
-const movie={value:0};
+const movie={value:0},summer={value:0};
+const sunlight={value:v(.74,.31,.62).normalize()};
+const daylightUniforms={sunlight,summer,solarTime:movie};
+// The same moving breaks in the clouds light the town, shore and water.
+const daylightShader=`
+ uniform vec3 sunlight;
+ uniform float summer,solarTime;
+ float cloudLight(vec3 p){
+   vec2 q=(p.xz-p.y*sunlight.xz/sunlight.y)*.078+solarTime*vec2(.049,-.025);
+   float field=sin(q.x+sin(q.y*.78))+.68*cos(q.y*1.63-.37*q.x)+.27*sin(q.x*2.48+q.y);
+   return smoothstep(-1.36,.74,field);
+ }
+ vec3 skyWash(vec3 color,vec3 pt){
+   vec3 ray=pt-cameraPosition;
+   float range=max(.001,length(ray));
+   float low=1.-smoothstep(1.,19.,pt.y);
+   float mist=1.-exp(-max(0.,range-7.)*(.0041+.0023*low));
+   float air=mist*(1.-smoothstep(46.,216.,abs(cameraPosition.y)));
+   float sunward=pow(max(0.,dot(ray/range,sunlight)),6.);
+   vec3 haze=mix(vec3(.63,.789,.97),vec3(.81,.878,.956),low);
+   return mix(color,mix(haze,vec3(1.,.828,.725),sunward*.81),air*.8*summer);
+ }
+ vec3 summerPaint(vec3 base,vec3 pt,vec3 n,vec3 eye){
+   float light=dot(n,sunlight),clear=cloudLight(pt);
+   float warm=(.45*smoothstep(-.10,.12,light)+.55*max(light,0.))*(.66+.34*clear);
+   vec3 fill=vec3(.656,.731,.886)+vec3(.115,.122,.099)*n.y;
+   vec3 beam=vec3(.435,.333,.19)*warm;
+   vec3 c=base*(fill+beam)+vec3(.035,.048,.079);
+   c*=mix(vec3(.8,.84,.94),vec3(1.),smoothstep(-.04,.65,pt.y));
+   float rim=1.-smoothstep(.04,.38,abs(dot(n,eye)));
+   float facing=smoothstep(-.36,.58,light);
+   float glancing=pow(max(0.,dot(reflect(-sunlight,n),eye)),28.);
+   vec3 edge=mix(vec3(.05,.103,.154),vec3(.40,.292,.143),facing);
+   c+=edge*rim*(.68+.32*clear)*smoothstep(-.78,.05,n.y);
+   c+=vec3(.16,.122,.075)*glancing*(.46+.54*clear);
+   return c;
+ }`;
+const flashLights={value:[new T.Vector4(),new T.Vector4()]};
+const flashShader=`uniform vec4 flashLights[2];
+  vec3 flashAt(vec3 p,vec3 n){
+    vec3 light=vec3(0.);
+    for(int j=0;j<2;j++){
+      vec4 source=flashLights[j];if(source.w<=0.)continue;
+      vec3 delta=source.xyz-p;float d=dot(delta,delta);
+      float wrap=.42+.58*max(0.,dot(n,delta)*inversesqrt(d+.0001));
+      light+=vec3(1.,.48,.145)*wrap*source.w*max(0.,1.-d/54.)/(1.+.28*d);
+    }
+    return light;
+  }`;
 const cover={value:new T.Vector4(0,0,0,0)};
 const group=(parent,x=0,y=0,z=0)=>{const a=new T.Group();a.position.set(x,y,z);parent.add(a);return a;};
 const canopy=group(island), fronts=group(island),sidewall=group(island),glassWings=[group(island),group(island)];
 function parts(node,fn){const parent=assembly;assembly=node;fn();assembly=parent;}
-const cam=new T.PerspectiveCamera(25,1,.15,1180), mirrorCam=cam.clone();
+const cam=new T.PerspectiveCamera(25,1,.15,3200), mirrorCam=cam.clone();
 const mirrorProj={value:new T.Matrix4()};
 const matCache=new Map(), meshCache=new Map(), batches=new Map();
 let assembly=island, basis=new T.Matrix4();
@@ -68,6 +116,8 @@ varying vec3 wn, wp;
 varying vec2 st;
 uniform sampler2D decal;
 uniform float alpha;
+${daylightShader}
+${flashShader}
 float fall(float d){return max(0.,1.-d);}
 float spot(vec3 a, vec3 scale){vec3 p=(wp-a)*scale;return exp(-dot(p,p));}
 void main(){
@@ -110,13 +160,16 @@ void main(){
    cLit+=vec3(.12,.19,.208)*spot(vec3(-1.3,.15,1.96),vec3(1.51,1.,2.17));
    cLit+=vec3(.31,.133,.028)*spot(vec3(3.8,.15,1.96),vec3(1.18,1.,1.1));
  }
- gl_FragColor=vec4(mix(cLit,c.rgb,paint.w),c.a);
+ if(summer>.001)cLit=mix(cLit,summerPaint(c.rgb,wp,n,eye)+.18*(wash+lampC),summer);
+ vec3 color=mix(cLit,c.rgb,paint.w);
+ if(summer>.001)color=skyWash(color,wp);
+ gl_FragColor=vec4(color+flashAt(wp,n),c.a);
 }`;
 function enamel(map,alpha=1){
   let key=(map?.uuid||'-')+':'+alpha;
   if(!matCache.has(key))matCache.set(key,new T.ShaderMaterial({
     vertexShader:celVert,fragmentShader:celFrag,defines:map?{PRINT:1}:{},
-    uniforms:{decal:{value:map},alpha:{value:alpha},cover},transparent:alpha<1,depthWrite:alpha===1,
+    uniforms:{decal:{value:map},alpha:{value:alpha},cover,...daylightUniforms,flashLights},transparent:alpha<1,depthWrite:alpha===1,
     side:map?T.DoubleSide:T.FrontSide,forceSinglePass:true
   }));
   return matCache.get(key);
@@ -142,9 +195,12 @@ function emit(g,x,y,z,w,h,d,col,rot=0,edges=false,mat=enamel()){
   }
 }
 function bake(){
-  const lineInk=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{cover},
+  const lineInk=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{cover,summer},
     vertexShader:`varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);gl_Position.z-=.000006*gl_Position.w;}`,
-    fragmentShader:`varying vec3 wp;${aperture}void main(){if(wp.y>1.04)reveal(wp);gl_FragColor=vec4(.045,.07,.152,.60);}`});
+    fragmentShader:`varying vec3 wp;uniform float summer;${aperture}void main(){
+      if(wp.y>1.04)reveal(wp);
+      float farInk=summer*smoothstep(12.,140.,distance(wp,cameraPosition));
+      gl_FragColor=vec4(mix(vec3(.045,.07,.152),vec3(.23,.34,.50),farInk),.60-.38*farInk);}`});
   for(const a of batches.values()){
     const g=new T.BufferGeometry();
     for(const [key,data,n] of [['position',a.pos,3],['normal',a.nor,3],['dye',a.dye,4],['uv',a.uv,2]])g.setAttribute(key,new T.Float32BufferAttribute(data,n));

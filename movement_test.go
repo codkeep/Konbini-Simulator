@@ -30,7 +30,7 @@ func TestCrouchInput(t *testing.T) {
 			}
 			check(1<<8, true, 2.099*.5)
 			check(1<<8|sprint, true, 2.099*.5)
-			check(sprint, false, 2.099*1.5)
+			check(sprint, false, 2.099*sprintMultiplier)
 		})
 	}
 }

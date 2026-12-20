@@ -1,3 +1,4 @@
+const blossomSites=[],blossomBoughs=[];
 const city=(()=>{
   const actions={
     train:['月见高架站','海岸线 · 末班列车','发车','列车进站中'],wheel:['星环乐园','点亮十二节观景舱','启动','摩天轮转动中'],
@@ -59,11 +60,33 @@ const city=(()=>{
     const pad=district.helipads.some(([hx,hz])=>hx===x&&hz===z);
     site(x,0,z,0,()=>{shadow(0,.008,0,w*1.41,d*1.51,.88);facade(w,d,h,k,pad)});
   }
+  const groveSeed=seed;
+  const fallen=tex(384,384,g=>{
+    for(let k=0;k<320;k++){
+      const a=rnd(0,TAU),r=rnd(.13,1)**1.35;
+      g.fillStyle=pick(['#ffd5d9','#fff1e7','#f39caf','#f4bad5']);
+      g.beginPath();g.ellipse(192+183*r*cos(a),192+173*r*sin(a),rnd(1.3,3.8),rnd(.8,1.6),rnd(0,PI),0,TAU);g.fill();
+    }
+  });
+  seed=groveSeed;
   for(const [x,z] of district.groves)site(x,0,z,0,()=>{
-    cyl(0,1.37,0,.32,2.74,'#765141',8,.16);shadow(0,.01,0,3.8,3.8);
-    const pink=rnd()<.43;
-    for(let j=0;j<7;j++)oval(.72*cos(j*2.4),2.57+j*.274,.71*sin(j*2.4),1.19,1.04,1.09,pink?pick(['#d27092','#ef96ac','#ffa7be']):pick(['#387258','#308375','#5d995c']),0,stone);
-    cyl(0,.45,0,.36,.13,gold,10);
+    if(rnd()>=.43){
+      cyl(0,1.37,0,.32,2.74,'#765141',8,.16);shadow(0,.01,0,3.8,3.8);
+      for(let j=0;j<7;j++)oval(.72*cos(j*2.4),2.57+j*.274,.71*sin(j*2.4),1.19,1.04,1.09,pick(['#387258','#308375','#5d995c']),0,stone);
+      cyl(0,.45,0,.36,.13,gold,10);return;
+    }
+    blossomSites.push(gp(0,3.72,0));
+    const fork=[.14,1.46,-.09],bark='#64434c';
+    bar([0,0,0],fork,.295,bark,9,.175);
+    shadow(0,.01,0,2.66,2.44,.5);tile(-.62,.024,.24,6.8,5.87,fallen,0,.88,'#ffffff');
+    for(let j=0;j<7;j++){
+      const a=j*2.4+x*.33,r=1.36-.176*j,u=r*cos(a),w=r*sin(a),y=2.84+j*.276;
+      const knee=[u*.67,1.85+j*.128,w*.67];
+      bar(fork,knee,.119,bark,7,.075);bar(knee,[u,y,w],.077,bark,6,.036);
+      bar(knee,[1.4*u+.32*sin(a),y-.13,1.4*w-.32*cos(a)],.047,bark,6,.015);
+      oval(u,y,w,1.01,.61,.95,pick(['#d87699','#f697af','#ffa7be']),0,stone);
+      blossomBoughs.push(gp(u,y,w));
+    }
   });
   function routeSign(x,z,text,rot=0,color='#194b66'){
     site(x,0,z,rot,()=>{

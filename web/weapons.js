@@ -92,58 +92,8 @@ function forgeWeapon(kind){
         band(-.09,.073,.031,orange);band(.085,.073,.029,aqua);slat(0,.071,.004,.024,.005,.11,chrome);
       });
     });
-  }else if(kind==='pistol'){
-    const slide='#a8b9ca',frame='#35445f',grip='#202c45',accent='#f08b50';
-    box(0,.026,.19,.108,.126,.36,frame);
-    box(0,.091,.33,.096,.064,.35,slide);
-    box(0,.103,.23,.046,.014,.22,'#20293a');
-    band(.505,.046,.14,'#29364d',18);ring(0,0,.576,.052,.009,'#e2eef2',[PI/2,0,0],20);
-    site(0,0,-.055,[0,0,-.22],()=>{
-      box(0,-.082,0,.092,.244,.145,grip,[0,0,.06]);
-      for(let i=0;i<4;i++)slat(0,-.09+i*.043,-.004,.098,.012,.16,i%2?'#2f4160':'#18233a',[0,0,.06]);
-    });
-    arc([[-.053,.018,.13],[-.064,-.048,.13],[-.004,-.078,.14],[.042,-.014,.15]],.009,'#172037',8,5);
-    box(0,-.005,.005,.033,.052,.063,accent);
-    for(const s of [-1,1]){
-      slat(s*.066,.105,.34,.018,.018,.12,'#d9e8f0');
-      oval(s*.062,.111,.355,.011,.008,.022,'#fff2b5');
-    }
-  }else if(kind==='smg'){
-    const body='#2e405c',poly='#202b45',metal='#91aabd',hot='#ff8957';
-    box(0,.021,.19,.152,.148,.48,body);
-    box(0,.094,.36,.112,.068,.25,metal);
-    box(0,.104,.29,.055,.013,.23,'#172236');
-    band(.52,.052,.19,'#26364f',18);ring(0,0,.625,.06,.011,'#d8e9ed',[PI/2,0,0],20);
-    box(0,-.12,.19,.083,.236,.12,hot,[0,0,.13]);
-    box(0,.019,-.145,.134,.11,.34,poly,[0,0,-.08]);
-    box(0,-.035,-.34,.112,.095,.14,body,[0,0,-.16]);
-    box(0,-.093,-.02,.055,.036,.2,'#162239',[0,0,.08]);
-    site(0,.102,.052,[0,0,.02],()=>{
-      box(0,-.052,0,.082,.105,.12,'#283852');
-      band(.068,.031,.09,'#d3e1e7',14);
-    });
-    for(const s of [-1,1]){
-      slat(s*.088,.1,.34,.018,.016,.14,'#dbe9ee');
-      slat(s*.077,.022,-.2,.016,.014,.24,'#536985');
-    }
-    ring(0,0,-.318,.057,.009,'#dcebef',[PI/2,0,0],20);
-  }else if(kind==='rocket'){
-    const tube='#3c5064',dark='#1d2a41',flare='#e36b3f',mark='#f7b34d';
-    band(.18,.132,1.02,tube,24);band(-.35,.149,.12,dark,24);
-    band(-.27,.142,.032,mark,24);band(.52,.139,.034,mark,24);
-    ring(0,0,.688,.136,.014,'#b8d0d8',[PI/2,0,0],24);
-    turnProfile([[.57,0],[.57,.101],[.64,.132],[.77,.128],[.86,.079],[.91,0]],flare);
-    site(0,-.121,.045,[0,0,0],()=>{
-      box(0,0,0,.1,.19,.23,dark);
-      box(0,-.13,.01,.077,.072,.18,mark,[0,0,-.08]);
-      band(.11,.049,.15,'#9badb4',16);
-    });
-    box(0,.092,-.17,.12,.076,.28,dark,[0,0,-.12]);
-    for(const s of [-1,1]){
-      box(s*.126,.015,.55,.025,.16,.26,flare,[0,0,s*.28]);
-      slat(s*.12,.11,.31,.022,.05,.13,mark,[0,0,s*.16]);
-    }
-    ring(0,0,-.405,.078,.012,'#bfd3da',[PI/2,0,0],20);
+  }else if(kind==='pistol'||kind==='smg'||kind==='rocket'){
+    sculptArm(kind);
   }else if(kind==='wrench'){
     function casting(points,depth,c,bevel){
       const shape=new T.Shape(points.map(([x,z])=>new T.Vector2(x,z)));
@@ -174,7 +124,7 @@ const weaponTemplates=district.weapons.map(spec=>{
   const [centre,height,tilt,color]=({
     bat:[.377,.063,-.027,'!ffbf55'],pipe:[.3,.052,0,'!4dedda'],wrench:[.234,.044,-.019,'!ffa183'],
     bokken:[.448,.08,.076,'!dbadff'],mallet:[.25,.095,-.114,'!ffb34e'],pan:[.216,.056,-.04,'!ffa694'],bubble:[.156,.094,0,'!65edff'],
-    pistol:[.22,.055,-.025,'!f6a35b'],smg:[.34,.062,-.025,'!57e3d0'],rocket:[.54,.105,-.08,'!ff9c4d']
+    pistol:[.12,.058,0,'!ff91c5'],smg:[.14,.069,0,'!c498ff'],rocket:[.14,.168,0,'!78fff0']
   }[spec.kind]||[.2,.06,0,'!fff6ca']);
   const model=group(root,0,height+centre*tilt,-centre);
   model.rotation.x=tilt;
@@ -218,46 +168,81 @@ function syncWeapons(list){
   }
 }
 
-const bubblePool=[];
+// Bore centres at the front lips of the profiles in sculptArm / forgeWeapon.
+const barrelTips={pistol:v(0,.091,.319),smg:v(0,.088,.678),rocket:v(0,.145,.711),bubble:v(0,.095,.43)};
+function gunMuzzle(rig,kind,out){
+  out.copy(barrelTips[kind]);
+  if(rig===localRig&&eyeBlend>=.85)return firstPersonWeapon.muzzle(out);
+  return rig.handItem.localToWorld(out);
+}
+const flights=new Map(),bubblePool=[];
 const foamMaterial=new T.MeshBasicMaterial({color:0xa5ffff,transparent:true,opacity:.88,depthWrite:false});
 const gunShotPool=[];
 const tracerGeometry=new T.CylinderGeometry(1,1,1,8);
 function numeric(value,fallback=null){
   const n=Number(value);return Number.isFinite(n)?n:fallback;
 }
-function shotPosition(b,delta){
+function shotPosition(b,delta,out=v()){
   const x=numeric(b.X,0)+numeric(b.VX,0)*delta,z=numeric(b.Z,0)+numeric(b.VZ,0)*delta;
   const base=deckLevels[numeric(b.Deck,0)-1]??floorAt(x,z)+1.04;
-  return v(x,numeric(b.Y,null)===null?base+numeric(b.VY,0)*delta:numeric(b.Y,base)+numeric(b.VY,0)*delta,z);
+  out.set(x,numeric(b.Y,base)+numeric(b.VY,0)*delta,z);
+  const f=flights.get(b.ID);
+  if(!f)return out;
+  // Blend away pose/latency error at the point of convergence. Keep the
+  // server's flight (including rocket drop) unmodified beyond that point.
+  const travel=out.distanceTo(f.origin);
+  if(delta>0&&travel>f.range&&f.origin.distanceTo(v(b.X,b.Y,b.Z))<=f.range)return out.copy(f.target);
+  return out.addScaledVector(f.offset,max(0,1-travel/f.range));
 }
 function makeGunShot(){
   const root=group(scene);root.visible=false;root.renderOrder=4;
   const core=new T.Mesh(tracerGeometry,new T.MeshBasicMaterial({color:0xffe7a8,transparent:true,opacity:.95,depthWrite:false}));
-  const halo=new T.Sprite(new T.SpriteMaterial({map:hazeTex,color:0xffa24b,transparent:true,opacity:.4,depthWrite:false,blending:T.AdditiveBlending}));
-  const smoke=[];
-  for(let i=0;i<4;i++)smoke.push(new T.Sprite(new T.SpriteMaterial({map:hazeTex,color:0x8d9aa8,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending})));
-  root.add(core,halo,...smoke);return {root,core,halo,smoke};
+  const halo=new T.Mesh(tracerGeometry,new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+  root.add(core,halo);return {root,core,halo};
 }
-function drawBubbles(shots=[],delta=0,tick=Infinity){
+const tracerAxis=v();
+function traceRound(index,kind,from,to,fade){
+  const obj=gunShotPool[index]??(gunShotPool[index]=makeGunShot());
+  const length=tracerAxis.subVectors(to,from).length();
+  obj.root.visible=length>.001;
+  if(!obj.root.visible)return;
+  obj.root.position.copy(from).lerp(to,.5);
+  obj.root.quaternion.setFromUnitVectors(yAxis,tracerAxis.normalize());
+  const width=clamp(.0018*cam.position.distanceTo(from),.0028,.014);
+  obj.core.scale.set(width,length,width);obj.halo.scale.set(width*2.8,length,width*2.8);
+  obj.core.material.color.set(kind==='smg'?0xffedff:0xfff3ce);obj.core.material.opacity=.94*fade;
+  obj.halo.material.color.set(kind==='smg'?0xd685ff:0xff8b52);obj.halo.material.opacity=.29*fade;
+}
+function drawProjectiles(shots=[],delta=0,tick=Infinity){
+  if(tick===Infinity){
+    flights.clear();
+    for(const f of [...gunFlashPool,...gunBurstPool])f.root.visible=false;
+  }
+  for(const f of flights.values()){
+    f.live=false;
+    if(!f.drawn||f.flash?.root.visible){
+      const rig=f.actor?.rig;
+      if(rig?.handItem.visible&&weaponSpecs.get(f.actor.state.weapon)?.kind===f.kind){
+        gunMuzzle(rig,f.kind,f.start);
+      }else f.start.copy(f.origin);
+      f.offset.subVectors(f.start,f.origin);
+      if(f.flash)placeGunFlash(f);
+      if(!f.drawn&&f.kind==='rocket')ordnance.event(f.event,f.start);
+    }
+    f.drawn=true;
+  }
+  ordnance.sync(shots,delta,tick);
   let bi=0,gi=0;
   for(const b of shots||[]){
     if(b.LaunchAt>tick)continue;
+    const f=flights.get(b.ID);
+    if(f)f.live=true;
+    if(b.Kind==='rocket')continue;
     const firearm=b.Kind&&b.Kind!=='bubble';
     if(firearm){
-      const obj=gunShotPool[gi++]||gunShotPool.push(makeGunShot())&&gunShotPool[gunShotPool.length-1];
-      const pos=shotPosition(b,delta),vel=v(numeric(b.VX,0),numeric(b.VY,0),numeric(b.VZ,0));
-      const dir=vel.lengthSq()>.0001?vel.normalize():v(0,0,1),kind=b.Kind;
-      const length=kind==='rocket'?.92:kind==='smg'?.58:.42,width=kind==='rocket'?.018:.011;
-      const tail=pos.clone().sub(dir.clone().multiplyScalar(length));
-      obj.root.visible=true;obj.root.position.set(0,0,0);
-      obj.core.position.copy(pos).lerp(tail,.5);obj.core.quaternion.setFromUnitVectors(yAxis,dir);obj.core.scale.set(width,length,width);
-      obj.core.material.color.set(kind==='rocket'?0xffb04c:kind==='smg'?0x74f5e5:0xffe7a8);
-      obj.core.material.opacity=kind==='rocket'?.98:.9;
-      obj.halo.position.copy(pos).lerp(tail,.48);obj.halo.material.color.set(kind==='rocket'?0xff6b34:kind==='smg'?0x2df2e3:0xffa24b);obj.halo.scale.setScalar(length*(kind==='rocket'?2.1:1.65));
-      for(let i=0;i<obj.smoke.length;i++){
-        const puff=obj.smoke[i];puff.visible=kind==='rocket';
-        if(puff.visible){puff.position.copy(pos).sub(dir.clone().multiplyScalar(.17+i*.14));puff.scale.setScalar(.12+i*.045);puff.material.opacity=.28*(1-i*.18);}
-      }
+      const pos=shotPosition(b,delta),tail=pos.clone().addScaledVector(v(b.VX,b.VY,b.VZ).normalize(),-.67);
+      if(f)tail.lerp(f.start,clamp((.072-f.age)/.038,0,1));
+      traceRound(gi++,b.Kind,tail,pos,1);
       continue;
     }
     const bObj=bubblePool[bi++];
@@ -271,6 +256,15 @@ function drawBubbles(shots=[],delta=0,tick=Infinity){
       rim.scale.setScalar(.58);obj.add(rim);
     }
     obj.visible=true;obj.rotation.y=Math.atan2(numeric(b.VX,0),numeric(b.VZ,1));obj.position.copy(shotPosition(b,delta));
+  }
+  // At close range a round can hit between two 40 ms snapshots. Still draw
+  // its full initial streak, bounded by the impact rather than a guessed step.
+  for(const [id,f] of flights){
+    if(f.live)continue;
+    if(f.age<.072&&(f.kind==='pistol'||f.kind==='smg')){
+      traceRound(gi++,f.kind,f.start,f.target,1-f.age/.072);
+    }
+    if(f.age>=.072&&!f.flash?.root.visible)flights.delete(id);
   }
   for(let i=bi;i<bubblePool.length;i++)bubblePool[i].visible=false;
   for(let i=gi;i<gunShotPool.length;i++)gunShotPool[i].root.visible=false;
@@ -289,15 +283,14 @@ const gunFlashPool=[],gunBurstPool=[];
 function makeGunFlash(){
   const root=group(scene);root.visible=false;root.renderOrder=5;
   const sprite=new T.Sprite(new T.SpriteMaterial({map:hazeTex,color:0xffc16a,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}));
-  const cone=new T.Mesh(new T.ConeGeometry(1,1,8,1,true),new T.MeshBasicMaterial({color:0xff9c43,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide}));
-  cone.renderOrder=4;root.add(sprite,cone);return {root,sprite,cone,age:1,life:.08};
+  const cone=new T.Mesh(new T.ConeGeometry(1,1,16,1,true),new T.MeshBasicMaterial({color:0xffc572,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,forceSinglePass:true}));
+  const flame=new T.Sprite(new T.SpriteMaterial({map:contactMap,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+  cone.renderOrder=4;root.add(sprite,cone,flame);return {root,sprite,cone,flame};
 }
 function makeGunBurst(){
   const root=group(scene);root.visible=false;root.renderOrder=5;
   const spark=new T.Sprite(contactPaint.clone());spark.material.opacity=0;
-  const cloud=new T.Sprite(new T.SpriteMaterial({map:hazeTex,color:0xff733d,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}));
-  const ring=new T.Mesh(new T.RingGeometry(.72,1,32),new T.MeshBasicMaterial({color:0xffa64a,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide}));
-  ring.rotation.x=-PI/2;ring.renderOrder=4;root.add(spark,cloud,ring);return {root,spark,cloud,ring,age:1,life:.28,explosion:false};
+  root.add(spark);return {root,spark,age:1,life:.115};
 }
 function effectPoint(e){
   const x=numeric(e.X,0),z=numeric(e.Z,0),y=numeric(e.Y,null);
@@ -307,19 +300,34 @@ function effectDirection(e){
   const angle=numeric(e.Angle,0),pitch=numeric(e.Pitch,0),cp=cos(pitch);
   return v(sin(angle)*cp,sin(pitch),cos(angle)*cp).normalize();
 }
-function spawnGunFlash(e,kind){
-  const f=gunFlashPool.find(x=>!x.root.visible)||gunFlashPool[gunFlashPool.push(makeGunFlash())-1];
-  const dir=effectDirection(e),pos=effectPoint(e).add(dir.clone().multiplyScalar(.7)),size=kind==='rocket'?.36:kind==='smg'?.22:.18;
-  f.root.position.copy(pos);f.sprite.position.set(0,0,0);f.sprite.scale.setScalar(size*(kind==='rocket'?1.4:1));f.sprite.material.color.set(kind==='rocket'?0xff6a32:kind==='smg'?0x7effe8:0xffbd66);
-  f.cone.position.copy(dir).multiplyScalar(.16);f.cone.quaternion.setFromUnitVectors(yAxis,dir);f.cone.scale.set(size*.48,size*.9,size*.48);f.cone.material.color.set(kind==='rocket'?0xff6a32:0xffa34a);
-  f.age=0;f.life=kind==='rocket'?.13:kind==='smg'?.055:.075;f.root.visible=true;
+function beginFlight(e,kind,actor){
+  const origin=effectPoint(e),range=e.Focus||weaponSpecs.get(kind).reach;
+  const target=origin.clone().addScaledVector(effectDirection(e),range);
+  const f={origin,target,range,kind,actor,event:e,start:v(),offset:v(),age:0,drawn:false};
+  flights.set(e.Shot,f);
+  if(kind==='bubble')return;
+  const fx=f.flash=gunFlashPool.find(x=>!x.root.visible)||gunFlashPool[gunFlashPool.push(makeGunFlash())-1];
+  fx.root.visible=true;fx.flame.material.rotation=Math.random()*TAU;
+  fx.sprite.material.color.set(kind==='rocket'?0xff8732:0xffb354);
+  f.life=kind==='rocket'?.105:kind==='smg'?.055:.075;
 }
-function spawnGunBurst(e,kind){
-  const b=gunBurstPool.find(x=>!x.root.visible)||gunBurstPool[gunBurstPool.push(makeGunBurst())-1],explosion=kind==='explosion';
-  b.root.position.copy(effectPoint(e));b.age=0;b.life=explosion?.72:.23;b.explosion=explosion;b.root.visible=true;
-  b.spark.visible=!explosion;b.cloud.visible=explosion;b.ring.visible=explosion;
+const flashAxis=v();
+function placeGunFlash(f){
+  const {root,sprite,cone,flame}=f.flash,fade=1-f.age/f.life;
+  const size=(f.kind==='rocket'?.47:f.kind==='smg'?.205:.145)*(.65+.35*fade);
+  root.position.copy(f.start);
+  const length=min(size*1.38,flashAxis.subVectors(f.target,f.start).length());
+  flashAxis.normalize();
+  // The cone's base, flare and glow all share the animated bore centre.
+  cone.quaternion.setFromUnitVectors(yAxis,flashAxis);cone.position.copy(flashAxis).multiplyScalar(length*.5);
+  cone.scale.set(size*.24,length,size*.24);cone.material.opacity=.82*fade;
+  sprite.scale.setScalar(size*2.1);sprite.material.opacity=.88*fade;
+  flame.scale.setScalar(size);flame.material.opacity=.93*fade;
+}
+function spawnGunBurst(e){
+  const b=gunBurstPool.find(x=>!x.root.visible)||gunBurstPool[gunBurstPool.push(makeGunBurst())-1];
+  b.root.position.copy(effectPoint(e));b.age=0;b.root.visible=true;
   b.spark.material.color.set(0xfff4c6);
-  b.cloud.material.color.set(kind==='explosion'?0xff6e36:0xffa04b);
 }
 // Hit sounds have no victim ID. Use only authoritative HP transitions for
 // flesh effects, including when multiple contacts share a server tick.
@@ -419,26 +427,30 @@ const wounds=(()=>{
   }
   return {damage,playerHit,burst,step,clear};
 })();
-function updateGunEffects(sounds,dt=0){
+function updateGunEffects(sounds,dt=0,actors){
   if(Array.isArray(sounds))for(const e of sounds){
     if(!e?.Kind)continue;
     const kind=e.Kind;
-    if(kind==='fire-pistol'||kind==='fire-smg'||kind==='fire-rocket')spawnGunFlash(e,kind.slice(5));
-    else if(kind==='explosion'||kind.startsWith('impact-'))spawnGunBurst(e,kind);
+    if(kind.startsWith('fire-')&&barrelTips[kind.slice(5)])beginFlight(e,kind.slice(5),actors?.get(e.Shooter));
+    else if(kind.startsWith('impact-')||kind==='explosion'){
+      const f=flights.get(e.Shot);
+      if(f)f.target.copy(effectPoint(e));
+      if(kind==='explosion')ordnance.event(e);else spawnGunBurst(e);
+    }
   }
   const step=clamp(numeric(dt,0),0,.12);let active=false;
-  for(const f of gunFlashPool){
-    if(!f.root.visible)continue;f.age+=step;const k=f.age/f.life;
-    if(k>=1){f.root.visible=false;continue;}active=true;
-    const fade=1-k;f.sprite.material.opacity=.92*fade;f.sprite.scale.multiplyScalar(1+step*18);f.cone.material.opacity=.72*fade;
+  for(const f of flights.values()){
+    active=true;
+    if(f.drawn)f.age+=step;
+    if(f.flash&&f.age>=f.life){f.flash.root.visible=false;f.flash=null;}
   }
   for(const b of gunBurstPool){
     if(!b.root.visible)continue;b.age+=step;const k=b.age/b.life;
     if(k>=1){b.root.visible=false;continue;}active=true;
-    if(b.explosion){const grow=.28+1.72*k;b.cloud.scale.setScalar(grow);b.cloud.material.opacity=.55*(1-k);b.ring.scale.setScalar(1.7*grow);b.ring.material.opacity=.47*(1-k)*(1-k);}
-    else{b.spark.scale.setScalar(.38+.68*(1-k));b.spark.material.opacity=.85*(1-k);}
+    b.spark.scale.setScalar(.09+.14*(1-k));b.spark.material.opacity=.68*(1-k);
   }
-  return wounds.step(step)||active;
+  const burning=ordnance.step(step);
+  return wounds.step(step)||active||burning;
 }
 const streakPaint=new T.ShaderMaterial({
   transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,

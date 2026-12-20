@@ -3,6 +3,7 @@ const touchHUD=(()=>{
   const el=id=>document.getElementById(id),root=el('touch-hud'),body=document.body;
   const pad=el('move-pad'),thumb=pad.querySelector('.thumb'),brake=el('brake-key'),bell=el('bell-key');
   const view=el('view-key'),sound=el('sound-key'),drive=el('drive-actions'),idle=el('idle-hand'),attack=el('attack-key'),drop=el('drop-key');
+  const overviewKey=el('overview-key'),overviewLabel=overviewKey.querySelector('span');
   const sprint=el('sprint-key'),sprintLabel=sprint.querySelector('span');
   const crouch=el('crouch-key'),jump=el('jump-key');
   let sprintLocked=false,crouched=false,attackId=null;
@@ -67,7 +68,7 @@ const touchHUD=(()=>{
   addEventListener('resize',()=>release());
   root.oncontextmenu=e=>e.preventDefault();
   root.addEventListener('pointerdown',()=>foley.enable());
-  // A short tap changes perspective; keep the city overview on a long press.
+  // Keep the long-press shortcut alongside the dedicated overview button.
   let viewPointer=null,viewTimer=0;
   function cancelView(){clearTimeout(viewTimer);viewPointer=null;}
   view.onpointerdown=e=>{
@@ -143,7 +144,11 @@ const touchHUD=(()=>{
     netGame.input();
   }
   // Handle the tap even when the primary finger is holding the joystick.
-  for(const [button,toggle] of [[sprint,toggleSprint],[crouch,toggleCrouch]]){
+  function toggleCity(){
+    if(!enabled||netGame.blocked)return;
+    cancelView();toggleOverview();
+  }
+  for(const [button,toggle] of [[sprint,toggleSprint],[crouch,toggleCrouch],[overviewKey,toggleCity]]){
     let pointer=null;
     button.onpointerdown=e=>{
       if(e.button!==0||pointer!==null)return;
@@ -168,11 +173,15 @@ const touchHUD=(()=>{
     if(hidden)return;
     const driver=!!p.vehicle?.spec&&p.seat===0,passenger=!!p.vehicle?.spec&&!driver;
     flight.hidden=!(driver&&p.vehicle.spec.rotor);
-    const next=overview?'overview':passenger?'passenger':driver?'driver':p.riding?'bike':'foot';
+    const walking=p.rail&&!p.rail.Seat;
+    const next=overview?'overview':walking?'train':passenger?'passenger':driver?'driver':p.riding?'bike':'foot';
     if(next!==mode){
       mode=next;body.dataset.control=mode;
-      pad.hidden=overview||passenger;drive.hidden=overview||!p.riding||passenger;
-      pad.setAttribute('aria-label',p.riding?'方向与油门':'移动摇杆');
+      iconButton(overviewKey,overview,overview?'返回角色视角':'全景视角');
+      overviewKey.setAttribute('aria-pressed',String(overview));
+      overviewLabel.textContent=overview?'返回':'全景';
+      pad.hidden=overview||passenger&&!walking;drive.hidden=overview||!p.riding||passenger;
+      pad.setAttribute('aria-label',p.riding&&!walking?'方向与油门':'移动摇杆');
       iconButton(bell,driver,driver?'鸣笛':'车铃');
     }
     iconButton(view,overview||firstPerson,overview?'返回角色':firstPerson?'切换第三人称，长按查看全景':'切换第一人称，长按查看全景');
@@ -190,7 +199,8 @@ const touchHUD=(()=>{
       iconButton(attack,firing,firing?'发射':'攻击');
       const label=attack.querySelector('span');if(label.textContent!==attack.title)label.textContent=attack.title;
     }
-    const action=p.riding?'leave':target?.id==='rail'||target?.id==='railLink'||target?.seats?.[0]?'sit':target?.spec?.rotor?'flight':target?.id;
+    const action=p.rail?(target?.seat?'sit':target?.action==='railStand'?'stand':target?.action==='exit'?'leave':'train'):
+      p.riding?'leave':target?.id==='rail'||target?.id==='railLink'||target?.seats?.[0]?'sit':target?.spec?.rotor?'flight':target?.id;
     if(action&&action!==glyph){
       icons.get(glyph)?.remove();useButton.prepend(icons.get(action));glyph=action;
     }

@@ -194,11 +194,15 @@ parts(brollyCanopy,()=>{
   }
 });
 bake();
-const toonOutline=new T.ShaderMaterial({side:T.BackSide,uniforms:{edge:{value:.0039}},
-  vertexShader:`uniform float edge;void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position+edge*normalize(normal),1.);}`,
-  fragmentShader:`void main(){gl_FragColor=vec4(.087,.079,.157,1.);}`});
+const toonOutline=new T.ShaderMaterial({side:T.BackSide,uniforms:{edge:{value:.0039},sunlight,summer},
+  vertexShader:`uniform float edge;uniform vec3 sunlight;varying float lit;
+    void main(){lit=dot(normalize(mat3(modelMatrix)*normal),sunlight);
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position+edge*normalize(normal),1.);}`,
+  fragmentShader:`varying float lit;uniform float summer;
+    void main(){gl_FragColor=vec4(mix(vec3(.087,.079,.157),vec3(1.,.81,.54),summer*smoothstep(.21,.78,lit)),1.);}`});
 const heroShade=`
  varying vec4 paint;varying vec3 wn,wp;varying vec2 st;uniform sampler2D decal;
+ ${daylightShader}
  void main(){
   vec3 c=paint.rgb;
   #ifdef PRINT
@@ -216,17 +220,21 @@ const heroShade=`
   #ifdef PRINT
     outC=c*(.93+.077*smoothstep(-.58,.24,lit));
   #endif
+  if(summer>.001){
+    vec3 daylight=summerPaint(c,wp,n,normalize(cameraPosition-wp));
+    outC=skyWash(mix(outC,daylight,summer*.86),wp);
+  }
   gl_FragColor=vec4(outC,1.);
  }`;
 const painted=new Map();
 traveler.traverse(obj=>{
-  if(!obj.isMesh||obj.material===toonOutline)return;
+  if(!obj.isMesh||obj.material===toonOutline||obj.material.userData.lacquer)return;
   const src=obj.material;
   if(!painted.has(src))painted.set(src,new T.ShaderMaterial({vertexShader:celVert,fragmentShader:heroShade,
     uniforms:src.uniforms,defines:src.defines,side:src.side}));
   obj.material=painted.get(src);
   if(!src.uniforms.decal.value&&obj.parent!==brollyCanopy)obj.add(new T.Mesh(obj.geometry,toonOutline));
-  if(obj.parent===brollyCanopy){obj.material=obj.material.clone();obj.material.side=T.DoubleSide;}
+  if(obj.parent===brollyCanopy){obj.material=obj.material.clone();Object.assign(obj.material.uniforms,daylightUniforms);obj.material.side=T.DoubleSide;}
 });
 const shoeShade=new T.Mesh(plane,new T.MeshBasicMaterial({map:aoTex,transparent:true,opacity:.81,depthWrite:false}));
 shoeShade.rotation.x=-PI/2;shoeShade.scale.set(.83,.607,1);shoeShade.renderOrder=1;scene.add(shoeShade);
@@ -235,13 +243,17 @@ const splashes=Array.from({length:6},()=>{
   m.rotation.x=-PI/2;m.visible=false;scene.add(m);return m;
 });
 function kickWater(x,z){
+  if(summer.value>.62)return;
   const m=splashes.find(s=>!s.visible)||splashes[0];m.position.set(x,.017,z);m.visible=true;m.userData.age=0;
 }
 const localRig={traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,handItem,gait,tresses,shoeShade};
-const gripRotation=new T.Quaternion(),gripAim=new T.Euler(0,0,0,'YXZ');
+const gripRotation=new T.Quaternion(),gripAim=new T.Euler(0,0,0,'YXZ'),gripSight=v();
 function poseWeapon(rig,spec,age,amount,stride,reach,aimYaw=0){
-  const {chest,head,gait,handItem,hips}=rig,{arm,fore,palm}=gait[1];
+  const {chest,head,gait,handItem,hips}=rig;
   const firearm=spec.kind==='pistol'||spec.kind==='smg'||spec.kind==='rocket';
+  // The shoulder camera looks over the avatar's -X arm (local forward is +Z).
+  const {arm,fore,palm}=gait[firearm?0:1];
+  if(handItem.parent!==palm)palm.add(handItem);
   const heavy=spec.kind==='wrench'||spec.kind==='mallet',quick=spec.kind==='pipe'||spec.kind==='bokken';
   const {windup,active,cooldown}=spec,end=windup+active;
   const smooth=x=>x*x*(3-2*x);
@@ -250,25 +262,24 @@ function poseWeapon(rig,spec,age,amount,stride,reach,aimYaw=0){
       const prep=age>0?smooth(clamp(age/max(1,windup),0,1)):1;
       const kick=age>=windup?Math.exp(-(age-windup)/(spec.kind==='rocket'?9:spec.kind==='smg'?4.5:6)):0;
       const shoulder=spec.kind==='rocket',twoHand=spec.kind==='smg'||shoulder;
-      chest.rotation.y-=shoulder?.22:.16;head.rotation.y+=shoulder?.13:.1;
+      chest.rotation.y+=shoulder?.14:.09;head.rotation.y-=shoulder?.13:.1;
       chest.rotation.x+=shoulder?.065:.025;
       arm.rotation.set(
         -(.69+(shoulder?.13:.06)*prep)+(shoulder?.26:.12)*kick,
-        shoulder?-.12:-.2,
-        .2-(shoulder?.055:.025)*prep,'YXZ');
+        shoulder?.04:.08,
+        -.27+(shoulder?.055:.025)*prep,'YXZ');
       fore.rotation.x=-(.96-(shoulder?.12:.08)*prep)-(shoulder?.34:.2)*kick;
-      const off=gait[0];
+      const off=gait[1];
       if(twoHand){
         off.arm.rotation.x=-.58+(shoulder?.1:.04)*prep-(shoulder?.22:.08)*kick;
-        off.arm.rotation.z=-.25-(shoulder?.08:.03)*prep;
+        off.arm.rotation.z=.25+(shoulder?.08:.03)*prep;
         off.fore.rotation.x=-1.18-(shoulder?.18:.04)*kick;
       }else{
-        off.arm.rotation.x=-.18-.16*prep+.12*kick;off.arm.rotation.z=-.1;
+        off.arm.rotation.x=-.18-.16*prep+.12*kick;off.arm.rotation.z=.1;
         off.fore.rotation.x=-.42-.12*prep;
       }
-      const pitch=shoulder?-.58:spec.kind==='smg' ?-.31:-.22;
-      const yaw=shoulder?-.05:spec.kind==='smg'?.08:-.03;
-      gripAim.set(pitch+.16*kick,yaw-.035*kick+aimYaw,(shoulder?.72:.22)-.12*kick,'YXZ');
+      const pitch=rig===localRig&&!overview?clamp(-Math.asin(cam.getWorldDirection(gripSight).y),-.95,.9):0;
+      gripAim.set(pitch-.085*kick,aimYaw+.05,-.09+.05*kick,'YXZ');
       gripRotation.copy(chest.quaternion).multiply(arm.quaternion).multiply(fore.quaternion).multiply(palm.quaternion).invert();
       handItem.quaternion.setFromEuler(gripAim).premultiply(gripRotation);
       return;
@@ -329,7 +340,7 @@ function knockdownPose(rig,age){
 }
 // One half-turn per footfall. Only the animation consumes distance; the game
 // still owns the speed, including indoor movement and the meal boost.
-const walkStep=.609;
+const walkStep=.609,runContact=.201;
 function advanceGait(motion,meters,dt,grounded){
   const speed=meters/dt;
   const effort=grounded?clamp((speed-2.11)/.34,0,1):0;
@@ -342,7 +353,7 @@ function advanceGait(motion,meters,dt,grounded){
 function footfall(s,previous){
   const step=Math.floor(s.stride/PI);
   if(step<=Math.floor(previous/PI)||s.downUntil||s.jumpY||s.landing)return;
-  const side=step%2?-1:1,forward=.215*s.stepSize*s.run;
+  const side=step%2?-1:1,forward=runContact*s.stepSize*s.run;
   const x=s.x+side*.092*cos(s.angle)+forward*sin(s.angle);
   const z=s.z-side*.092*sin(s.angle)+forward*cos(s.angle);
   const kind=s.inside?'tile':s.floor===0?'road':s.floor>.18?'mat':'stone';
@@ -350,13 +361,13 @@ function footfall(s,previous){
   if(kind==='road')kickWater(x,z);
 }
 // Foot path: phase (two steps per loop), forward reach, clearance, toe pitch.
-// Extra keys on either end keep the velocity continuous through touchdown.
+// Keep a little knee flex even at 1.17x reach. Repeat the boundary keys for a smooth loop.
 const runKeys=[
-  [-.12, .326,.077,-.16], [0, .215,0,-.065], [.14, .075,0,0],
-  [.32,-.105,0,.065], [.46,-.245,0,.41], [.55,-.335,.009,.79],
-  [.68,-.414,.138,1.15], [.86,-.38,.288,1.29], [1.04,-.263,.287,1.11],
-  [1.24,-.09,.174,.84], [1.44,.137,.118,.54], [1.61,.284,.133,.24],
-  [1.76,.355,.149,-.045], [1.88,.326,.077,-.16], [2,.215,0,-.065], [2.14,.075,0,0]
+  [-.12, .261,.041,-.16], [0,runContact,0,-.065], [.14, .061,0,0],
+  [.32,-.119,0,.075], [.46,-.246,0,.45], [.55,-.296,0,.72],
+  [.68,-.346,.064,1.03], [.86,-.353,.206,1.19], [1.04,-.257,.235,1.06],
+  [1.24,-.09,.153,.82], [1.44,.137,.101,.52], [1.61,.254,.072,.22],
+  [1.76,.272,.061,-.045], [1.88,.261,.041,-.16], [2,runContact,0,-.065], [2.14,.061,0,0]
 ];
 const runPath=new T.CubicInterpolant(runKeys.map(k=>k[0]),runKeys.flatMap(k=>k.slice(1)),3);
 function runLeg(j,phase,hipY,stepSize,blend){
@@ -371,25 +382,24 @@ function animatePlayer(p,t,dt,rig=localRig){
   const height=p.jumpY||0,tuck=clamp(height/.54,0,1),air=tuck*tuck*(3-2*tuck),crouch=(p.crouch||0)*(1-air);
   const squat=max(crouch,p.landing||0),stride=p.stride,amount=p.walk*(1-air),reach=sin(clamp(p.reach/.49,0,1)*PI),breath=sin(2.75*t);
   const run=p.riding||p.downUntil?0:p.run*amount*(1-squat)*(1-min(1,2.6*(p.landing||0)));
-  const stepPhase=((stride/PI)%1+1)%1;
-  const flight=sin(PI*clamp((stepPhase-.68)/.32,0,1));
-  const drive=cos(stride+.62),bounce=sin(2*stride+.18);
+  // Spread the weight transfer over the whole step, with no velocity break at touchdown.
+  const drive=cos(stride+.62),bounce=sin(2*stride+.18),walkBob=cos(2*stride);
   traveler.position.set(p.x,p.ground+height,p.z);traveler.rotation.set(0,p.angle,0);
-  hips.position.x=.019*run*cos(stride-.61);
-  hips.position.y=.666-.031*amount*Math.abs(cos(stride))-.273*squat;
-  hips.position.y+=(.621+.075*flight-.016*sin(PI*clamp(stepPhase/.68,0,1))-hips.position.y)*run;
+  hips.position.x=.012*run*cos(stride-.61);
+  hips.position.y=.666-.0155*amount*(1+walkBob)-.273*squat;
+  hips.position.y+=(.611-.010*bounce-hips.position.y)*run;
   hips.position.z=-.073*squat;
   hips.rotation.x=0;
   chest.rotation.y=.087*sin(stride)*amount*(1-run)+.17*drive*run-.108*reach;
   chest.rotation.z=.025*amount*cos(stride)+.009*breath+.033*run*sin(stride);
-  chest.rotation.x=.055*amount+.062*reach+.36*squat+.105*air+run*(.17+.034*bounce);
+  chest.rotation.x=.055*amount+.062*reach+.36*squat+.105*air+run*(.17+.012*bounce);
   const hitAge=p.hit?t-p.hit*.01:99,flinch=hitAge>=0?max(0,1-hitAge/.27):0;
   chest.rotation.x-=.29*flinch;chest.rotation.z+=.14*flinch;
   satchel.visible=true;satchel.rotation.x=.048*amount*sin(2*stride)+run*(.067-.09*cos(2*stride));
   head.rotation.y=.084*sin(1.07*t)*(1-amount)-.045*amount*sin(stride)*(1-run)-.145*run*drive;
   head.rotation.z=-.027*sin(1.31*t)*(1-amount);
-  head.rotation.x=-.076+.024*breath-.047*amount-.15*flinch-.3*squat-.09*air-run*(.145+.026*bounce);
-  head.position.y=.718+.005*breath+.007*amount*cos(stride*2)+.01*run*bounce;
+  head.rotation.x=-.076+.024*breath-.047*amount-.15*flinch-.3*squat-.09*air-run*(.145+.010*bounce);
+  head.position.y=.718+.005*breath+.007*amount*(1-run)*walkBob+.004*run*bounce;
   facePrint.uniforms.decal.value=eyeMaps[+(t%3.79<.116||t%9.3>9.208)];
   for(const node of tresses)node.rotation.x=.062*sin(3.08*t)+.086*amount*sin(stride)+run*(.2+.095*sin(2*stride-.85));
   const spec=canUseWeapon(p)&&weaponSpecs.get(p.weapon);
@@ -427,12 +437,12 @@ function animatePlayer(p,t,dt,rig=localRig){
   handItem.visible=!!spec;
   if(spec){
     for(const model of handItem.children)model.visible=model.name===p.weapon;
-    if(!p.riding)poseWeapon(rig,spec,p.attack?t*100-p.attack:0,amount,stride,reach);
+    if(!p.riding||p.rail&&!p.rail.Seat)poseWeapon(rig,spec,p.attack?t*100-p.attack:0,amount,stride,reach);
   }
   parasol.visible=opened;sleeved.visible=p.borrowed&&!opened&&!p.downUntil;
   if(opened){
     parasol.position.set(.267,.916,.241);parasol.rotation.set(-.157,.1,.159);
-    parasol.position.y+=.019*amount*cos(stride*2)-run*(.05+.046*bounce);
+    parasol.position.y+=.019*amount*(1-run)*walkBob-run*(.05+.010*bounce);
   }
   shoeShade.position.set(p.x,p.floor+.012,p.z);shoeShade.material.opacity=(p.inside?.52:.73)/(1+height*2.5);
   shoeShade.rotation.z=p.angle;shoeShade.scale.y=.607+1.55*p.prone;

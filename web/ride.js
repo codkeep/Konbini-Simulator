@@ -166,15 +166,18 @@ function poseRider(rig,p,b,t,model=bikeTarget){
 
 function posePassenger(rig,s,b,t){
   const {traveler,hips,chest,head,gait,shoeShade,satchel,sleeved}=rig;
-  const mix=b.blend*b.blend*(3-2*b.blend),driver=b.seat===0;
-  shoeShade.visible=mix<.05;satchel.visible=sleeved.visible=false;
-  if(s.riding){traveler.position.copy(b.step);traveler.rotation.y=b.startYaw;}
-  const m=b.vehicle,seat=m.spec.seats[b.seat];
+  const blend=s.rail?b.sit:b.blend,mix=blend*blend*(3-2*blend),driver=b.seat===0;
+  shoeShade.visible=!s.rail&&mix<.05;satchel.visible=sleeved.visible=false;
+  if(s.riding&&!s.rail){traveler.position.copy(b.step);traveler.rotation.y=b.startYaw;}
+  const m=b.vehicle,seat=m.spec.seats[s.rail?b.bench:b.seat];
   if(!seat)return;
   const [sx,sz]=seat;
-  ridePos.set(sx,0,sz).applyQuaternion(m.body.quaternion).add(m.body.position);
+  ridePos.set(sx,m.spec.seatLift||0,sz).applyQuaternion(m.body.quaternion).add(m.body.position);
   traveler.position.lerp(ridePos,mix);traveler.position.y+=.115*sin(mix*PI);
-  traveler.quaternion.slerp(m.body.quaternion,mix);
+  const inward=m.id==='rail'?-Math.sign(sx)*PI/2:0;
+  rideRot.copy(m.body.quaternion);
+  if(inward)rideRot.multiply(quat(inward));
+  traveler.quaternion.slerp(rideRot,mix);
   hips.position.y+=(.806-hips.position.y)*mix;
   chest.rotation.x=(driver?.064:-.026)*mix;chest.rotation.z=-.014*b.steer*mix;
   head.rotation.y+=mix*(driver?.24*b.steer:.15*sin(t*.76+b.seat));
@@ -192,7 +195,7 @@ function posePassenger(rig,s,b,t){
     // Seat placement owns the lower body; weapon animation owns the arms.
     const aim=s===p?netGame.weaponAim():null;
     const facing=Number.isFinite(aim)?aim:s.angle;
-    const turn=Math.atan2(sin(facing-m.heading),cos(facing-m.heading));
+    const turn=Math.atan2(sin(facing-m.heading-inward),cos(facing-m.heading-inward));
     chest.rotation.y=clamp(turn,-1.35,1.35)*mix;
     head.rotation.y=clamp(turn-chest.rotation.y,-.55,.55);
     poseWeapon(rig,spec,s.attack?t*100-s.attack:0,0,s.stride,0,turn);

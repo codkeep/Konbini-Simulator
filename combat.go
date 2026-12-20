@@ -160,7 +160,7 @@ func (w *world) canFight(p *player) bool {
 		return false
 	}
 	if c := w.car(p.ID); c != nil {
-		return c.seat(p.ID) > 0
+		return c.index < 0 || c.seat(p.ID) > 0
 	}
 	return true
 }
@@ -172,6 +172,11 @@ func (w *world) attackAimed(p *player, aim *float64) string {
 }
 
 func (w *world) attackDirected(p *player, aim, pitch *float64, firstPerson bool) string {
+	return w.attackCommand(p, command{Aim: aim, Pitch: pitch, FirstPerson: firstPerson})
+}
+
+func (w *world) attackCommand(p *player, m command) string {
+	aim, pitch, firstPerson := m.Aim, m.Pitch, m.FirstPerson
 	if pitch != nil && (math.IsNaN(*pitch) || math.Abs(*pitch) > math.Pi/2) {
 		return ""
 	}
@@ -210,7 +215,7 @@ func (w *world) attackDirected(p *player, aim, pitch *float64, firstPerson bool)
 		p.healAt = w.Tick + 600
 		p.Angle = p.facing
 		if spec.Speed > 0 {
-			w.queueShot(p, spec, p.Attack+spec.Windup, pitch)
+			w.queueShot(p, spec, p.Attack+spec.Windup, pitch, m.Sight)
 		}
 		return ""
 	}

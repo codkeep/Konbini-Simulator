@@ -52,6 +52,8 @@ body.touch{
 #view-tools{right:var(--right);z-index:1;box-sizing:border-box;max-width:calc(100vw - var(--left) - var(--right) - 54px)}
 #view-tools button,#touch-info{min-width:0;flex:1 1 46px;width:46px;height:44px}
 #view-tools button{position:relative;border-radius:50%}
+#view-tools #overview-key{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px;line-height:12px;white-space:nowrap}
+#overview-key svg{width:18px;height:18px}
 #view-tools button+button:after,#touch-info summary:after{content:'';position:absolute;height:16px;width:1px;left:0;background:#b1e0e457}
 #touch-info{pointer-events:auto}
 #touch-info:not([open]) .game-help-credit{display:none}
@@ -119,10 +121,13 @@ body.mouse-look canvas,body.mouse-look canvas:active{cursor:none}
 #touch-hud #flight-actions .held{color:#ffdd88;background:#1b716f}
 .touch:is([data-control=bike],[data-control=driver]) #interaction button{bottom:calc(var(--action-y) + var(--main) + 13px);width:56px;height:56px;right:calc(var(--action-x) + 3px);font-size:12px;gap:1px;color:#fff1c4;background:var(--hud-bg);border:var(--hud-line);box-shadow:var(--hud-shadow)}
 .touch:is([data-control=bike],[data-control=driver]) #interaction button svg{width:19px;height:19px}
-.touch:is([data-control=bike],[data-control=driver],[data-control=passenger]) #interaction [role=status]{top:calc(var(--top) + 58px);left:var(--left);right:auto;bottom:auto;text-align:left;max-width:none}
+.touch:is([data-control=bike],[data-control=driver],[data-control=passenger],[data-control=train]) #interaction [role=status]{top:calc(var(--top) + 58px);left:var(--left);right:auto;bottom:auto;text-align:left;max-width:none}
 .touch #chat:not([hidden]){bottom:max(var(--base),var(--keyboard,0px) + 8px);gap:7px;padding:6px 6px 6px 12px}
 .touch #chat #end-chat{display:flex;min-width:38px;background:none;color:#d5f3ed}
 .touch #notice{top:calc(var(--top) + 61px)}
+@media(max-width:740px){
+  .touch #interaction[data-target=rail] [role=status]{top:calc(var(--top) + 88px);left:var(--left);right:auto;bottom:auto;text-align:left}
+}
 @media (orientation:landscape) and (min-width:540px){
   .touch #interaction:not([hidden]) [role=status]{left:50%;top:auto;bottom:var(--base);right:auto;transform:translateX(-50%);text-align:center;max-width:calc(100vw - 370px - env(safe-area-inset-left) - env(safe-area-inset-right));width:max-content}
   body.touch{--left:max(24px,env(safe-area-inset-left) + 10px);--right:max(24px,env(safe-area-inset-right) + 10px)}

@@ -38,7 +38,10 @@ type player struct {
 }
 type sound struct {
 	Kind            string
-	Voice           string `json:",omitempty"`
+	Shot            int     `json:",omitempty"`
+	Shooter         int     `json:",omitempty"`
+	Focus           float64 `json:",omitempty"`
+	Voice           string  `json:",omitempty"`
 	X, Z            float64
 	Y, Angle, Pitch float64 `json:",omitempty"`
 }
@@ -60,6 +63,7 @@ type world struct {
 	Props                  []prop
 	Weapons                []groundWeapon
 	Shots                  []projectile `json:",omitempty"`
+	windups                []projectile
 	nextShot               int
 	physics                *simulation
 	Umbrella               int
@@ -78,6 +82,7 @@ type command struct {
 	Yaw                      float64
 	Aim                      *float64    `json:",omitempty"`
 	Pitch                    *float64    `json:",omitempty"`
+	Sight                    *sightRay   `json:",omitempty"`
 	FirstPerson              bool        `json:",omitempty"`
 	Stick                    *stickInput `json:",omitempty"`
 	Tick                     int64
@@ -210,7 +215,9 @@ func (w *world) leave(p *player) {
 	if b := w.mount(p.ID); b != nil {
 		b.release()
 	}
-	if c := w.car(p.ID); c != nil {
+	if w.Rail.Riders[p.ID] != nil {
+		w.Rail.release(p.ID)
+	} else if c := w.car(p.ID); c != nil {
 		i := c.seat(p.ID)
 		c.vacate(i)
 		if i == 0 && c.airborne() {
@@ -290,7 +297,9 @@ func (w *world) step() {
 	w.simulate()
 	// Place every passenger after the vehicle update, irrespective of join order.
 	for _, p := range w.Players {
-		if c := w.car(p.ID); c != nil {
+		if rider := w.Rail.Riders[p.ID]; rider != nil {
+			w.walkRail(p, rider)
+		} else if c := w.car(p.ID); c != nil {
 			c.place(p, c.seat(p.ID))
 		}
 	}
@@ -342,7 +351,7 @@ func (w *world) apply(p *player, m command) string {
 		p.Until = w.Tick + 650
 		p.chatAfter = w.Tick + 55
 	case "attack":
-		return w.attackDirected(p, m.Aim, m.Pitch, m.FirstPerson)
+		return w.attackCommand(p, m)
 	case "drop":
 		return w.dropWeapon(p)
 	case "use":
@@ -401,6 +410,9 @@ func (w *world) useVehicle(p *player, id string, index int) string {
 	}
 	if id == "rail" {
 		return w.useRailway(p, index)
+	}
+	if id == "railSit" || id == "railStand" {
+		return w.useRailSeat(p, id == "railStand", index)
 	}
 	if (id == "bike" || id == "cart") && w.Tick < p.jumpLandTick {
 		return ""

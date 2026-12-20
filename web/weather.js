@@ -3,25 +3,58 @@ const buffer=new T.WebGLRenderTarget(512,512,{samples:4});
 buffer.depthTexture=new T.DepthTexture(512,512,T.UnsignedIntType);
 const screen={value:new T.Vector2(1,1)};
 const glowA=new T.WebGLRenderTarget(512,512,{depthBuffer:false}),glowB=glowA.clone();
+const sunFrame={value:new T.Vector4()},sunEye=v(),sunMist=glowA.clone();
 const fullVert=`varying vec2 st;
  void main(){st=uv;gl_Position=vec4(position.xy*2.,0.,1.);}`;
 function pass(fragmentShader,uniforms){
  const obj=new T.Mesh(plane,new T.ShaderMaterial({vertexShader:fullVert,fragmentShader,uniforms,depthTest:false,depthWrite:false}));
  obj.frustumCulled=false;return obj;
 }
-const bloom=pass(`varying vec2 st;uniform sampler2D feed;uniform vec2 delta;uniform float threshold;
+const bloom=pass(`varying vec2 st;uniform sampler2D feed,depth;uniform vec2 delta;uniform float threshold,summer;
  void main(){
-   vec3 sum=vec3(0.);float total=0.;
+   vec3 sum=vec3(0.);float total=0.,opening=0.;
    for(int i=-6;i<=6;i++){
-    vec3 c=texture2D(feed,st+delta*float(i)).rgb;
+    vec2 p=st+delta*float(i);vec4 tap=texture2D(feed,p);vec3 c=tap.rgb;
     float w=exp(-.060*float(i*i));
     float l=max(c.r,max(c.g,c.b));
-    sum+=c*mix(1.,smoothstep(.61,.98,l),threshold)*w;total+=w;
+    float mask=mix(smoothstep(.61,.98,l),smoothstep(.69,.975,dot(c,vec3(.32,.54,.14))),summer);
+    sum+=c*mix(1.,mask,threshold)*w;total+=w;
+    if(threshold<.5)opening+=tap.a*w;
    }
-   gl_FragColor=vec4(sum/total,1.);
- }`,{feed:{value:buffer.texture},delta:{value:new T.Vector2()},threshold:{value:1}});
+   // Carry sky coverage in the bloom alpha so only gaps in the silhouettes
+   // scatter light. Clear depth is 1; the sky plane never writes depth.
+   float visible=opening/total;
+   if(threshold>.5&&summer>.001){
+     visible=0.;
+     for(int i=-2;i<=2;i++)visible+=.2*step(.999999,texture2D(depth,st+delta*.52*float(i)).x);
+   }
+   gl_FragColor=vec4(sum/total,visible);
+ }`,{feed:{value:buffer.texture},depth:{value:buffer.depthTexture},delta:{value:new T.Vector2()},threshold:{value:1},summer});
+const shaftScene=new T.Scene();
+const shafts=pass(`varying vec2 st;uniform sampler2D glow;uniform vec4 sunFrame;uniform vec2 screen;
+ void main(){
+   vec2 toSun=sunFrame.xy-st;
+   vec2 axis=toSun*vec2(screen.x/screen.y,1.);
+   float reach=length(axis);
+   float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+   float scatter=0.,weight=0.;
+   for(int i=0;i<18;i++){
+     float t=(float(i)+jitter)/18.;
+     vec2 sampleUV=st+toSun*(t*.91);
+     vec4 light=texture2D(glow,sampleUV);
+     float w=(1.-.56*t)*smoothstep(-.01,.035,min(min(sampleUV.x,1.-sampleUV.x),min(sampleUV.y,1.-sampleUV.y)));
+     scatter+=w*light.a*(.44+.56*light.g);weight+=w;
+   }
+   float theta=atan(axis.y,axis.x);
+   float breaks=.72+.15*sin(theta*21.+.67*sin(theta*8.))+.13*cos(theta*46.+sin(theta*13.));
+   float rays=scatter/max(weight,.01)*breaks*exp(-2.12*reach);
+   float disc=texture2D(glow,clamp(sunFrame.xy,0.,1.)).a;
+   float veil=disc*exp(-reach*5.4);
+   gl_FragColor=vec4(rays,veil,0.,1.);
+ }`,{glow:{value:glowB.texture},sunFrame,screen});
+shaftScene.add(shafts);
 const moonLight={value:0};
-const grade=pass(`varying vec2 st;uniform sampler2D feed;uniform sampler2D bloom;uniform vec2 screen;uniform float moonLight;
+const grade=pass(`varying vec2 st;uniform sampler2D feed,bloom,shafts,depth;uniform vec4 sunFrame;uniform vec2 screen;uniform float moonLight,summer;
  void main(){
   vec4 scene=texture2D(feed,st);
   vec2 q=st-.5;q.x*=screen.x/screen.y;
@@ -32,17 +65,37 @@ const grade=pass(`varying vec2 st;uniform sampler2D feed;uniform sampler2D bloom
   bg-=.08*exp(-dot(q*vec2(1.67,12.)+vec2(0.,4.26),q*vec2(1.67,12.)+vec2(0.,4.26)));
   vec3 c=scene.rgb+bg*(1.-scene.a);
   c+=moonLight*vec3(.095,-.013,.012)*(.32+.68*scene.rgb);
-  c+=texture2D(bloom,st).rgb*.213;
+  vec3 halo=texture2D(bloom,st).rgb;
+  c+=halo*.213*(1.-summer);
+  if(summer>.001){
+    float lum=dot(c,vec3(.23,.68,.09));
+    float shadow=1.-smoothstep(.04,.63,lum),light=smoothstep(.53,.99,lum);
+    vec3 pale=c*vec3(.997,1.008,1.014)+shadow*vec3(.025,.026,.047);
+    pale+=vec3(.035,.009,-.018)*light;
+    pale=mix(pale,vec3(lum),.043*light*light);
+    // Keep the narrow halo, but gently roll the highlights off on white clouds.
+    pale+=halo*vec3(.177,.153,.139)*(1.-.85*light);
+    if(sunFrame.z>.001){
+      vec2 beam=texture2D(shafts,st).rg;
+      float z=texture2D(depth,st).r;
+      float distanceToEye=sunFrame.w/max(.00001,1.-z);
+      float volume=smoothstep(.45,10.,distanceToEye);
+      float radiance=(.27*beam.x*volume+.118*beam.y)*sunFrame.z;
+      pale+=vec3(1.,.824,.589)*radiance*(1.-.59*light);
+    }
+    pale*=1.-.076*smoothstep(.25,1.,length(st-.5)*1.46);
+    c=mix(c,pale,summer);
+  }
   float l=dot(c,vec3(.213,.706,.081));
-  c=mix(vec3(l),c,1.135);
-  c=(c-.38)*1.052+.38;
+  c=mix(vec3(l),c,mix(1.135,1.062,summer));
+  c=(c-.38)*mix(1.052,1.029,summer)+.38;
   vec3 over=max(vec3(0.),c-.795);
-  c=clamp(min(c,vec3(.795))+.214*(1.-exp(-4.99*over)),0.,1.);
+  c=clamp(mix(min(c,vec3(.795))+.214*(1.-exp(-4.99*over)),c,.46*summer),0.,1.);
   c+=vec3(.008,.007,.022)*(1.-c)*(.9-l);
   float n=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   c+=(n-.5)*.010;
   gl_FragColor=vec4(c,1.);
- }`,{feed:{value:buffer.texture},bloom:{value:glowB.texture},screen,moonLight});
+ }`,{feed:{value:buffer.texture},bloom:{value:glowB.texture},shafts:{value:sunMist.texture},depth:{value:buffer.depthTexture},sunFrame,screen,moonLight,summer});
 const film=new T.Scene();film.add(grade);postScene.add(bloom);
 function lightBlur(){
   const u=bloom.material.uniforms;
@@ -50,6 +103,13 @@ function lightBlur(){
   u.delta.value.set(1.14/glowA.width,0);renderer.setRenderTarget(glowA);renderer.render(postScene,screenCam);
   u.feed.value=glowA.texture;u.threshold.value=0;u.delta.value.set(0,1.05/glowA.height);
   renderer.setRenderTarget(glowB);renderer.render(postScene,screenCam);
+  const sun=sunFrame.value;sun.z=0;
+  if(overview||summer.value<.002)return;
+  sunEye.copy(sunlight.value).transformDirection(cam.matrixWorldInverse);
+  if(sunEye.z>=-.1)return;
+  sunEye.applyMatrix4(cam.projectionMatrix);
+  sun.set(.5+.5*sunEye.x,.5+.5*sunEye.y,clamp((1.39-max(abs(sunEye.x),abs(sunEye.y)))/.39,0,1),cam.near);
+  if(sun.z>.001){renderer.setRenderTarget(sunMist);renderer.render(shaftScene,screenCam);}
 }
 const roofCut={value:0};
 const rainAnchor={value:new T.Vector4()};
@@ -66,9 +126,9 @@ function rainfield(ripples){
   }
   g.setAttribute('source',new T.InstancedBufferAttribute(new Float32Array(a),4));
   const m=new T.ShaderMaterial({
-    uniforms:{time:movie,screen,depth:{value:buffer.depthTexture},roofCut,rainAnchor},defines:ripples?{RINGS:1}:{},
+    uniforms:{time:movie,screen,depth:{value:buffer.depthTexture},roofCut,rainAnchor,summer},defines:ripples?{RINGS:1}:{},
     transparent:true,blending:T.AdditiveBlending,depthTest:false,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
-    vertexShader:`attribute vec4 source;uniform float time,roofCut;uniform vec2 screen;uniform vec4 rainAnchor;
+    vertexShader:`attribute vec4 source;uniform float time,roofCut,summer;uniform vec2 screen;uniform vec4 rainAnchor;
       varying vec2 st;varying float opacity;varying vec3 tint;
       void main(){
        st=uv;vec3 p=source.xyz;float s=source.w;
@@ -95,7 +155,7 @@ function rainfield(ripples){
        #endif
        float lit=1.-smoothstep(.0,1.9,length(p.xz-vec2(4.68,2.25)));
        tint=mix(vec3(.57,.79,1.),vec3(1.,.84,.52),lit);
-       opacity*=.68+1.42*lit;
+       opacity*=(.68+1.42*lit)*(1.-summer);
        if(source.y>4.&&roofCut>.5)opacity=0.;
       }`,
     fragmentShader:`uniform sampler2D depth;uniform vec2 screen;varying vec2 st;

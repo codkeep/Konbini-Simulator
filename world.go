@@ -16,7 +16,7 @@ const (
 	crouch  = 1 << 8
 )
 
-const sprintMultiplier = 1.5
+const sprintMultiplier = 1.8
 
 func clamp(x, lo, hi float64) float64 { return math.Min(math.Max(x, lo), hi) }
 func turn(x float64) float64          { return math.Atan2(math.Sin(x), math.Cos(x)) }

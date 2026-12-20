@@ -131,6 +131,13 @@ func (w *world) skyClear(c *shuttle, x, z, h float64) bool {
 		}
 	}
 	body := box{x, z, s.W, s.D, c.Angle}
+	if h < 1.15 {
+		for _, b := range line.Water {
+			if bodiesOverlap(body, box{b[0], b[1], b[2], b[3], b[4]}) {
+				return false
+			}
+		}
+	}
 	rotorBottom := h + s.rotorHeight() - .15
 	if h < 8.8 {
 		for _, lot := range line.Lots {

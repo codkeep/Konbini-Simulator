@@ -70,9 +70,12 @@ for(const rack of racks){
   rack.pins=[-.36,.36,0].map(s=>[rack.x+s*rack.width*cos(rack.rot),rack.bounds.max.y+.06,rack.z-s*rack.width*sin(rack.rot)]);
 }
 const screenPoint=v(),headPoint=v(),footPoint=v();
-function markTarget({id,rack,cycleFrame,body,root,x,z}){
-  if(p.riding)return false;
-  if(id==='rail'||id==='railLink')hotspots[id][0]=[x,2.32,z];
+function markTarget({id,rack,cycleFrame,body,root,x,z,seat,action}){
+  if(p.rail&&(seat||action==='exit'&&!useButton.disabled)){
+    const car=p.vehicle,loc=seat?car.spec.seats[seat]:[-1.24,Math.sign(p.rail.Along+car.index*9)*2.87];
+    screenPoint.set(loc[0],seat?.83:1.32,loc[1]).applyQuaternion(car.body.quaternion).add(car.body.position).toArray(hotspots.rail[0]);
+  }else if(p.riding)return false;
+  else if(id==='rail'||id==='railLink')hotspots[id][0]=[x,2.32,z];
   if(id==='weapon'&&root){
     root.updateMatrixWorld();
     screenPoint.set(0,.28,0).applyMatrix4(root.matrixWorld).toArray(hotspots.weapon[0]);

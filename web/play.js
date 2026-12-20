@@ -40,7 +40,7 @@ const sprintHeld=()=>keys.has('ShiftLeft')||keys.has('ShiftRight');
 // Shared by input, the reticle, touch controls and every avatar rig.
 function canUseWeapon(s){
   if(!s.weapon||s.downUntil)return false;
-  return !s.riding||!!(s.vehicle?.spec&&Number.isInteger(s.seat)&&s.seat>0&&s.seat<s.vehicle.spec.seats.length);
+  return !s.riding||!!s.rail||!!(s.vehicle?.spec&&Number.isInteger(s.seat)&&s.seat>0&&s.seat<s.vehicle.spec.seats.length);
 }
 const bikeTarget=bikes[0];
 const targets=[
@@ -56,6 +56,7 @@ const targets=[
 function insideShop(x,z){return x> -5.67&&x<2.47&&z<entryZ&&z> -5.231;}
 function proximity(){
   if(p.downUntil)return null;
+  if(p.rail)return coastLine.interior();
   if(p.riding)return p.vehicle||bikeTarget;
   let winner=null,score=Infinity;
   for(const it of targets){
@@ -157,7 +158,7 @@ function simulate(dt,yaw){
   if(p.riding){rideStep(dt);return;}
   let strafe=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
   let back=Number(keys.has('KeyS'))-Number(keys.has('KeyW'));
-  const mag=Math.hypot(strafe,back),speed=(p.inside?1.64:2.099)*(sprintHeld()?1.5:1)/max(1,mag);
+  const mag=Math.hypot(strafe,back),speed=(p.inside?1.64:2.099)*(sprintHeld()?1.8:1)/max(1,mag);
   const dx=(strafe*cos(yaw)+back*sin(yaw))*speed,dz=(back*cos(yaw)-strafe*sin(yaw))*speed;
   if(mag>.01)p.facing=Math.atan2(dx,dz);
   p.angle+=Math.atan2(sin(p.facing-p.angle),cos(p.facing-p.angle))*(1-Math.exp(-dt*15));

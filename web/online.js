@@ -19,7 +19,7 @@ const netGame=(()=>{
   const nicknameKey='tsukimi-online:nickname',maxNicknameLength=12;
   const actors=new Map(),anchor=v(),buttons=['KeyW','KeyS','KeyA','KeyD','Space','KeyR','KeyF'];
   let socket=null,me=0,world=null,timeout,tip,receipt=0,lastInput=0,lastKeys=0,lastYaw=0,composing=false;
-  let pendingReload=null;
+  let pendingReload=null,playerPoseTime=null;
   const live=()=>!!world,blocked=()=>!world||!chat.hidden;
   const rand=a=>a[Math.floor(Math.random()*a.length)];
   function savedNickname(){
@@ -68,7 +68,7 @@ const netGame=(()=>{
     // Deliver releases immediately. Coalesce high-frequency touch moves, not key changes.
     if(bits===lastKeys&&!!stick===!!lastStick&&elapsed<160){
       const changed=stick&&(lastStick.x!==stick.x||lastStick.y!==stick.y);
-      if(elapsed<34||(!changed&&(!(bits||stick||sight?.speed)||p.riding&&!sight?.speed||abs(lastYaw-pose.a)<.005)))return;
+      if(elapsed<34||(!changed&&(!(bits||stick||sight?.speed)||p.riding&&!p.rail&&!sight?.speed||abs(lastYaw-pose.a)<.005)))return;
     }
     lastInput=now;lastKeys=bits;lastYaw=pose.a;lastStick=stick;
     send({type:'input',keys:bits,yaw:pose.a%TAU,stick:stick||undefined,aim:sight?.speed?rangedAim(sight).aim:undefined});
@@ -78,18 +78,28 @@ const netGame=(()=>{
     if(id==='bell'&&target.id==='cart'){if(!p.riding||p.seat!==0)return;id='horn';}
     if(id==='bell'&&target.id!=='bike')return;
     if((id==='rail'||id==='railLink')&&coastLine.describe(target)[3])return;
+    if(target.action==='railSit'||target.action==='railStand'){
+      input();send({type:'use',target:target.action,vehicle:target.index*8+(target.seat||0)});return;
+    }
     input();send({type:'use',target:id,vehicle:target.index||0,tick:neighborhood.tick});
   }
   function jump(){
     if(blocked()||overview||p.riding||p.downUntil)return;
     input();send({type:'jump'});
   }
-  function rangedAim(spec){
+  function rangedAim(spec,firing=false){
     // Converge shoulder camera and muzzle on the sightline. The server still
     // resolves cover, range and damage from the actual firing position.
     const ray=cam.getWorldDirection(v()),eye=cam.position;
-    const muzzle=v(p.x,(p.vehicle?.alt??deckLevels[p.deck-1]??0)+1.04+(p.riding?.23:0)+(p.jumpY||0)-.44*(p.crouch||0),p.z);
-    const near=muzzle.clone().sub(eye).dot(ray)+.15;
+    const standing=p.rail&&!p.rail.Seat;
+    const hand=v(p.x,(standing?p.ground:p.vehicle?.alt??deckLevels[p.deck-1]??0)+1.04+(p.riding&&!standing?.23+(p.vehicle?.spec?.seatLift||0):0)+(p.jumpY||0)-.44*(p.crouch||0),p.z);
+    const near=max(0,hand.clone().sub(eye).dot(ray));
+    let sight;
+    if(firing){
+      const start=eye.clone().addScaledVector(ray,near).sub(hand);
+      const tip=gunMuzzle(localRig,spec.kind,v()).sub(hand);
+      sight={x:start.x,y:start.y,z:start.z,dx:ray.x,dy:ray.y,dz:ray.z,mx:tip.x,my:tip.y,mz:tip.z};
+    }
     let depth=near+spec.reach;
     if(ray.y<-.001)depth=clamp(-eye.y/ray.y,near,depth);
     function intersect(x,y,z,height,radius){
@@ -100,15 +110,15 @@ const netGame=(()=>{
     }
     for(const q of world.Zombies||[])if(q.HP>0)intersect(q.X,0,q.Z,q.Kind==='brute'?1.95:1.65,q.Kind==='brute'?.48:.32);
     for(const {state:s,mine} of actors.values())if(!mine&&!s.riding&&!s.downUntil)intersect(s.x,s.ground+(s.jumpY||0),s.z,1.65-.44*(s.crouch||0),.30);
-    const d=ray.multiplyScalar(depth).add(eye).sub(muzzle);
-    return {aim:Math.atan2(d.x,d.z),pitch:Math.atan2(d.y,Math.hypot(d.x,d.z))};
+    const d=ray.multiplyScalar(depth).add(eye).sub(hand);
+    return {aim:Math.atan2(d.x,d.z),pitch:Math.atan2(d.y,Math.hypot(d.x,d.z)),sight};
   }
   function attack(){
     if(blocked()||overview||!canUseWeapon(p))return;
     const spec=weaponSpecs.get(p.weapon);
     lastAttackInput=performance.now();
     const firstPerson=isFirstPerson();
-    const direction=spec?.speed?rangedAim(spec):p.riding||firstPerson?{aim:weaponAim(),firstPerson}:{};
+    const direction=spec?.speed?rangedAim(spec,true):p.riding||firstPerson?{aim:weaponAim(),firstPerson}:{};
     input();send({type:'attack',...direction});
   }
   function weaponAim(){
@@ -212,7 +222,7 @@ const netGame=(()=>{
       crouch:q.Crouching?1:0,jumpY:q.JumpY||0,landing:0,run:0,stepSize:1,hp:undefined});
     const b=mine?ride:{step:v()};b.blend=riding?1:0;b.step.set(q.X,state.ground,q.Z);b.startYaw=q.Angle;
     const motion={stride:q.Stride,run:0,stepSize:1};
-    const actor={rig,state,b,tag,bubble,health,mine,motion,steps:0,water:0};actors.set(q.ID,actor);return actor;
+    const actor={rig,state,b,tag,bubble,health,mine,motion,poses:new PlayerPoseBuffer(),steps:0,water:0};actors.set(q.ID,actor);return actor;
   }
   function updateHealth(actor,hp){
     hp=clamp(Number.isFinite(hp)?hp:100,0,100);
@@ -245,16 +255,26 @@ const netGame=(()=>{
     if(first)vehicles(w,1,1);
     for(const [id,a]of actors)if(!w.Players.some(q=>q.ID===id))remove(id,a);
     for(const q of w.Players){
-      const car=motorPool.all.find(m=>m.seats.includes(q.ID))||coastLine.cars.find(m=>m.seats.includes(q.ID)),seat=car?car.seats.indexOf(q.ID):-1,vehicle=car||bikes.find(m=>m.owner===q.ID);
+      const rail=w.Rail.Riders?.[q.ID];
+      const car=rail?coastLine.cars[rail.Car]:motorPool.all.find(m=>m.seats.includes(q.ID));
+      const seat=rail?rail.Seat||-1:car?car.seats.indexOf(q.ID):-1,vehicle=car||bikes.find(m=>m.owner===q.ID);
       const riding=!!vehicle,a=actors.get(q.ID)||add(q,riding),s=a.state,b=a.b;
-      if(a.q&&Math.hypot(q.X-a.q.X,q.Z-a.q.Z)>65){
+      const teleported=a.q&&Math.hypot(q.X-a.q.X,q.Z-a.q.Z)>65;
+      const changedRide=s.riding!==riding||s.vehicle&&vehicle&&s.vehicle!==vehicle&&!(s.rail&&rail);
+      const transition=changedRide||s.deck!==(q.Deck||0)||!!s.downUntil!==!!q.DownUntil;
+      if(teleported){
         s.x=q.X;s.z=q.Z;s.angle=q.Angle;s.ground=floorAt(s.x,s.z);b.blend=0;
         if(a.mine){touchHUD.release();goal.a=pose.a=q.Angle+PI;goal.e=pose.e=.21;}
-      }else if(a.q){
+      }else if(a.q&&!transition){
         // Server stride records distance at the original walking step length.
         const meters=max(0,q.Stride-a.q.Stride)*walkStep/PI;
-        advanceGait(a.motion,meters,elapsed,!riding&&!q.DownUntil&&!q.JumpEnd);
+        advanceGait(a.motion,meters,elapsed,(!riding||rail&&!rail.Seat)&&!q.DownUntil&&!q.JumpEnd);
+      }else if(a.q){
+        a.motion.run=0;a.motion.stepSize=1;
+        s.stride=a.motion.stride;s.run=0;s.stepSize=1;
       }
+      // Keep the root, facing and gait phase on the same confirmed timeline.
+      a.poses.push(w.Tick*.01,q,a.motion,!a.q||teleported||transition||riding);
       if(riding||q.DownUntil){
         a.jump=null;s.jumpY=s.landing=0;
       }else if(q.JumpEnd&&q.JumpEnd!==a.q?.JumpEnd){
@@ -273,11 +293,32 @@ const netGame=(()=>{
         else delete a.tag.dataset.revive;
       }
       if(s.guardUntil!==(q.GuardUntil||0))a.tag.classList.toggle('guarded',!!q.GuardUntil);
-      if(s.riding!==riding||s.vehicle&&vehicle&&s.vehicle!==vehicle){
+      if(changedRide){
         if(a.mine)touchHUD.release();
         b.step.set(s.x,s.ground,s.z);b.startYaw=s.angle;b.follow=true;s.riding=riding;
         s.x=q.X;s.z=q.Z;s.angle=q.Angle;s.ground=deckLevels[q.Deck-1]??floorAt(s.x,s.z);a.steps=a.water=0;
       }
+      if(rail){
+        if(!s.rail){
+          b.along=rail.Along;b.side=rail.Seat?Math.sign(rail.Side)*.22:rail.Side;
+          b.railHeading=car.heading;b.sit=rail.Seat?1:0;b.follow=false;
+          if(a.mine){
+            const yaw=q.Angle+PI;
+            goal.a=pose.a+Math.atan2(sin(yaw-pose.a),cos(yaw-pose.a));goal.e=.18;
+          }
+        }
+        if(rail.Seat){
+          b.bench=rail.Seat;
+          if(a.mine&&!s.rail?.Seat){
+            touchHUD.release();
+            if(isFirstPerson()){
+              const yaw=car.heading+PI-Math.sign(rail.Side)*PI/2;
+              goal.a=pose.a+Math.atan2(sin(yaw-pose.a),cos(yaw-pose.a));
+            }
+          }
+        }
+      }
+      s.rail=rail;
       if(vehicle){b.vehicle=vehicle;b.seat=seat;}
       s.vehicle=vehicle;s.seat=seat;s.deck=q.Deck||0;
       Object.assign(s,{borrowed:w.Umbrella===q.ID,can:q.Can,basket:q.Basket,paid:q.Paid,reach:q.Reach,lock:q.Lock,
@@ -285,7 +326,7 @@ const netGame=(()=>{
       if(a.bubble.textContent!==(q.Chat||''))a.bubble.textContent=q.Chat||'';
       a.bubble.hidden=!q.Chat;
     }
-    updateGunEffects(w.Sounds,0);
+    updateGunEffects(w.Sounds,0,actors);
     for(const e of w.Sounds||[])if(!document.hidden)foley.play(e.Kind,e.X,e.Z,e.Y,e.Angle,e.Pitch,e.Voice);
     rackUmbrella.visible=!w.Umbrella;
     p.open=w.Open;p.ready=w.Ready;p.vend=w.Vend;p.bell=0;p.till=w.Till;
@@ -298,11 +339,11 @@ const netGame=(()=>{
     desktopLook.release();
     clearTimeout(timeout);const old=socket;socket=null;old?.close();
     for(const [id,a]of actors)remove(id,a);
-    me=0;world=null;updateHorde(null);wounds.clear();gameHelp.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
+    me=0;world=null;playerPoseTime=null;updateHorde(null);wounds.clear();gameHelp.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
     waiting(false);issue.textContent=msg;composing=false;
     Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,weapon:'',attack:0,hit:0,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
-    p.downUntil=p.guardUntil=p.crouch=p.jumpY=p.landing=p.run=0;syncWeapons();drawBubbles();
-    p.seat=-1;p.vehicle=null;Object.assign(ride,{heading:-.94,blend:0,bank:0,speed:0,steer:0,phase:.43,spin:0,vehicle:null});
+    p.downUntil=p.guardUntil=p.crouch=p.jumpY=p.landing=p.run=0;syncWeapons();drawProjectiles();
+    p.seat=-1;p.vehicle=null;p.rail=null;Object.assign(ride,{heading:-.94,blend:0,bank:0,speed:0,steer:0,phase:.43,spin:0,vehicle:null});
     coastLine.receive(null);
     for(const m of bikes){Object.assign(m,m.home);positionBike(1,false,m,m);m.bellTongue.position.x=0;}
     for(const m of motorPool.all){Object.assign(m,m.home);motorPool.place(m,0);}
@@ -400,26 +441,35 @@ const netGame=(()=>{
     }
     dirty=true;
   }
+  let shotDelta=0;
+  function drawShots(){
+    if(world)drawProjectiles(world.Shots,shotDelta,world.Tick);
+  }
   function step(t,dt,yaw){
     if(!world){neighborhood.update(t,null,0);animatePlayer(p,t,dt);updateGunEffects(null,dt);foley.update(p,yaw,p.door);return;}
     input();repeatAttack();
     const w=world,k=1-Math.exp(-dt*33),now=w.Tick*.01+clamp((performance.now()-receipt)/1000,0,.08);
+    playerPoseTime=advancePlayerPoseTime(playerPoseTime,now,w.Tick*.01,dt);
     neighborhood.update(now,w,me);
     coastLine.update(now,dt);suburbs.update(now);
     updateHorde(w,now,dt);
     p.door=lerp(p.door,w.Door,k);if(abs(p.door-w.Door)<.001)p.door=w.Door;doorPosition();
     vehicles(w,dt,k);
-    drawBubbles(w.Shots,clamp(now-w.Tick*.01,0,.04),w.Tick);
+    shotDelta=clamp(now-w.Tick*.01,0,.04);
     if(updateGunEffects(null,dt)||w.Shots?.length)dirty=true;
     for(const a of actors.values()){
       const {q,state:s,b,rig,motion}=a;
       const x=s.x,z=s.z,previous=s.stride;
-      s.x=lerp(x,q.X,k);s.z=lerp(z,q.Z,k);s.angle=angle(s.angle,q.Angle,k);
-      s.speed=s.vehicle?.speed||0;s.walk=lerp(s.walk,q.Walk,k);
-      s.stride=lerp(s.stride,motion.stride,k);s.run=lerp(s.run,motion.run,k);s.stepSize=lerp(s.stepSize,motion.stepSize,k);
+      s.speed=s.vehicle?.speed||0;
+      if(s.riding){
+        s.x=lerp(x,q.X,k);s.z=lerp(z,q.Z,k);s.angle=angle(s.angle,q.Angle,k);
+        s.walk=lerp(s.walk,q.Walk,k);
+        s.stride=lerp(s.stride,motion.stride,k);s.run=lerp(s.run,motion.run,k);s.stepSize=lerp(s.stepSize,motion.stepSize,k);
+      }else a.poses.apply(playerPoseTime,s);
       const car=s.vehicle?.spec?s.vehicle:null;
       s.floor=car?car.alt:deckLevels[s.deck-1]??floorAt(s.x,s.z);
       s.ground=car?s.floor:lerp(s.ground,s.floor,k);
+      if(s.rail)coastLine.locate(s,b,dt);
       const crouch=q.Crouching?1:0;
       if(s.crouch!==crouch)dirty=true;
       s.crouch=s.riding||s.downUntil||abs(s.crouch-crouch)<.002?crouch:lerp(s.crouch,crouch,1-Math.exp(-19*dt));
@@ -427,7 +477,7 @@ const netGame=(()=>{
       s.inside=!car&&!s.deck&&insideShop(s.x,s.z);
       s.awning=car?car.spec.model!=='convertible':!s.deck&&s.x> -6.102&&s.x<2.88&&s.z<1.41&&s.z> -5.41;
       const ds=Math.hypot(x-s.x,z-s.z);
-      if(!s.riding)footfall(s,previous);
+      if(!s.riding||s.rail&&!s.rail.Seat)footfall(s,previous);
       else{
         a.steps+=ds;a.water+=ds;
         if(a.steps>=.609&&!car){a.steps%=.609;foley.play('chain',s.x,s.z);}
@@ -446,11 +496,18 @@ const netGame=(()=>{
       b.blend=clamp(b.blend+(s.riding?1:-1)*dt*3.45,0,1);
       if(b.blend>0&&b.vehicle){
         const m=b.vehicle;b.heading=m.heading;b.speed=m.speed;b.phase=m.phase;b.steer=m.steer;
-        if(m.spec)posePassenger(rig,s,b,now);else poseRider(rig,s,b,now,m);
+        if(m.id==='rail'){
+          const {traveler,shoeShade}=rig;
+          shoeShade.visible=false;
+          if(s.rail&&b.sit>0)posePassenger(rig,s,b,now);
+          if(s.rail){s.x=traveler.position.x;s.z=traveler.position.z;}
+          const u=b.blend*b.blend*(3-2*b.blend);
+          traveler.position.lerp(b.step,s.rail?1-u:u);traveler.position.y+=.105*sin(PI*u);
+        }else if(m.spec)posePassenger(rig,s,b,now);else poseRider(rig,s,b,now,m);
       }else {rig.shoeShade.visible=true;b.vehicle=null;}
       if(s.attack&&!weaponSpecs.get(s.weapon)?.speed)a.effects??=meleeEffects();
       a.effects?.update(s,rig.handItem,now);
-      if(ds>.0001||s.reach>0||s.attack||s.downUntil||s.hit&&now-s.hit*.01<.32||b.blend>0&&b.blend<1)dirty=true;
+      if(ds>.0001||s.stride!==previous||s.walk>.0001||s.reach>0||s.attack||s.downUntil||s.hit&&now-s.hit*.01<.32||b.blend>0&&b.blend<1)dirty=true;
     }
     foley.update(p,yaw,p.door);
   }
@@ -467,7 +524,7 @@ const netGame=(()=>{
           continue;
         }
       }
-      anchor.copy(rig.traveler.position);anchor.y+=s.vehicle?.spec?(s.vehicle.spec.rotor?2.85:2.27):s.riding?2.08:(rig.parasol.visible?2.2:1.87)+rig.hips.position.y-.666-.61*s.prone;
+      anchor.copy(rig.traveler.position);anchor.y+=s.rail?1.82+.16*Number(!!s.rail.Seat):s.vehicle?.spec?(s.vehicle.spec.rotor?2.85:s.vehicle.spec.seatLift?3.15:2.27):s.riding?2.08:(rig.parasol.visible?2.2:1.87)+rig.hips.position.y-.666-.61*s.prone;
       anchor.project(cam);tag.hidden=abs(anchor.z)>1||abs(anchor.x)>1.04||anchor.y< -1.08||anchor.y>1.4;
       if(!tag.hidden)visible.push({tag,x:(1+anchor.x)*innerWidth*.5,y:(1-anchor.y)*innerHeight*.5,talking:!bubble.hidden});
     }
@@ -482,5 +539,5 @@ const netGame=(()=>{
       tag.style.zIndex=talking?'2':'1';
     }
   }
-  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},step,labels,use,attack,beginAttack,endAttack,weaponAim,drop,jump,input,toast};
+  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},step,drawShots,labels,use,attack,beginAttack,endAttack,weaponAim,drop,jump,input,toast};
 })();

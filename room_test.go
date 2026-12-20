@@ -39,8 +39,8 @@ func TestSprintInput(t *testing.T) {
 				t.Fatalf("sprint without a direction moved the player (speed %.3f)", got)
 			}
 			walk := 2.099 * tc.scale
-			if got := speed(tc.keys|sprint, tc.stick); math.Abs(got-walk*1.5) > .01 {
-				t.Fatalf("sprint speed = %.3f, want %.3f", got, walk*1.5)
+			if got := speed(tc.keys|sprint, tc.stick); math.Abs(got-walk*1.8) > .01 {
+				t.Fatalf("sprint speed = %.3f, want %.3f", got, walk*1.8)
 			}
 			if got := speed(tc.keys, tc.stick); math.Abs(got-walk) > .01 {
 				t.Fatalf("speed after releasing sprint = %.3f, want %.3f", got, walk)

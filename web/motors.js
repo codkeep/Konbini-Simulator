@@ -10,12 +10,15 @@ const motorPool=(()=>{
     estate6:['#d68562','#ffe0a7'],
     tram8:['#6598c8','#ffcf73'],
     skybus6:['#e4935d','#fff1b2'],
-    skybus8:['#6d8fcc','#8debd9']
+    skybus8:['#6d8fcc','#8debd9'],
+    coach6:['#ef7656','#fff1d8'],
+    coach8:['#8dd4b2','#f7ead2']
   };
   let nextBeamSlot=firstMotorBeam;
   function create(spec,index){
     const {x,z,w,d,rotor,model}=spec,body=group(island,x,0,z),roof=group(body),tyres=[],fans=[];
     const [basePaint,stripe]=finishes[model],paint=spec.paint??basePaint,u=w/2,l=d/2;
+    const coach=model==='coach6'||model==='coach8';
     const home={x,z,heading:0,spin:0,steer:0,speed:0,alt:0,lift:0,deck:0,airborne:false,seats:spec.seats.map(()=>0)};
     const beamSlot=rotor?-1:nextBeamSlot++;
     const m={home,...home,id:'cart',name:spec.name,reach:.91,spec,index,beamSlot,body,roof,tyres,fans};
@@ -37,7 +40,8 @@ const motorPool=(()=>{
         cyl(0,0,0,r*.09,.13,paint,10);
       });
     }
-    parts(body,()=>{
+    if(coach)buildRoadCoach(m,paint,stripe);
+    else parts(body,()=>{
       box(0,.38,0,w-.24,.34,d-.33,ink);
       box(0,.59,0,w-.06,.35,d-.07,paint);
       for(const sign of [-1,1]){
@@ -151,7 +155,8 @@ const motorPool=(()=>{
     const surface=deckLevels[m.deck-1]??0;
     shade.position.set(x,surface+.012,z);shade.rotation.y=heading;shade.scale.setScalar(1/(1+max(0,alt-surface)*.044));
     m.wheel.rotation.z=steer*1.1;
-    for(const {g,front} of m.tyres)g.rotation.set(spin,front?steer*.42:0,0,'YXZ');
+    // The server sends travel as the rotation of a .29 m reference wheel.
+    for(const {g,front,radius} of m.tyres)g.rotation.set(radius?spin*.29/radius:spin,front?steer*.42:0,0,'YXZ');
     for(const {g,tail,dir} of m.fans){if(tail)g.rotation.z=PI/2;g.rotation.order='ZXY';g.rotation.y+=dt*dir*(m.airborne?29:m.seats[0]?9:0);}
     if(m.beamSlot>=0)cycleBeam.value[m.beamSlot].set(x,z,m.seats[0]?sin(heading):0,m.seats[0]?cos(heading):0);
   }

@@ -285,14 +285,15 @@ const foley=(()=>{
     }
     tyres.setTargetAtTime(speed*(wet?.142:.078),t,.066);tyreEq.setTargetAtTime((wet?1030:413)+speed*731,t,.08);
     const outside=inside?.094+.465*open/(1+door*.94):under?.561:1;
-    rainBed.setTargetAtTime(.112*outside,t,.154);rainEq.setTargetAtTime(542+outside*4210,t,.191);
-    drips.setTargetAtTime(.032*outside,t,.152);
+    const rain=outside*(1-summer.value),surf=summer.value*seaside.surf*(.55+.37*sin(t*1.18)+.08*sin(t*2.36+.4));
+    rainBed.setTargetAtTime(.112*rain+.115*surf,t,.154);rainEq.setTargetAtTime(542+rain*4210+surf*1480,t,.191);
+    drips.setTargetAtTime(.032*rain,t,.152);
     const motor=inside?.72:.81/(1+Math.hypot(p.x+5.05,p.z-1.24)**2);
     fan.setTargetAtTime(.083*motor,t,.217);hum.setTargetAtTime(.0098*motor,t,.148);
-    if(t>=nextDrop){
+    if(t>=nextDrop&&rain>.01){
       nextDrop=t+.064+Math.random()*.255;
       const o=field(p.x+Math.random()*3-1.5,p.z+Math.random()*2-1),hz=(under?436:1037)+Math.random()*1701;
-      rustle(o,hz*1.9,hz,.074,.047*outside);pulse(o,hz*.74,hz,.073,.014*outside);
+      rustle(o,hz*1.9,hz,.074,.047*rain);pulse(o,hz*.74,hz,.073,.014*rain);
     }
   }
   return {enable,update,play,get muted(){return muted},toggle(){muted=!muted;volume();}};

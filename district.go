@@ -15,6 +15,7 @@ var districtData []byte
 type vehicleSpec struct {
 	Name, Model              string
 	X, Z, W, D, Speed, Rotor float64
+	SeatLift                 float64
 	Seats                    [][2]float64
 }
 

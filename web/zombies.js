@@ -21,7 +21,7 @@ const hordeView=(()=>{
   const materials=new Map(),tint=new T.Color(),stamp=new T.Object3D();
   function surface(src){
     if(!materials.has(src))materials.set(src,new T.ShaderMaterial({
-      defines:src.defines,side:src.side,uniforms:{decal:src.uniforms.decal,moonLight},
+      defines:src.defines,side:src.side,uniforms:{decal:src.uniforms.decal,moonLight,...daylightUniforms},
       vertexShader:`attribute vec4 dye;
         varying vec3 n,wp;varying vec4 paint;varying vec2 st;varying float hit;
         void main(){
@@ -31,6 +31,7 @@ const hordeView=(()=>{
           gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
         }`,
       fragmentShader:`uniform sampler2D decal;uniform float moonLight;
+        ${daylightShader}
         varying vec3 n,wp;varying vec4 paint;varying vec2 st;varying float hit;
         void main(){
           vec3 norm=normalize(n),view=normalize(cameraPosition-wp);
@@ -45,6 +46,7 @@ const hordeView=(()=>{
             color*=mix(shade,vec3(1.),paint.a);
           #endif
           color+=rim*mix(vec3(.086,.17,.19),vec3(.43,.09,.075),moonLight)*max(.0,norm.y+.45);
+          if(summer>.001)color=skyWash(mix(color,summerPaint(color,wp,norm,view),summer*.63),wp);
           color*=mix(vec3(1.),vec3(1.23,.82,.85),moonLight);
           gl_FragColor=vec4(mix(color,vec3(1.,.84,.72),hit*.76),1.);
         }`

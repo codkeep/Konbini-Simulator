@@ -61,37 +61,73 @@ const noise=tex(512,512,(p,w,h)=>{
 const reflectRT=new T.WebGLRenderTarget(900,720,{depthBuffer:true,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
 const avenues=tex(3072,3072,(p,w,h)=>{
   p.translate(w*.5,h*.5);p.scale(w/(half*2),h/(half*2));rect(p,-half,-half,half*2,half*2,'#485e71');
-  const lanes=[-67,-45,-17,17,45,67];
+  const {streets,junctions,crossings}=district.line;
+  const oldSeed=seed;
+  // Beyond the old town the paving breaks up into lawns, a stone promenade
+  // and a narrower footpath connecting the greenhouse to both sea fronts.
   p.save();
-  for(let i=0;i<2;i++){
-    for(const x of lanes){
-      rect(p,x-3,-74,6,148,'#28344f');
-      for(let k=0;k<lanes.length-1;k++){
-        const a=lanes[k]+3,b=lanes[k+1]-3;
-        for(const sign of [-1,1])rect(p,x+2.7*sign,a,.09,b-a,'#8fa4bf');
-        for(let z=a+2;z<b-2;z+=3)rect(p,x-.064,z,.128,1.45,'#ffca7d');
-        for(const z of [a+.3,b-1.4])for(let j=-4;j<=4;j++)rect(p,x+j*.54-.16,z,.32,1.12,'#b2c6dd');
-      }
-    }
-    p.rotate(PI/2);
+  p.beginPath();p.rect(-half,-half,half*2,half*2);p.roundRect(-102,-100,204,199,38);p.clip('evenodd');
+  rect(p,-half,-half,2*half,2*half,'#719663');
+  for(let i=0;i<3700;i++){
+    const x=rnd(-half,half),z=rnd(-half,half),r=rnd(1,9);
+    disc(p,x,z,r,pick(['#c9d87329','#5598714a','#38877728','#c8ce6729']),r*.58);
   }
   p.restore();
-  const route=(points,width)=>{
-    const trace=()=>{
-      p.beginPath();p.moveTo(points[0][0],points[0][1]);
-      for(let i=1;i<points.length-1;i++){
-        const [x,z]=points[i],[nx,nz]=points[i+1];p.quadraticCurveTo(x,z,(x+nx)/2,(z+nz)/2);
-      }
-      const last=points[points.length-1];p.lineTo(last[0],last[1]);
-    };
-    p.save();p.lineCap='round';p.lineJoin='round';
-    trace();p.strokeStyle='#38455b';p.lineWidth=width+2.2;p.stroke();
-    trace();p.strokeStyle='#9bbabf';p.lineWidth=width+.42;p.stroke();
-    trace();p.strokeStyle='#202d47';p.lineWidth=width;p.stroke();
-    trace();p.strokeStyle='#f1c375';p.lineWidth=.19;p.setLineDash([2.7,3.5]);p.stroke();
-    p.restore();
-  };
-  for(const road of district.outerRoads||[])route(road.points,road.width);
+  const trail=new Path2D();trail.moveTo(195,77);
+  trail.bezierCurveTo(179,95,189,139,150,153);trail.bezierCurveTo(127,162,149,184,113,196);
+  trail.moveTo(158,149);trail.lineTo(136,144);trail.lineTo(124,148);
+  trail.moveTo(148,154);trail.bezierCurveTo(188,166,180,185,195,185);
+  const promenade=new Path2D();
+  for(const [x,z] of district.coast)promenade.lineTo(x,z);
+  promenade.closePath();
+  for(const [extra,color] of [[.66,'#526e64'],[.46,'#a8b09c'],[0,'#bcad92']]){
+    p.strokeStyle=color;p.lineWidth=6.6+extra;p.stroke(promenade);
+    p.lineWidth=2.45+extra;p.stroke(trail);
+  }
+  for(const [x,z,w,d] of district.blocks){
+    if(max(abs(x),abs(z))<89)continue;
+    rect(p,x-w/2-1.37,z-d/2-1.37,w+2.74,d+2.74,'#a3a399',1.06);
+  }
+  for(const [x,z,yaw] of district.line.lots){
+    p.save();p.translate(x,z);p.rotate(-yaw);
+    rect(p,-4.72,-3.78,9.44,8.7,'#94a29b',.51);rect(p,-1,4,2,3.9,'#afac9a');p.restore();
+  }
+  seed=oldSeed;
+  const paths=streets.map(({points,width})=>{
+    const path=new Path2D();path.moveTo(...points[0]);
+    for(let i=1;i<points.length;i++)path.lineTo(...points[i]);
+    return {path,width};
+  });
+  // Finish each band across the whole network before the next one. The
+  // asphalt opens every joining arm without painting over the far kerb.
+  p.save();p.lineCap='butt';p.lineJoin='round';
+  for(const [extra,color] of [[1.5,'#3c4d62'],[.28,'#8199a8'],[0,'#25324b'],[-.54,'#a1b5c8'],[-.84,'#25324b']]){
+    p.strokeStyle=color;
+    for(const {path,width} of paths){p.lineWidth=width+extra;p.stroke(path);}
+  }
+  const walk=({x,z,arms})=>abs(x)<=70&&abs(z)<=69&&arms.length>=3;
+  p.beginPath();p.rect(-half,-half,2*half,2*half);
+  function gap(x,z,r){p.moveTo(x+r,z);p.arc(x,z,r,0,TAU);}
+  for(const node of junctions)gap(node.x,node.z,node.width/2+(walk(node)?2.9:1.05));
+  for(const {x,z} of crossings)gap(x,z,7.5);
+  p.clip('evenodd');p.lineWidth=.17;p.strokeStyle='#efc37d';
+  for(const {path,width} of paths){
+    if(width<5.6)continue;
+    p.setLineDash(width>=6.4?[2.45,2.95]:[1.65,2.15]);p.stroke(path);
+  }
+  p.restore();
+  for(const node of junctions){
+    if(!walk(node))continue;
+    for(const [yaw,width] of node.arms){
+      if(width<5.6)continue;
+      const d=node.width/2+.55,n=Math.floor((width-1)/.58);
+      p.save();p.translate(node.x,node.z);p.rotate(-yaw);
+      for(let j=0;j<n;j++)rect(p,(j-(n-1)/2)*.58-.17,d,.34,1.23,'#c1cfda');
+      rect(p,-width/2+.48,d+1.63,width/2-.65,.2,'#d4dfdf');
+      p.restore();
+    }
+  }
+  rect(p,-14,14,41,6,'#374c66');
   for(let i=0;i<2600;i++)disc(p,rnd(-half,half),rnd(-half,half),rnd(.2,2.4),'#14213823',rnd(.1,.44));
   for(const bay of parkingBays){
     if(max(abs(bay.x),abs(bay.z))>=14)paintParkingBay(p,bay);
@@ -107,17 +143,47 @@ const avenues=tex(3072,3072,(p,w,h)=>{
   }
   for(const x of [-31,31]){const z=x<0?35:8;rect(p,x-5,z-4,10,8,'#536b7b');for(let j=-4;j<=4;j++)rect(p,x+j,z-3.8,.07,7.6,'#8793a9');}
   for(let k=0;k<3;k++)rect(p,3.08+k*1.1,14,.6,2.3,'#dbedf6');
+  // Project the daytime roof lines into the atlas, including the train-side
+  // houses. A second offset wash keeps the shadow edges soft at street level.
+  function shade(x,z,w,d,height,yaw){
+    const sx=-height*sunlight.value.x,sz=-height*sunlight.value.z;
+    const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>[x+(i*w*cos(yaw)+j*d*sin(yaw))*.5,z+(j*d*cos(yaw)-i*w*sin(yaw))*.5]);
+    for(const s of [.92,1,1.055]){
+      const face=new Path2D();
+      for(let k=0;k<4;k++){
+        const [a,b]=corners[k],[u,v]=corners[(k+1)%4];
+        if((u-a)*sz-(v-b)*sx>=0)continue;
+        face.moveTo(a,b);face.lineTo(u,v);face.lineTo(u+s*sx,v+s*sz);face.lineTo(a+s*sx,b+s*sz);face.closePath();
+      }
+      p.fillStyle='#27385e2c';p.fill(face);
+    }
+  }
+  for(const [x,z,w,d,h] of district.blocks)shade(x,z,w,d,h,0);
+  for(const [x,z,yaw] of district.line.lots)shade(x,z,8.13,6.37,5.9,yaw);
+  // Broken shade beneath the crowns, with small gaps for patches of sun.
+  const groveSeed=seed;
+  for(const [x,z] of district.groves){
+    const dx=x-2.56*sunlight.value.x,dz=z-2.56*sunlight.value.z;
+    disc(p,dx,dz,2.19,'#26335223',1.84);
+    for(let k=0;k<92;k++){
+      const t=rnd(0,TAU),r=sqrt(rnd());
+      disc(p,dx+2.11*r*cos(t),dz+1.82*r*sin(t),rnd(.13,.54),'#28315b2b',rnd(.09,.35));
+    }
+  }
+  seed=groveSeed;
 });
 // Four bicycle beams and two touring cart beams precede the other motor vehicles.
 const firstMotorBeam=6;
 const beamCount=firstMotorBeam+district.fleet.slice(1).filter(spec=>!spec.rotor).length;
 const cycleBeam={value:Array.from({length:beamCount},()=>new T.Vector4(0,0,0,0))};
 const streetMat=new T.ShaderMaterial({
-  uniforms:{cityMap:{value:avenues},map:{value:asphalt},grain:{value:noise},ref:{value:reflectRT.texture},texMat:mirrorProj,time:movie,cycleBeam},
+  uniforms:{cityMap:{value:avenues},map:{value:asphalt},grain:{value:noise},ref:{value:reflectRT.texture},texMat:mirrorProj,time:movie,cycleBeam,...daylightUniforms,flashLights},
   vertexShader:`varying vec3 wp;varying vec2 st;varying vec4 clipCoord;uniform mat4 texMat;
     void main(){st=uv;wp=position;clipCoord=texMat*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec3 wp;varying vec2 st;varying vec4 clipCoord;
     uniform sampler2D map,grain,ref,cityMap;uniform float time;uniform vec4 cycleBeam[${beamCount}];
+    ${daylightShader}
+    ${flashShader}
     vec3 tex(vec2 p){return texture2D(grain,p).rgb-.5;}
     float wash(vec2 p,vec2 pt,vec2 wh){vec2 q=(p-pt)/wh;return exp(-dot(q,q));}
     void main(){
@@ -154,16 +220,21 @@ const streetMat=new T.ShaderMaterial({
      c+=vec3(.32,.248,.134)*beam*smoothstep(.85,1.4,ahead)*(.86+pool*.23+hi.x*.13);
      }
      c*=.62+.38*smoothstep(0.,.36,max(max(p.x-4.12,p.y-3.05),-5.47-p.y));
-     gl_FragColor=vec4(c,1.);
+     vec3 dry=base*vec3(.96,.93,.91)+vec3(.193,.193,.167)+broad*.047+hi*.027+fine*.024;
+     if(summer>.001){
+       float exposure=cloudLight(wp);
+       dry*=mix(vec3(.779,.839,.978),vec3(1.06,1.026,.985),exposure);
+       c=skyWash(mix(c,dry,summer),wp);
+     }
+     gl_FragColor=vec4(c+flashAt(wp,vec3(0.,1.,0.)),1.);
     }`
 });
-assembly=foundation;
-box(0,-1.08,0,half*2-.3,1.86,half*2-.3,'#293755');
-box(0,-2,0,half*2-.09,.32,half*2-.09,'#202941');
-slat(0,-.54,0,half*2-.16,.138,half*2-.16,'#508298');
-box(0,-.192,0,half*2,.33,half*2,'#435674');
-emit(plane,0,0,0,half*2,half*2,1,pale,[-PI/2,0,0],false,streetMat);
-assembly=island;
+parts(foundation,()=>{
+  const shore=new T.Shape(district.coast.map(([x,z])=>new T.Vector2(x,-z)));
+  const land=new T.ShapeGeometry(shore),{position,uv}=land.attributes;
+  for(let i=0;i<position.count;i++)uv.setXY(i,.5+position.getX(i)/(2*half),.5+position.getY(i)/(2*half));
+  emit(land,0,0,0,1,1,1,pale,[-PI/2,0,0],false,streetMat);
+});
 function sidewalk(){
   const floorTex=tex(1536,1152,(p,w,h)=>{
     rect(p,0,0,w,h,'#59677d');const dw=w/23,dh=h/18;

@@ -1,5 +1,5 @@
 const suburbs=(()=>{
-  const {lots}=district.line,homes=[],types=new Map(),petals=[];
+  const {lots}=district.line,homes=[],types=new Map();
   const colors=['#4388b0','#c45255','#3c6f93','#42817d','#59629a','#ac6655'];
   const plaster=['#eddfc6','#c6cada','#ffdbb8','#90a9c2','#eed1cd','#b2d8d7'];
   const trades=['汐 風 ベーカリー','さくら花店','日和書房','海猫写真館','ゆうなぎ食堂','坂の上珈琲'];
@@ -106,7 +106,10 @@ const suburbs=(()=>{
         slat(-.312,.806,4.42,.39,1.61,.395,wall);slat(-.312,1.691,4.42,.346,.171,.346,apricot);
         slat(.023,1.07,4.421,.443,.278,.302,'#de4943');
       }
-      if(k%2||shop)sapling(-3.57,4.039,k!==5);
+      if(k%2||shop){
+        sapling(-3.57,4.039,k!==5);
+        if(k!==5)model.userData.cherry=true;
+      }
       if(k===2||k===4){
         cyl(4.28,3.38,3.96,.119,6.76,'#777d8b',8,.097);
         slat(4.28,6.162,3.96,.136,.138,1.872,frame);cyl(4.28,5.59,4.31,.261,.718,steel,8);
@@ -122,51 +125,14 @@ const suburbs=(()=>{
     const k=(i*5+Math.floor(i/5))%6,shop=kind===2;
     const root=group(island,x,0,z);root.rotation.y=yaw;
     const near=house(k,shop,true).clone(),far=house(k,shop,false).clone();root.add(near,far);near.visible=false;
+    if(near.userData.cherry)blossomSites.push(v(-3.57,3.36,4.039).applyQuaternion(root.quaternion).add(root.position));
     homes.push({root,near,far,x,z});
   }
-  // Coastal water extends beyond the playable island, with a low breakwater
-  // so the train windows keep an unobstructed line of sight to the horizon.
-  const sea=new T.Mesh(plane,new T.ShaderMaterial({uniforms:{time:movie},
-    vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 st;uniform float time;void main(){
-      vec2 q=st*vec2(1200.,550.);
-      float a=sin(q.y*3.1+.73*time+sin(q.x*.46))*.5+sin(q.y*7.2-time+sin(q.x*1.24))*.25;
-      vec3 c=mix(vec3(.048,.25,.36),vec3(.24,.52,.62),st.y);
-      c+=vec3(.32,.56,.57)*smoothstep(.55,.74,a)*(.5+.45*sin(q.x*.32+time));
-      gl_FragColor=vec4(c,1.);}` }));
-  sea.rotation.x=-PI/2;sea.position.set(0,-.189,472.99);sea.scale.set(1200,550,1);island.add(sea);
-  for(let x=-195;x<=195;x+=6){
-    slat(x,.283,197.4,5.97,.566,.492,'#94a4ad');slat(x,.922,197.41,6.02,.075,.084,steel);
-    for(const j of [-2,0,2])cyl(x+j,.694,197.4,.042,.466,steel,6);
-    if(x%18===3)cyl(x,1.041,197.4,.072,.152,apricot,7);
-  }
-  for(let j=0;j<12;j++)site(-200+j*38,0,228+rnd(5,67),rnd(-.75,.75),()=>{
-    slat(0,.48,0,9.25,1.369,3.58,'#405b6e');slat(0,1.978,0,3.29,1.63,2.448,linen);
-    slat(0,2.194,-1.277,2.869,.502,.135,apricot);cyl(0,3.623,0,.068,4.007,steel,6);
-    oval(0,5.673,0,.172,.171,.172,'!ff654d',0,bud);
-  });
-  for(let i=0;i<42;i++){
-    const a=-PI/2+i*PI/41,r=rnd(278,361);
-    oval(sin(a)*r,-11,-cos(a)*r,rnd(51,89),rnd(44,95),rnd(41,73),pick(['#27505b','#264457','#304861']),0,stone);
-  }
-  // A small pool follows the cherry trees nearest to the viewer.
-  for(let j=0;j<45;j++){
-    const flake=new T.Mesh(plane,new T.MeshBasicMaterial({color:j%2?0xffc5d7:0xffaaca,side:T.DoubleSide}));
-    flake.scale.set(.083,.041,1);flake.visible=false;island.add(flake);petals.push(flake);
-  }
   bake();
-  function update(t){
-    let tree=null,dist=26;
+  function update(){
     for(const {root,near,far,x,z} of homes){
       const d=Math.hypot(x-p.x,z-p.z);
       root.visible=overview||d<150;near.visible=!overview&&d<51;far.visible=!near.visible;
-      if(d<dist&&near.children.length&&z< -70){dist=d;tree=root;}
-    }
-    for(const [j,flake] of petals.entries()){
-      flake.visible=!!tree&&!overview;if(!flake.visible)continue;
-      const phase=(t*.211+j*.137)%1;
-      flake.position.set(-3.57+phase*6+sin(j*3.2+t)*1.61,4.3*(1-phase),4.04+cos(j*5.4+t)*1.34+phase*3);
-      flake.position.applyQuaternion(tree.quaternion).add(tree.position);flake.rotation.set(j+t*2,t+j,j*3+t);
     }
   }
   return {update};
