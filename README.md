@@ -1,4 +1,6 @@
-# 月见便利店 · 雨夜街角联机版
+# Konbini-Simulator
+
+月见便利店 · 雨夜街角联机版
 
 Go + WebSocket + Three.js。每局最多 12 人，提供实时聊天、商店交互、4 辆独立自行车和可供 1 名司机、3 名乘客同乘的观光车。一个进程一个房间，最后一人离开或服务重启后重置。无需数据库，支持手机触屏和桌面键鼠。
 
@@ -6,7 +8,7 @@ Go + WebSocket + Three.js。每局最多 12 人，提供实时聊天、商店交
 
 ## 用 GitHub Release 部署
 
-从项目 Releases 下载目标版本的 `compose.yaml`。该文件已固定 GHCR 镜像地址和多架构镜像摘要，适用 Linux AMD64 和 ARM64。**仓库根目录的同名文件默认使用本地镜像，二者用途不同。**
+从 [GitHub Releases](https://github.com/codkeep/Konbini-Simulator/releases) 下载目标版本的 [compose.yaml](https://github.com/codkeep/Konbini-Simulator/releases/latest/download/compose.yaml)。该文件已固定 GHCR 镜像 `ghcr.io/codkeep/konbini-simulator` 的版本和多架构镜像摘要，适用 Linux AMD64 和 ARM64。**仓库根目录的同名文件默认使用本地镜像，二者用途不同。**
 
 在服务器的部署目录执行以下命令。私有包需要有读取权限的 GitHub 账户，登录密码提示处输入具有 `read:packages` 权限的 classic PAT。不要把令牌写入 Compose、仓库、聊天或命令行参数。公开包可跳过登录。
 
