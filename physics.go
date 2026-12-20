@@ -195,7 +195,8 @@ func (c *shuttle) drive(b *b2.B2Body, p *player) {
 	if c.Speed*target < 0 {
 		acc *= 2
 	}
-	if p == nil || p.keys&brake != 0 || p.Lock > .18 {
+	braking := p == nil || p.keys&brake != 0 || p.Lock > .18
+	if braking {
 		acc, target = 19, 0
 	}
 	c.Speed += clamp(target-c.Speed, -acc*dt, acc*dt)
@@ -210,6 +211,10 @@ func (c *shuttle) drive(b *b2.B2Body, p *player) {
 	sn, cs := math.Sincos(c.Angle)
 	v := b.GetLinearVelocity()
 	lateral := (cs*v.X - sn*v.Y) * math.Exp(-14*dt)
+	if braking {
+		// Grip under braking stops residual lateral motion even with steering held.
+		lateral += clamp(-lateral, -acc*dt, acc*dt)
+	}
 	if math.Abs(lateral) < .001 {
 		lateral = 0
 	}
