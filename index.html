@@ -351,7 +351,7 @@ SOFTWARE.
 import * as T from 'three';
 import { Capsule } from 'three/capsule';
 import { Octree } from 'three/octree';
-const district={"half":70,"helipads":[[-8,37],[8,37],[36,26],[-30,-6],[57,26]],"fleet":[{"name":"观光车","x":5.54,"z":-0.87,"w":1.47,"d":2.54,"speed":4.35,"seats":[[-0.352,0.295],[0.352,0.295],[-0.352,-0.632],[0.352,-0.632]]},{"name":"海风敞篷车","x":-2,"z":16.4,"w":1.72,"d":3.3,"speed":12,"seats":[[-0.39,-0.13],[0.39,-0.13]]},{"name":"柚子嘟嘟车","x":-6,"z":16.4,"w":1.48,"d":2.68,"speed":8.2,"seats":[[0,0.36],[-0.35,-0.61],[0.35,-0.61]]},{"name":"夜行小巴","x":-10,"z":16.4,"w":1.94,"d":4.08,"speed":9.6,"seats":[[-0.43,0.78],[0.43,0.78],[-0.43,-0.56],[0.43,-0.56]]},{"name":"赤羽直升机","x":-6,"z":25,"w":1.88,"d":3.15,"speed":15,"rotor":2.95,"seats":[[-0.39,0.28],[0.39,0.28]]},{"name":"白鲸四旋翼","x":6,"z":25,"w":2.12,"d":3.8,"speed":13.5,"rotor":3.55,"seats":[[-0.45,0.55],[0.45,0.55],[-0.45,-0.68],[0.45,-0.68]]}],"blocks":[[-60,-60,9,9,13,1],[-51,-59,6,11,9,2],[-56,-51,15,4,4,0],[-36,-60,9,11,19,3],[-25,-61,8,9,13,1],[-30,-51,16,4,5,4],[-9,-58,7,13,12,1],[0,-59,8,12,22,3],[9,-58,7,13,15,2],[26,-58,8,13,11,2],[36,-59,8,12,17,3],[31,-50,18,3,4,0],[57,-61,16,8,6,5],[53,-51,7,6,7,2],[62,-51,6,6,5,4],[-60,-34,10,13,9,2],[-51,-33,6,13,6,0],[-56,-23,15,4,5,4],[-37,-35,7,11,13,1],[-26,-35,10,10,9,2],[-31,-24,18,6,5,0],[-8,-37,7,7,7,2],[6,-37,11,7,9,1],[0,-26,21,6,6,6],[31,-32,17,5,17,7],[24,-23,5,4,4,4],[38,-23,5,4,4,0],[54,-34,10,11,9,1],[63,-35,4,10,15,3],[57,-24,16,5,5,2],[-60,-6,10,11,14,3],[-51,-7,6,10,7,0],[-56,7,15,9,6,2],[-30,-6,17,10,9,8],[-37,8,7,7,6,4],[-25,8,8,7,5,0],[31,-7,18,7,8,5],[38,8,5,7,4,4],[56,-4,12,12,18,9],[51,9,6,5,4,0],[61,9,7,5,4,2],[-61,26,8,9,7,4],[-52,25,7,8,6,0],[-57,36,15,7,7,2],[-31,24,18,6,6,5],[-38,38,4,4,3,4],[-8,37,8,8,6,5],[8,37,8,8,6,5],[26,25,8,8,6,0],[36,26,8,10,8,2],[31,37,14,6,5,4],[57,26,15,9,8,1],[52,37,7,6,5,4],[62,36,6,8,6,0],[-57,53,15,8,6,5],[-31,53,14,8,6,2],[-31,62,16,4,4,4],[-9,56,7,10,7,0],[9,56,7,10,7,4],[0,55,6,6,12,9],[25,55,8,12,8,2],[36,54,8,11,6,4],[31,63,16,3,4,0],[57,54,14,10,7,5]],"groves":[[-57,62],[-56,45.9],[-46,61],[-42,55],[-43,-46],[-27,-17],[-19,-54],[17,-58],[57,-44],[44,-24],[66,-9],[-43,3],[-20,11],[20,9],[44,11],[21,39],[42,40],[-18,30],[44,55],[61,63],[-13,63],[12,63],[17,49],[-52,-17]],"pucks":[[-32,34],[-31,34],[-30,34],[-31.5,33],[-30.5,33],[-31,32],[-28,37],[-27,37],[-26,37],[27,7],[29,7],[31,7]],"roads":[-10.55,8.25,-9.6,8.1],"places":{"bath":[-8.65,-12.28,6.15,2.95],"ramen":[-1.95,-12.35,5.55,2.82],"arcade":[5.15,-12.32,6.42,2.86],"coffee":[-12.86,-0.4,1.91,6.12],"house":[-12.81,-6.74,1.98,4.61],"shrine":[11.25,-6.91,3.55,2.63],"pond":[11.48,3.55,3.32,4.88]},"targets":{"claw":[5.15,-9.98,1.42,2.29],"capsule":[7.28,-10.21,1.26,1.71],"ramen":[-1.95,-10.37,1.41,1.45],"record":[-11.08,0.27,1.25,1.75],"wish":[11.25,-4.98,1.43,2.44],"feed":[9.71,3.55,1.35,1.11],"hoop":[-8.25,9.62,1.32,0.32],"fireworks":[1.65,11.85,1.42,0.77],"train":[0,-22,1.65,1.42],"wheel":[31,-27,1.65,1.42],"cinema":[-30,0,1.65,1.42],"beacon":[0,59,1.65,1.42],"pins":[-36,31,1.65,1.42],"fountain":[31,2,1.65,1.42]},"fixtures":[[5.15,-10.42,1.62,0.94],[7.28,-10.52,1.73,0.69],[3.12,-10.53,1.36,0.75],[-1.95,-10.69,4.92,0.66],[-11.55,0.27,0.84,1.02],[11.25,-5.29,1.89,0.7],[9.72,3.55,0.42,0.76],[-8.25,13.42,0.41,0.43],[1.65,11.85,0.7,0.7],[-8.25,13.78,8.71,0.1],[-12.56,11.14,0.1,5.28],[-3.94,11.14,0.1,5.28],[-1.48,12.96,2.26,0.59],[8.45,12.96,2.26,0.59],[-11.54,5.56,0.59,2.26],[11.45,10.57,2.26,0.59]],"trees":[[-12.55,-11.69,1.02],[-5.19,-10.57,0.68],[1.33,-10.72,0.69],[10.14,-11.78,1.15],[12.36,-10.39,0.93],[-11.88,3.69,0.77],[-12.36,7.28,0.93],[-13.21,12.54,0.61],[-2.39,11.35,1.06],[7.4,11.05,0.91],[9.95,12.42,0.74],[12.43,12.4,1.02],[12.49,7.17,0.96],[12.54,-0.22,0.95],[9.12,-8.31,0.77],[12.61,-8.97,0.69]],"lanterns":[[-10.93,-4.08],[-10.92,6.94],[8.67,-6.02],[8.69,6.79],[2.53,8.53],[-3.25,8.58],[-6.5,-9.96],[2.49,-9.94],[9.32,-2.96],[13.18,-2.96],[9.16,1.25],[9.16,5.85]],"gate":[[9.78,-1.8],[12.72,-1.8]]};
+const district={"half":70,"helipads":[[-8,37],[8,37],[36,26],[-30,-6],[57,26]],"fleet":[{"name":"观光车","model":"tour","x":5.54,"z":-0.87,"w":1.47,"d":2.54,"speed":4.35,"seats":[[-0.352,0.295],[0.352,0.295],[-0.352,-0.632],[0.352,-0.632]]},{"name":"海风敞篷车","model":"convertible","x":-2,"z":16.4,"w":1.72,"d":3.3,"speed":12,"seats":[[-0.39,-0.13],[0.39,-0.13]],"bay":[3.06,4.4]},{"name":"柚子嘟嘟车","model":"tuk-tuk","x":-6,"z":16.4,"w":1.48,"d":2.68,"speed":8.2,"seats":[[0,0.36],[-0.35,-0.61],[0.35,-0.61]],"bay":[3.06,4.4]},{"name":"夜行小巴","model":"minibus","x":-10,"z":16.4,"w":1.94,"d":4.08,"speed":9.6,"seats":[[-0.43,0.78],[0.43,0.78],[-0.43,-0.56],[0.43,-0.56]],"bay":[3.06,4.4]},{"name":"赤羽直升机","model":"helicopter","x":-6,"z":25,"w":1.88,"d":3.15,"speed":15,"rotor":2.95,"seats":[[-0.39,0.28],[0.39,0.28]],"pad":4.8},{"name":"白鲸四旋翼","model":"quadrotor","x":6,"z":25,"w":2.12,"d":3.8,"speed":13.5,"rotor":3.55,"seats":[[-0.45,0.55],[0.45,0.55],[-0.45,-0.68],[0.45,-0.68]],"pad":4.8},{"name":"青柚嘟嘟车","model":"tuk-tuk","x":7.32,"z":5.54,"w":1.48,"d":2.68,"speed":8.2,"seats":[[0,0.36],[-0.35,-0.61],[0.35,-0.61]],"bay":[1.76,3.24],"paint":"#7bc28a"},{"name":"暮蓝敞篷车","model":"convertible","x":8.9,"z":16.4,"w":1.72,"d":3.3,"speed":12,"seats":[[-0.39,-0.13],[0.39,-0.13]],"bay":[3.06,4.4],"paint":"#617fc4"},{"name":"珊瑚小巴","model":"minibus","x":12.65,"z":16.4,"w":1.94,"d":4.08,"speed":9.6,"seats":[[-0.43,0.78],[0.43,0.78],[-0.43,-0.56],[0.43,-0.56]],"bay":[3.06,4.4],"paint":"#d88c72"},{"name":"苍羽直升机","model":"helicopter","x":0,"z":31.4,"w":1.88,"d":3.15,"speed":15,"rotor":2.95,"seats":[[-0.39,0.28],[0.39,0.28]],"pad":3.8,"paint":"#688dc3"}],"blocks":[[-60,-60,9,9,13,1],[-51,-59,6,11,9,2],[-56,-51,15,4,4,0],[-36,-60,9,11,19,3],[-25,-61,8,9,13,1],[-30,-51,16,4,5,4],[-9,-58,7,13,12,1],[0,-59,8,12,22,3],[9,-58,7,13,15,2],[26,-58,8,13,11,2],[36,-59,8,12,17,3],[31,-50,18,3,4,0],[57,-61,16,8,6,5],[53,-51,7,6,7,2],[62,-51,6,6,5,4],[-60,-34,10,13,9,2],[-51,-33,6,13,6,0],[-56,-23,15,4,5,4],[-37,-35,7,11,13,1],[-26,-35,10,10,9,2],[-31,-24,18,6,5,0],[-8,-37,7,7,7,2],[6,-37,11,7,9,1],[0,-26,21,6,6,6],[31,-32,17,5,17,7],[24,-23,5,4,4,4],[38,-23,5,4,4,0],[54,-34,10,11,9,1],[63,-35,4,10,15,3],[57,-24,16,5,5,2],[-60,-6,10,11,14,3],[-51,-7,6,10,7,0],[-56,7,15,9,6,2],[-30,-6,17,10,9,8],[-37,8,7,7,6,4],[-25,8,8,7,5,0],[31,-7,18,7,8,5],[38,8,5,7,4,4],[56,-4,12,12,18,9],[51,9,6,5,4,0],[61,9,7,5,4,2],[-61,26,8,9,7,4],[-52,25,7,8,6,0],[-57,36,15,7,7,2],[-31,24,18,6,6,5],[-38,38,4,4,3,4],[-8,37,8,8,6,5],[8,37,8,8,6,5],[26,25,8,8,6,0],[36,26,8,10,8,2],[31,37,14,6,5,4],[57,26,15,9,8,1],[52,37,7,6,5,4],[62,36,6,8,6,0],[-57,53,15,8,6,5],[-31,53,14,8,6,2],[-31,62,16,4,4,4],[-9,56,7,10,7,0],[9,56,7,10,7,4],[0,55,6,6,12,9],[25,55,8,12,8,2],[36,54,8,11,6,4],[31,63,16,3,4,0],[57,54,14,10,7,5]],"groves":[[-57,62],[-56,45.9],[-46,61],[-42,55],[-43,-46],[-27,-17],[-19,-54],[17,-58],[57,-44],[44,-24],[66,-9],[-43,3],[-20,11],[20,9],[44,11],[21,39],[42,40],[-18,30],[44,55],[61,63],[-13,63],[12,63],[17,49],[-52,-17]],"pucks":[[-32,34],[-31,34],[-30,34],[-31.5,33],[-30.5,33],[-31,32],[-28,37],[-27,37],[-26,37],[27,7],[29,7],[31,7]],"roads":[-10.55,8.25,-9.6,8.1],"places":{"bath":[-8.65,-12.28,6.15,2.95],"ramen":[-1.95,-12.35,5.55,2.82],"arcade":[5.15,-12.32,6.42,2.86],"coffee":[-12.86,-0.4,1.91,6.12],"house":[-12.81,-6.74,1.98,4.61],"shrine":[11.25,-6.91,3.55,2.63],"pond":[11.48,3.55,3.32,4.88]},"targets":{"claw":[5.15,-9.98,1.42,2.29],"capsule":[7.28,-10.21,1.26,1.71],"ramen":[-1.95,-10.37,1.41,1.45],"record":[-11.08,0.27,1.25,1.75],"wish":[11.25,-4.98,1.43,2.44],"feed":[9.71,3.55,1.35,1.11],"hoop":[-8.25,9.62,1.32,0.32],"fireworks":[1.65,11.85,1.42,0.77],"train":[0,-22,1.65,1.42],"wheel":[31,-27,1.65,1.42],"cinema":[-30,0,1.65,1.42],"beacon":[0,59,1.65,1.42],"pins":[-36,31,1.65,1.42],"fountain":[31,2,1.65,1.42]},"fixtures":[[5.15,-10.42,1.62,0.94],[7.28,-10.52,1.73,0.69],[3.12,-10.53,1.36,0.75],[-1.95,-10.69,4.92,0.66],[-11.55,0.27,0.84,1.02],[11.25,-5.29,1.89,0.7],[9.72,3.55,0.42,0.76],[-8.25,13.42,0.41,0.43],[1.65,11.85,0.7,0.7],[-8.25,13.78,8.71,0.1],[-12.56,11.14,0.1,5.28],[-3.94,11.14,0.1,5.28],[-1.48,12.96,2.26,0.59],[8.45,12.96,2.26,0.59],[-11.54,5.56,0.59,2.26],[11.45,10.57,2.26,0.59]],"trees":[[-12.55,-11.69,1.02],[-5.19,-10.57,0.68],[1.33,-10.72,0.69],[10.14,-11.78,1.15],[12.36,-10.39,0.93],[-11.88,3.69,0.77],[-12.36,7.28,0.93],[-13.21,12.54,0.61],[-2.39,11.35,1.06],[7.4,11.05,0.91],[9.95,12.42,0.74],[12.43,12.4,1.02],[12.49,7.17,0.96],[12.54,-0.22,0.95],[9.12,-8.31,0.77],[12.61,-8.97,0.69]],"lanterns":[[-10.93,-4.08],[-10.92,6.94],[8.67,-6.02],[8.69,6.79],[2.53,8.53],[-3.25,8.58],[-6.5,-9.96],[2.49,-9.94],[9.32,-2.96],[13.18,-2.96],[9.16,1.25],[9.16,5.85]],"gate":[[9.78,-1.8],[12.72,-1.8]]};
 const canvas = document.querySelector('canvas');
 const renderer = new T.WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance'});
 renderer.setClearColor(0x131930,1);
@@ -644,6 +644,13 @@ const grilleTex=tex(256,256,(p,w,h)=>{
 const H=.145,half=district.half,curbX=4.12,curbZ=3.05;
 const [west,east,north,south]=district.roads;
 const onPavement=(x,z)=>max(abs(x),abs(z))<14&&(x<=west||x>=east||z<=north||z>=south&&(x<2.85||x>6.85));
+const parkingBays=district.fleet.filter(spec=>spec.bay);
+function paintParkingBay(p,{x,z,bay:[w,d]}){
+  rect(p,x-w/2,z-d/2,w,d,'#445e7a');
+  for(const side of [-1,1]){
+    rect(p,x+side*(w/2-.08)-.04,z-d/2+.06,.08,d-.12,'#eddfbe');
+  }
+}
 const asphalt=tex(2560,2560,(p,w,h)=>{
   p.translate(w*.5,h*.5);p.scale(w/28,h/28);
   rect(p,-14,-14,28,28,'#303e60');
@@ -668,6 +675,9 @@ const asphalt=tex(2560,2560,(p,w,h)=>{
   for(const x of [-6.62,-2.47])for(const z of [3.9,5.52])rect(p,x,z,.09,.48,white);
   rect(p,-5.23,4.28,1.29,1.28,'#2464a4',.065);say(p,'P',-4.59,4.99,1.17,white,1.18);
   for(let i=0;i<4;i++)rect(p,-6.9+i*1.69,6.58,.89,.067,'#d18e62');
+  for(const bay of parkingBays){
+    if(max(abs(bay.x),abs(bay.z))<14)paintParkingBay(p,bay);
+  }
   p.save();p.translate(5.61,-.32);
   for(const [j,t] of [...'止まれ'].entries())say(p,t,0,-1.24+j*1.35,1.05,'#b7cde0',1.11,900,'"Yu Gothic"');p.restore();
   for(let i=0;i<180;i++){
@@ -708,21 +718,31 @@ const avenues=tex(3072,3072,(p,w,h)=>{
     p.rotate(PI/2);
   }
   for(let i=0;i<1600;i++)disc(p,rnd(-70,70),rnd(-70,70),rnd(.2,2),'#14213823',rnd(.1,.44));
-  for(const x of [-10,-6,-2]){rect(p,x-1.53,14.18,3.06,4.72,'#445e7a');for(const j of [-1,1])rect(p,x+j*1.45,14.25,.08,4.6,'#eddfbe');}
-  for(const x of [-6,6]){
-    disc(p,x,25,4.8,'#243650');disc(p,x,25,4.48,'#e6bd68');disc(p,x,25,4.32,'#30445a');
-    say(p,'H',x,25,5,'#d4e8de',4.8);say(p,x<0?'01   H E L I':'02   A I R',x,30.55,.73,'#ffdb91',6);
+  for(const bay of parkingBays){
+    if(max(abs(bay.x),abs(bay.z))>=14)paintParkingBay(p,bay);
+  }
+  const pads=district.fleet.filter(spec=>spec.pad);
+  for(const [i,{x,z,pad,model}] of pads.entries()){
+    disc(p,x,z,pad,'#243650');
+    disc(p,x,z,pad-.32,'#e6bd68');
+    disc(p,x,z,pad-.48,'#30445a');
+    say(p,'H',x,z,pad+.2,'#d4e8de',pad);
+    const code=String(i+1).padStart(2,'0'),label=model==='helicopter'?'H E L I':'A I R';
+    say(p,code+'   '+label,x,z+pad+.75,.73,'#ffdb91',6);
   }
   for(const x of [-31,31]){const z=x<0?35:8;rect(p,x-5,z-4,10,8,'#536b7b');for(let j=-4;j<=4;j++)rect(p,x+j,z-3.8,.07,7.6,'#8793a9');}
   for(let k=0;k<3;k++)rect(p,3.08+k*1.1,14,.6,2.3,'#dbedf6');
 });
-const cycleBeam={value:Array.from({length:9},()=>new T.Vector4(0,0,0,0))};
+// Four bicycle beams and two touring cart beams precede the other motor vehicles.
+const firstMotorBeam=6;
+const beamCount=firstMotorBeam+district.fleet.slice(1).filter(spec=>!spec.rotor).length;
+const cycleBeam={value:Array.from({length:beamCount},()=>new T.Vector4(0,0,0,0))};
 const streetMat=new T.ShaderMaterial({
   uniforms:{cityMap:{value:avenues},map:{value:asphalt},grain:{value:noise},ref:{value:reflectRT.texture},texMat:mirrorProj,time:movie,cycleBeam},
   vertexShader:`varying vec3 wp;varying vec2 st;varying vec4 clipCoord;uniform mat4 texMat;
     void main(){st=uv;wp=position;clipCoord=texMat*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec3 wp;varying vec2 st;varying vec4 clipCoord;
-    uniform sampler2D map,grain,ref,cityMap;uniform float time;uniform vec4 cycleBeam[9];
+    uniform sampler2D map,grain,ref,cityMap;uniform float time;uniform vec4 cycleBeam[${beamCount}];
     vec3 tex(vec2 p){return texture2D(grain,p).rgb-.5;}
     float wash(vec2 p,vec2 pt,vec2 wh){vec2 q=(p-pt)/wh;return exp(-dot(q,q));}
     void main(){
@@ -751,7 +771,7 @@ const streetMat=new T.ShaderMaterial({
      c+=refl*(.184+.21*fres+.215*pool+.12*lum)*(1.+.39*hi.r)*(1.-.57*paint);
      c+=.019*broad+.018*fine+.024*hi;
      c+=vec3(.135,.18,.241)*(1.-smoothstep(.0,.008,abs(wet-.56)))*smoothstep(-.07,.05,fine.z);
-     for(int i=0;i<9;i++){
+     for(int i=0;i<${beamCount};i++){
      vec2 rel=p-cycleBeam[i].xy,dir=cycleBeam[i].zw;
      if(dot(dir,dir)<.5)continue;
      float ahead=dot(rel,dir),crossing=dot(rel,vec2(dir.y,-dir.x));
@@ -2131,12 +2151,20 @@ const city=(()=>{
 const deckLevels=district.helipads.map(([x,z])=>district.blocks.find(([bx,bz])=>bx===x&&bz===z)[4]+.125);
 const motorPool=(()=>{
   Object.assign(tour,{index:0,spec:district.fleet[0],alt:0});
+  const finishes={
+    convertible:['#f35c66',cream],
+    'tuk-tuk':['#ffbe36',tea],
+    minibus:['#58bec7',gold],
+    helicopter:['#f4523d',cream],
+    quadrotor:['#e2ebf1',tea]
+  };
+  let nextBeamSlot=firstMotorBeam;
   function create(spec,index){
-    const {x,z,w,d,rotor}=spec,body=group(island,x,0,z),roof=group(body),tyres=[],fans=[];
-    const paint=['','#f35c66','#ffbe36','#58bec7','#f4523d','#e2ebf1'][index];
-    const stripe=['',cream,tea,gold,cream,tea][index],u=w/2,l=d/2;
+    const {x,z,w,d,rotor,model}=spec,body=group(island,x,0,z),roof=group(body),tyres=[],fans=[];
+    const [basePaint,stripe]=finishes[model],paint=spec.paint??basePaint,u=w/2,l=d/2;
     const home={x,z,heading:0,spin:0,steer:0,speed:0,alt:0,lift:0,deck:0,airborne:false,seats:spec.seats.map(()=>0)};
-    const m={home,...home,id:'cart',name:spec.name,reach:.91,spec,index,body,roof,tyres,fans};
+    const beamSlot=rotor?-1:nextBeamSlot++;
+    const m={home,...home,id:'cart',name:spec.name,reach:.91,spec,index,beamSlot,body,roof,tyres,fans};
     function tyre(x,z,front){
       const g=group(body,x,.31,z);tyres.push({g,front});parts(g,()=>{
         cyl(0,0,0,.31,.21,ink,20,.31,[0,0,PI/2],true);
@@ -2174,12 +2202,12 @@ const motorPool=(()=>{
       box(0,.89,z0+.613,w-.19,.21,.22,dark);
       if(!rotor){
         for(const s of [-1,1]){
-          tyre(s*(u-.083),-l+.556,false);if(index!==2)tyre(s*(u-.083),l-.536,true);
-          bar([s*(u-.08),.87,z0+.69],[s*(u-.18),index===1?1.51:2.01,z0+.476],.044,silver);
+          tyre(s*(u-.083),-l+.556,false);if(model!=='tuk-tuk')tyre(s*(u-.083),l-.536,true);
+          bar([s*(u-.08),.87,z0+.69],[s*(u-.18),model==='convertible'?1.51:2.01,z0+.476],.044,silver);
           box(s*(u+.046),1.14,z0+.61,.18,.13,.16,paint);
         }
-        if(index===2){tyre(0,l-.22,true);box(0,.87,l-.32,.71,.43,.51,paint);cyl(0,.91,l-.049,.164,.115,cream,16,.164,[PI/2,0,0]);}
-        if(index===1){
+        if(model==='tuk-tuk'){tyre(0,l-.22,true);box(0,.87,l-.32,.71,.43,.51,paint);cyl(0,.91,l-.049,.164,.115,cream,16,.164,[PI/2,0,0]);}
+        if(model==='convertible'){
           box(0,.814,1.076,w-.18,.23,1.043,paint);box(0,.81,-1.239,w-.11,.22,.684,paint);
           for(const x of [-.14,.14])slat(x,.938,1.071,.162,.018,1.021,pale);
           slat(0,1.51,z0+.476,w-.31,.066,.09,ink);slat(0,.56,l,.78,.194,.052,ink);
@@ -2188,9 +2216,9 @@ const motorPool=(()=>{
           for(const s of [-1,1])for(const k of [-1,1])cyl(s*(u-.075),1.41,k*(l-.34),.054,1.29,paint,8);
           box(0,.914,-l+.086,w-.07,.42,.16,paint);
           parts(roof,()=>{
-            box(0,2.093,-.1,w+.095,.189,d-.21,index===2?'#1c777a':pale);
+            box(0,2.093,-.1,w+.095,.189,d-.21,model==='tuk-tuk'?'#1c777a':pale);
             box(0,2.194,-.1,w-.17,.092,d-.42,paint);
-            if(index===3){card(0,2.059,l-.186,1.58,.34,label('月見  03  南口','#182238','#ffdb72',512,100,80));box(0,2.32,-.36,1.06,.22,1.12,steel);}
+            if(model==='minibus'){card(0,2.059,l-.186,1.58,.34,label('月見  03  南口','#182238','#ffdb72',512,100,80));box(0,2.32,-.36,1.06,.22,1.12,steel);}
             else box(0,2.3,0,.49,.16,.25,cream);
           });
         }
@@ -2204,7 +2232,7 @@ const motorPool=(()=>{
         }
         box(0,.813,l-.246,w-.18,.261,.42,paint);box(0,1.287,-l+.24,w-.28,1.13,.427,paint);
         box(0,2.025,-.12,w-.12,.192,d-.62,paint);box(0,2.19,-.37,w*.63,.29,1.32,steel);
-        if(index===4){
+        if(model==='helicopter'){
           cyl(0,2.418,0,.096,.48,ink);fan(0,2.68,0,2.91);
           bar([0,1.05,-.91],[0,1.47,-2.76],.344,paint,10,.098);
           box(0,1.621,-2.64,.153,.781,.344,paint,[.24,0,0]);fan(.15,1.563,-2.63,.43,true);
@@ -2223,7 +2251,7 @@ const motorPool=(()=>{
   const all=[tour,...district.fleet.slice(1).map((s,i)=>create(s,i+1))];bake();
   function place(m,dt){
     if(m===tour){positionCart();return;}
-    const {body,x,z,alt,heading,spec,steer,spin,shade}=m;
+    const {body,x,z,alt,heading,steer,spin,shade}=m;
     body.position.set(x,alt,z);
     body.rotation.set(m.airborne?m.speed*.005:0,heading,m.airborne?-steer*.1:0,'YXZ');
     const surface=deckLevels[m.deck-1]??0;
@@ -2231,7 +2259,7 @@ const motorPool=(()=>{
     m.wheel.rotation.z=steer*1.1;
     for(const {g,front} of m.tyres)g.rotation.set(spin,front?steer*.42:0,0,'YXZ');
     for(const {g,tail,dir} of m.fans){if(tail)g.rotation.z=PI/2;g.rotation.order='ZXY';g.rotation.y+=dt*dir*(m.airborne?29:m.seats[0]?9:0);}
-    if(!spec.rotor)cycleBeam.value[m.index+5].set(x,z,m.seats[0]?sin(heading):0,m.seats[0]?cos(heading):0);
+    if(m.beamSlot>=0)cycleBeam.value[m.beamSlot].set(x,z,m.seats[0]?sin(heading):0,m.seats[0]?cos(heading):0);
   }
   return {all,place};
 })();
@@ -3476,7 +3504,7 @@ const netGame=(()=>{
       s.floor=car?car.alt:deckLevels[s.deck-1]??floorAt(s.x,s.z);
       s.ground=car?s.floor:lerp(s.ground,s.floor,k);
       s.inside=!car&&!s.deck&&s.x> -5.67&&s.x<2.47&&s.z<entryZ&&s.z> -5.231;
-      s.awning=car?car.index!==1:!s.deck&&s.x> -6.102&&s.x<2.88&&s.z<1.41&&s.z> -5.41;
+      s.awning=car?car.spec.model!=='convertible':!s.deck&&s.x> -6.102&&s.x<2.88&&s.z<1.41&&s.z> -5.41;
       const ds=Math.hypot(x-s.x,z-s.z);a.steps+=ds;a.water+=ds;
       if(a.steps>=.609&&!car){
         a.steps%=.609;foley.play(s.riding?'chain':s.inside?'tile':s.floor===0?'road':s.floor>.18?'mat':'stone',s.x,s.z);

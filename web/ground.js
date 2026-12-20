@@ -1,6 +1,13 @@
 const H=.145,half=district.half,curbX=4.12,curbZ=3.05;
 const [west,east,north,south]=district.roads;
 const onPavement=(x,z)=>max(abs(x),abs(z))<14&&(x<=west||x>=east||z<=north||z>=south&&(x<2.85||x>6.85));
+const parkingBays=district.fleet.filter(spec=>spec.bay);
+function paintParkingBay(p,{x,z,bay:[w,d]}){
+  rect(p,x-w/2,z-d/2,w,d,'#445e7a');
+  for(const side of [-1,1]){
+    rect(p,x+side*(w/2-.08)-.04,z-d/2+.06,.08,d-.12,'#eddfbe');
+  }
+}
 const asphalt=tex(2560,2560,(p,w,h)=>{
   p.translate(w*.5,h*.5);p.scale(w/28,h/28);
   rect(p,-14,-14,28,28,'#303e60');
@@ -25,6 +32,9 @@ const asphalt=tex(2560,2560,(p,w,h)=>{
   for(const x of [-6.62,-2.47])for(const z of [3.9,5.52])rect(p,x,z,.09,.48,white);
   rect(p,-5.23,4.28,1.29,1.28,'#2464a4',.065);say(p,'P',-4.59,4.99,1.17,white,1.18);
   for(let i=0;i<4;i++)rect(p,-6.9+i*1.69,6.58,.89,.067,'#d18e62');
+  for(const bay of parkingBays){
+    if(max(abs(bay.x),abs(bay.z))<14)paintParkingBay(p,bay);
+  }
   p.save();p.translate(5.61,-.32);
   for(const [j,t] of [...'止まれ'].entries())say(p,t,0,-1.24+j*1.35,1.05,'#b7cde0',1.11,900,'"Yu Gothic"');p.restore();
   for(let i=0;i<180;i++){
@@ -65,21 +75,31 @@ const avenues=tex(3072,3072,(p,w,h)=>{
     p.rotate(PI/2);
   }
   for(let i=0;i<1600;i++)disc(p,rnd(-70,70),rnd(-70,70),rnd(.2,2),'#14213823',rnd(.1,.44));
-  for(const x of [-10,-6,-2]){rect(p,x-1.53,14.18,3.06,4.72,'#445e7a');for(const j of [-1,1])rect(p,x+j*1.45,14.25,.08,4.6,'#eddfbe');}
-  for(const x of [-6,6]){
-    disc(p,x,25,4.8,'#243650');disc(p,x,25,4.48,'#e6bd68');disc(p,x,25,4.32,'#30445a');
-    say(p,'H',x,25,5,'#d4e8de',4.8);say(p,x<0?'01   H E L I':'02   A I R',x,30.55,.73,'#ffdb91',6);
+  for(const bay of parkingBays){
+    if(max(abs(bay.x),abs(bay.z))>=14)paintParkingBay(p,bay);
+  }
+  const pads=district.fleet.filter(spec=>spec.pad);
+  for(const [i,{x,z,pad,model}] of pads.entries()){
+    disc(p,x,z,pad,'#243650');
+    disc(p,x,z,pad-.32,'#e6bd68');
+    disc(p,x,z,pad-.48,'#30445a');
+    say(p,'H',x,z,pad+.2,'#d4e8de',pad);
+    const code=String(i+1).padStart(2,'0'),label=model==='helicopter'?'H E L I':'A I R';
+    say(p,code+'   '+label,x,z+pad+.75,.73,'#ffdb91',6);
   }
   for(const x of [-31,31]){const z=x<0?35:8;rect(p,x-5,z-4,10,8,'#536b7b');for(let j=-4;j<=4;j++)rect(p,x+j,z-3.8,.07,7.6,'#8793a9');}
   for(let k=0;k<3;k++)rect(p,3.08+k*1.1,14,.6,2.3,'#dbedf6');
 });
-const cycleBeam={value:Array.from({length:9},()=>new T.Vector4(0,0,0,0))};
+// Four bicycle beams and two touring cart beams precede the other motor vehicles.
+const firstMotorBeam=6;
+const beamCount=firstMotorBeam+district.fleet.slice(1).filter(spec=>!spec.rotor).length;
+const cycleBeam={value:Array.from({length:beamCount},()=>new T.Vector4(0,0,0,0))};
 const streetMat=new T.ShaderMaterial({
   uniforms:{cityMap:{value:avenues},map:{value:asphalt},grain:{value:noise},ref:{value:reflectRT.texture},texMat:mirrorProj,time:movie,cycleBeam},
   vertexShader:`varying vec3 wp;varying vec2 st;varying vec4 clipCoord;uniform mat4 texMat;
     void main(){st=uv;wp=position;clipCoord=texMat*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec3 wp;varying vec2 st;varying vec4 clipCoord;
-    uniform sampler2D map,grain,ref,cityMap;uniform float time;uniform vec4 cycleBeam[9];
+    uniform sampler2D map,grain,ref,cityMap;uniform float time;uniform vec4 cycleBeam[${beamCount}];
     vec3 tex(vec2 p){return texture2D(grain,p).rgb-.5;}
     float wash(vec2 p,vec2 pt,vec2 wh){vec2 q=(p-pt)/wh;return exp(-dot(q,q));}
     void main(){
@@ -108,7 +128,7 @@ const streetMat=new T.ShaderMaterial({
      c+=refl*(.184+.21*fres+.215*pool+.12*lum)*(1.+.39*hi.r)*(1.-.57*paint);
      c+=.019*broad+.018*fine+.024*hi;
      c+=vec3(.135,.18,.241)*(1.-smoothstep(.0,.008,abs(wet-.56)))*smoothstep(-.07,.05,fine.z);
-     for(int i=0;i<9;i++){
+     for(int i=0;i<${beamCount};i++){
      vec2 rel=p-cycleBeam[i].xy,dir=cycleBeam[i].zw;
      if(dot(dir,dir)<.5)continue;
      float ahead=dot(rel,dir),crossing=dot(rel,vec2(dir.y,-dir.x));
