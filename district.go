@@ -20,12 +20,15 @@ type vehicleSpec struct {
 
 type weaponSpec struct {
 	ID, Name, Kind, Description string
-	X, Z, Reach, Cooldown       float64
+	Reach, Arc, Push, Speed     float64
+	Damage                      int
+	Windup, Active, Cooldown    int64 // 100 Hz simulation ticks
 }
 
 var district struct {
 	Fleet                   []vehicleSpec
 	Weapons                 []weaponSpec
+	WeaponZones             [][][2]float64
 	Blocks                  [][6]float64
 	Groves, Pucks, Helipads [][2]float64
 	Half                    float64

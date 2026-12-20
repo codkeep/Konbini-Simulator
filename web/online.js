@@ -16,11 +16,24 @@ const netGame=(()=>{
   const $=id=>document.getElementById(id);
   const lobby=$('lobby'),form=$('join'),nick=$('nick'),roll=$('roll'),enter=$('enter'),issue=$('issue');
   const chat=$('chat'),line=$('line'),notice=$('notice'),tags=$('names');
+  const nicknameKey='tsukimi-online:nickname',maxNicknameLength=12;
   const actors=new Map(),anchor=v(),buttons=['KeyW','KeyS','KeyA','KeyD','Space','KeyR','KeyF'];
   let socket=null,me=0,world=null,timeout,tip,receipt=0,lastInput=0,lastKeys=0,lastYaw=0,composing=false;
   let pendingReload=null;
   const live=()=>!!world,blocked=()=>!world||!chat.hidden;
   const rand=a=>a[Math.floor(Math.random()*a.length)];
+  function savedNickname(){
+    try{
+      const name=localStorage.getItem(nicknameKey)?.trim();
+      if(name&&Array.from(name).length<=maxNicknameLength)return name;
+    }catch{} // Storage can be disabled by the browser.
+    return '';
+  }
+  function saveNickname(){
+    const name=nick.value.trim();
+    if(!name||Array.from(name).length>maxNicknameLength)return;
+    try{localStorage.setItem(nicknameKey,name)}catch{}
+  }
   function reroll(){
     let name;
     do{name=rand(['小雨','夜行','柚子','晚风','月光','星野','半夏','云间','橘子','薄荷','浅草','凌晨','桃子','落日','晴天','海盐','花见','青空','雾岛','初雪'])+rand(['汽水','饭团','团子','布丁','列车','邮差','拿铁','面包','风铃','苏打','灯塔','电台','旅人','奶糖','乌龙','小丸','麻薯','可颂','草莓','泡芙'])+String(Math.floor(Math.random()*90+10));}while(name===nick.value);
@@ -28,7 +41,8 @@ const netGame=(()=>{
   }
   function validate(){
     const count=Array.from(nick.value.trim()).length;
-    $('count').textContent=count+' / 12';enter.disabled=!!socket||!!pendingReload||!count||count>12;
+    $('count').textContent=count+' / '+maxNicknameLength;
+    enter.disabled=!!socket||!!pendingReload||!count||count>maxNicknameLength;
   }
   function waiting(value){
     roll.disabled=nick.disabled=value;enter.querySelector('span').textContent=value?'正在加入…':'加入游戏';validate();
@@ -37,11 +51,15 @@ const netGame=(()=>{
     clearTimeout(tip);notice.hidden=false;notice.textContent=text;tip=setTimeout(()=>notice.hidden=true,2050);
   }
   function send(obj){if(socket?.readyState===1&&socket.bufferedAmount<16384)socket.send(JSON.stringify(obj));}
+  const sprintBit=1<<7;
   let lastStick=null;
   function input(){
     if(!world)return;
-    const bits=blocked()?0:buttons.reduce((mask,k,i)=>mask|(keys.has(k)?1<<i:0),(touchHUD.braking?16:0)|touchHUD.lift);
-    const stick=blocked()?null:touchHUD.stick,now=performance.now(),elapsed=now-lastInput;
+    const inactive=blocked();
+    const sprinting=!overview&&!p.riding&&(sprintHeld()||touchHUD.sprintLocked);
+    const touchBits=(touchHUD.braking?16:0)|touchHUD.lift;
+    const bits=inactive?0:buttons.reduce((mask,k,i)=>mask|(keys.has(k)?1<<i:0),touchBits|(sprinting?sprintBit:0));
+    const stick=inactive?null:touchHUD.stick,now=performance.now(),elapsed=now-lastInput;
     // Deliver releases immediately. Coalesce high-frequency touch moves, not key changes.
     if(bits===lastKeys&&!!stick===!!lastStick&&elapsed<160){
       const changed=stick&&(lastStick.x!==stick.x||lastStick.y!==stick.y);
@@ -57,8 +75,12 @@ const netGame=(()=>{
     input();send({type:'use',target:id,vehicle:target.index||0,tick:neighborhood.tick});
   }
   function attack(){
-    if(blocked()||!p.weapon||p.riding)return;
+    if(blocked()||!p.weapon||p.riding||p.downUntil)return;
     input();send({type:'attack'});
+  }
+  function drop(){
+    if(blocked()||!p.weapon||p.riding||p.downUntil)return;
+    input();send({type:'drop'});
   }
   function closeChat(){
     line.value='';chat.hidden=true;composing=false;canvas.focus({preventScroll:true});
@@ -75,18 +97,27 @@ const netGame=(()=>{
     if(text)send({type:'chat',text});closeChat();
   }
   form.querySelector('img').src=badge.image.toDataURL();
-  nick.addEventListener('input',()=>{issue.textContent='';validate()});
-  roll.onclick=()=>{reroll();roll.animate([{transform:'rotate(-15deg)'},{transform:'rotate(12deg)'},{transform:'none'}],{duration:225})};
-  reroll();if(!matchMedia('(pointer:coarse)').matches){nick.focus();nick.select();}
+  nick.addEventListener('input',e=>{
+    issue.textContent='';validate();
+    if(!e.isComposing&&!composing)saveNickname();
+  });
+  roll.onclick=()=>{
+    reroll();saveNickname();
+    roll.animate([{transform:'rotate(-15deg)'},{transform:'rotate(12deg)'},{transform:'none'}],{duration:225});
+  };
+  const savedName=savedNickname();
+  if(savedName){nick.value=savedName;validate();}else reroll();
+  if(!matchMedia('(pointer:coarse)').matches){nick.focus();nick.select();}
   line.oncompositionstart=nick.oncompositionstart=()=>composing=true;
-  line.oncompositionend=nick.oncompositionend=()=>composing=false;
+  line.oncompositionend=()=>composing=false;
+  nick.oncompositionend=()=>{composing=false;saveNickname();};
   line.oninput=()=>chat.querySelector('button').disabled=!line.value.trim();
   chat.onsubmit=e=>{e.preventDefault();if(!composing)submit()};
   canvas.addEventListener('pointerdown',()=>{if(!chat.hidden)closeChat()});
   addEventListener('keydown',e=>{
     if(!world||e.isComposing||composing||e.keyCode===229)return;
     if(e.key==='Escape'&&!chat.hidden){e.preventDefault();closeChat();return;}
-    if(e.key!=='Enter'||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('#game-help, #game-help-reopen'))return;
+    if(e.key!=='Enter'||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('#game-help, #game-help-reopen, #sprint-key'))return;
     e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
     if(!chat.hidden){submit();return;}
     openChat();
@@ -122,13 +153,25 @@ const netGame=(()=>{
     const tag=document.createElement('div'),name=document.createElement('b'),bubble=document.createElement('div');
     tag.className='tag'+(mine?' mine':'');name.textContent=q.Name;name.dir='auto';
     bubble.className='say';bubble.hidden=true;bubble.dir='auto';bubble.setAttribute('role','status');
-    tag.append(bubble,name);tags.append(tag);tag.hidden=true;
+    const health=document.createElement('span');health.className='vital';health.hidden=true;
+    health.setAttribute('role','meter');health.setAttribute('aria-label',q.Name+' 生命值');
+    health.setAttribute('aria-valuemin','0');health.setAttribute('aria-valuemax','100');
+    health.append(document.createElement('i'));tag.append(bubble,name,health);tags.append(tag);tag.hidden=true;
     Object.assign(state,{x:q.X,z:q.Z,angle:q.Angle,walk:q.Walk,stride:q.Stride,ground:deckLevels[q.Deck-1]??floorAt(q.X,q.Z),deck:q.Deck||0,riding});
     const b=mine?ride:{step:v()};b.blend=riding?1:0;b.step.set(q.X,state.ground,q.Z);b.startYaw=q.Angle;
-    Object.assign(state,{weapon:q.Weapon||'',attack:q.Attack||0,hit:q.Hit||0});
-    const actor={rig,state,b,tag,bubble,mine,steps:0,water:0};actors.set(q.ID,actor);return actor;
+    const actor={rig,state,b,tag,bubble,health,mine,steps:0,water:0};actors.set(q.ID,actor);return actor;
+  }
+  function updateHealth(actor,hp){
+    if(actor.hp===hp)return;
+    const bar=actor.health;
+    bar.hidden=hp>=100;bar.setAttribute('aria-valuenow',hp);
+    bar.classList.toggle('worn',hp<=50);bar.classList.toggle('low',hp<=25);
+    bar.style.setProperty('--hp',hp/100);
+    if(actor.hp>hp)bar.animate([{filter:'brightness(2)'},{filter:'brightness(1)'}],190);
+    actor.hp=hp;
   }
   function remove(id,a){
+    a.effects?.dispose();
     if(!a.mine){scene.remove(a.rig.traveler,a.rig.shoeShade);a.rig.shoeShade.material.dispose()}
     a.tag.remove();actors.delete(id);
   }
@@ -148,7 +191,9 @@ const netGame=(()=>{
       const car=motorPool.all.find(m=>m.seats.includes(q.ID)),seat=car?car.seats.indexOf(q.ID):-1,vehicle=car||bikes.find(m=>m.owner===q.ID);
       const riding=!!vehicle,a=actors.get(q.ID)||add(q,riding),s=a.state,b=a.b;
       a.q=q;
-      if(a.mine)Object.assign(p,{toys:q.Toys,prizes:q.Prizes,baskets:q.Baskets,meal:q.Meal/100,weapon:q.Weapon||'',attack:q.Attack||0,hit:q.Hit||0});
+      if(a.mine)Object.assign(p,{toys:q.Toys,prizes:q.Prizes,baskets:q.Baskets,meal:q.Meal/100});
+      updateHealth(a,q.HP??100);
+      if(s.guardUntil!==(q.GuardUntil||0))a.tag.classList.toggle('guarded',!!q.GuardUntil);
       if(s.riding!==riding||s.vehicle&&vehicle&&s.vehicle!==vehicle){
         if(a.mine)touchHUD.release();
         b.step.set(s.x,s.ground,s.z);b.startYaw=s.angle;b.follow=true;s.riding=riding;
@@ -156,7 +201,8 @@ const netGame=(()=>{
       }
       if(vehicle){b.vehicle=vehicle;b.seat=seat;}
       s.vehicle=vehicle;s.seat=seat;s.deck=q.Deck||0;
-      Object.assign(s,{borrowed:w.Umbrella===q.ID,can:q.Can,basket:q.Basket,paid:q.Paid,reach:q.Reach,lock:q.Lock,weapon:q.Weapon||'',attack:q.Attack||0,hit:q.Hit||0});
+      Object.assign(s,{borrowed:w.Umbrella===q.ID,can:q.Can,basket:q.Basket,paid:q.Paid,reach:q.Reach,lock:q.Lock,
+        weapon:q.Weapon||'',attack:q.Attack||0,hit:q.Hit||0,downUntil:q.DownUntil||0,guardUntil:q.GuardUntil||0});
       if(a.bubble.textContent!==(q.Chat||''))a.bubble.textContent=q.Chat||'';
       a.bubble.hidden=!q.Chat;
     }
@@ -170,9 +216,10 @@ const netGame=(()=>{
   function resetLobby(msg){
     clearTimeout(timeout);const old=socket;socket=null;old?.close();
     for(const [id,a]of actors)remove(id,a);
-    me=0;world=null;gameHelp.leave();clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
+    me=0;world=null;gameHelp.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
     waiting(false);issue.textContent=msg;composing=false;
     Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,weapon:'',attack:0,hit:0,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
+    p.downUntil=p.guardUntil=0;syncWeapons();drawBubbles();
     p.seat=-1;p.vehicle=null;Object.assign(ride,{heading:-.94,blend:0,bank:0,speed:0,steer:0,phase:.43,spin:0,vehicle:null});
     for(const m of bikes){Object.assign(m,m.home);positionBike(1,false,m,m);m.bellTongue.position.x=0;}
     for(const m of motorPool.all){Object.assign(m,m.home);motorPool.place(m,0);}
@@ -208,7 +255,7 @@ const netGame=(()=>{
   form.onsubmit=e=>{
     e.preventDefault();if(socket||pendingReload||enter.disabled||composing)return;
     if(!/^https?:$/.test(location.protocol)){issue.textContent='请通过游戏服务器地址进入';return;}
-    foley.enable();issue.textContent='';
+    saveNickname();foley.enable();issue.textContent='';
     const ws=socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');waiting(true);
     timeout=setTimeout(()=>{if(socket===ws&&!world)refreshAfterDisconnect('连接超时，正在刷新页面…')},14000);
     ws.onopen=()=>{if(ws===socket)send({type:'join',name:nick.value.trim()})};
@@ -251,6 +298,8 @@ const netGame=(()=>{
     neighborhood.update(now,w,me);
     p.door=lerp(p.door,w.Door,k);if(abs(p.door-w.Door)<.001)p.door=w.Door;doorPosition();
     vehicles(w,dt,k);
+    drawBubbles(w.Shots,clamp(now-w.Tick*.01,0,.04));
+    if(w.Shots?.length)dirty=true;
     for(const a of actors.values()){
       const {q,state:s,b,rig}=a;
       const x=s.x,z=s.z;
@@ -259,7 +308,7 @@ const netGame=(()=>{
       const car=s.vehicle?.spec?s.vehicle:null;
       s.floor=car?car.alt:deckLevels[s.deck-1]??floorAt(s.x,s.z);
       s.ground=car?s.floor:lerp(s.ground,s.floor,k);
-      s.inside=!car&&!s.deck&&s.x> -5.67&&s.x<2.47&&s.z<entryZ&&s.z> -5.231;
+      s.inside=!car&&!s.deck&&insideShop(s.x,s.z);
       s.awning=car?car.spec.model!=='convertible':!s.deck&&s.x> -6.102&&s.x<2.88&&s.z<1.41&&s.z> -5.41;
       const ds=Math.hypot(x-s.x,z-s.z);a.steps+=ds;a.water+=ds;
       if(a.steps>=.609&&!car){
@@ -271,12 +320,14 @@ const netGame=(()=>{
         else if(s.seat===0&&!car.spec.rotor)for(const side of [-.63,.63]){ridePos.set(side,0,-.88).applyQuaternion(car.body.quaternion).add(car.body.position);kickWater(ridePos.x,ridePos.z);}
       }}
       animatePlayer(s,now,dt,rig);
+      if(s.attack||s.hit&&now-s.hit*.01<.2)a.effects??=meleeEffects();
+      a.effects?.update(s,rig.handItem,now);
       b.blend=clamp(b.blend+(s.riding?1:-1)*dt*3.45,0,1);
       if(b.blend>0&&b.vehicle){
         const m=b.vehicle;b.heading=m.heading;b.speed=m.speed;b.phase=m.phase;b.steer=m.steer;
         if(m.spec)posePassenger(rig,s,b,now);else poseRider(rig,s,b,now,m);
       }else {rig.shoeShade.visible=true;b.vehicle=null;}
-      if(ds>.0001||s.reach>0||b.blend>0&&b.blend<1)dirty=true;
+      if(ds>.0001||s.reach>0||s.attack||s.downUntil||s.hit&&now-s.hit*.01<.32||b.blend>0&&b.blend<1)dirty=true;
     }
     foley.update(p,yaw,p.door);
   }
@@ -284,7 +335,7 @@ const netGame=(()=>{
     if(!world)return;
     const placed=[],visible=[];
     for(const {tag,rig,state:s,bubble} of actors.values()){
-      anchor.copy(rig.traveler.position);anchor.y+=s.vehicle?.spec?(s.vehicle.spec.rotor?2.85:2.27):s.borrowed&&!s.inside&&!s.awning&&!s.riding?2.2:s.riding?2.08:1.87;
+      anchor.copy(rig.traveler.position);anchor.y+=s.vehicle?.spec?(s.vehicle.spec.rotor?2.85:2.27):rig.parasol.visible?2.2:s.riding?2.08:1.87+rig.hips.position.y-.666;
       anchor.project(cam);tag.hidden=abs(anchor.z)>1||abs(anchor.x)>1.04||anchor.y< -1.08||anchor.y>1.4;
       if(!tag.hidden)visible.push({tag,x:(1+anchor.x)*innerWidth*.5,y:(1-anchor.y)*innerHeight*.5,talking:!bubble.hidden});
     }
@@ -299,5 +350,5 @@ const netGame=(()=>{
       tag.style.zIndex=talking?'2':'1';
     }
   }
-  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},step,labels,use,attack,input};
+  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},step,labels,use,attack,drop,input};
 })();

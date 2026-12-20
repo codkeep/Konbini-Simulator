@@ -12,7 +12,10 @@ const (
 	left    = 4
 	right   = 8
 	brake   = 16
+	sprint  = 1 << 7
 )
+
+const sprintMultiplier = 1.5
 
 func clamp(x, lo, hi float64) float64 { return math.Min(math.Max(x, lo), hi) }
 func turn(x float64) float64          { return math.Atan2(math.Sin(x), math.Cos(x)) }
@@ -150,19 +153,31 @@ func (b *bicycle) release() { b.Owner = 0; b.Speed = 0; b.Steer = 0; b.Bank = 0 
 func (p *player) inside() bool {
 	return p.Deck == 0 && p.X > -5.67 && p.X < 2.47 && p.Z < doorZ && p.Z > -5.231
 }
-func (w *world) walk(p *player) {
+func (p *player) direction() (float64, float64) {
 	strafe, move := p.axes()
+	s, c := math.Sincos(p.yaw)
+	scale := math.Max(1, math.Hypot(strafe, move))
+	return (strafe*c + move*s) / scale, (move*c - strafe*s) / scale
+}
+func (w *world) walk(p *player) {
+	dx, dz := p.direction()
 	speed := 2.099
 	if p.inside() {
 		speed = 1.64
 	} else if p.Meal > w.Tick {
 		speed = 3.15
 	}
-	speed /= math.Max(1, math.Hypot(strafe, move))
-	s, c := math.Sincos(p.yaw)
-	dx, dz := (strafe*c+move*s)*speed, (move*c-strafe*s)*speed
+	if p.keys&sprint != 0 {
+		speed *= sprintMultiplier
+	}
+	dx, dz = dx*speed, dz*speed
 	k := ease(29)
-	if dx != 0 || dz != 0 {
+	switch {
+	case w.Tick < p.stunUntil || p.HP == 0:
+		dx, dz, k = 0, 0, ease(10)
+	case p.swing != nil && w.Tick <= p.Attack+p.swing.Windup+p.swing.Active:
+		dx, dz = dx*.35, dz*.35
+	case dx != 0 || dz != 0:
 		k = ease(18)
 		p.facing = math.Atan2(dx, dz)
 	}

@@ -31,9 +31,18 @@ ${text('prompt.css')}${online?text('lobby.css')+text('touch.css'):''}</style>
 <canvas tabindex="0" aria-label="雨の夜、街角の月見マート"></canvas>
 <div id="target-pin" aria-hidden="true" hidden></div>
 <aside id="interaction" lang="zh-CN" hidden>
-  <img alt="" width="38" height="38">
-  <div role="status" aria-atomic="true"><strong></strong><span></span></div>
-  <button type="button" aria-keyshortcuts="E"><kbd aria-hidden="true">E</kbd><span></span></button>
+  <div class="interaction-main">
+    <img alt="" width="38" height="38">
+    <div role="status" aria-atomic="true"><strong></strong><span></span></div>
+    <button type="button" aria-keyshortcuts="E"><kbd aria-hidden="true">E</kbd><span></span></button>
+  </div>
+  <div class="drive-keys" role="group" aria-label="驾驶操作">
+    <div class="drive-key"><span class="drive-keycaps"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span class="drive-move-label"></span></div>
+    <div class="drive-key"><kbd>Space</kbd><span>刹车</span></div>
+    <div class="drive-key drive-horn"><kbd>B</kbd><span></span></div>
+    <div class="drive-key drive-altitude"><kbd>R</kbd><span>上升</span></div>
+    <div class="drive-key drive-altitude"><kbd>F</kbd><span>下降</span></div>
+  </div>
 </aside>
 ${lobby}
 <script type="module">

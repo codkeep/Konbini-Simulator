@@ -1,6 +1,7 @@
 const hint=document.querySelector('#interaction'),pin=document.querySelector('#target-pin');
 const titleText=hint.querySelector('strong'),detailText=hint.querySelector('[role=status] span');
 const useButton=hint.querySelector('button'),verbText=useButton.querySelector('span');
+const driveMoveText=hint.querySelector('.drive-move-label'),driveHornText=hint.querySelector('.drive-horn span');
 hint.querySelector('img').src=badge.image.toDataURL();
 
 function describe({id,name,owner,seats,spec,speed,alt,airborne,deck}){
@@ -18,7 +19,7 @@ function describe({id,name,owner,seats,spec,speed,alt,airborne,deck}){
       return ['自动贩卖机',p.can?'刚买的月见汽水还冰着':'冰镇月见汽水有货','投币'];
     case 'weapon':
       if(owner)return [name,'这件武器已被其他玩家拿走','暂不可用',true];
-      return [name,spec.description||'近战武器 · 只能攻击玩家单位','拾取'];
+      return [name,spec.description,p.weapon?'换装':'拾取',!!p.attack];
     case 'bike':
       if(!p.riding&&owner)return [name,'有人正在骑行','使用中',true];
       if(!p.riding)return [name,'车篮上挂着一盏小灯','骑车'];
@@ -104,6 +105,16 @@ function updatePrompt(target){
   meter.hidden=disabled||!['claw','hoop'].includes(target.id);
   if(!meter.hidden)meter.style.setProperty('--cursor',(50+neighborhood.marker*50)+'%');
   if(hint.dataset.target!==target.id)hint.dataset.target=target.id;
+  let driveMode;
+  if(p.riding&&target.id==='bike')driveMode='bike';
+  if(p.riding&&target.id==='cart'&&p.seat===0)driveMode=target.spec.rotor?'flight':'car';
+  if(hint.dataset.drive!==driveMode){
+    if(driveMode){
+      driveMoveText.textContent=driveMode==='flight'?'飞行／转向':driveMode==='bike'?'骑行／转向':'油门／转向';
+      driveHornText.textContent=driveMode==='bike'?'车铃':'鸣笛';
+      hint.dataset.drive=driveMode;
+    }else delete hint.dataset.drive;
+  }
   if(titleText.textContent!==name)titleText.textContent=name;
   if(detailText.textContent!==detail)detailText.textContent=detail;
   if(verbText.textContent!==verb)verbText.textContent=verb;

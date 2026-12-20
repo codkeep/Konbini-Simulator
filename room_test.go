@@ -14,6 +14,44 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+func TestSprintInput(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		keys  int
+		stick *stickInput
+		scale float64
+	}{
+		{name: "keyboard diagonal", keys: forward | right, scale: 1},
+		{name: "touch joystick diagonal", stick: &stickInput{X: .3, Y: -.4}, scale: .5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := fresh()
+			p, _ := w.join("runner")
+			p.X, p.Z = doorX, 4.18
+			speed := func(keys int, stick *stickInput) float64 {
+				w.apply(p, command{Type: "input", Keys: keys, Stick: stick})
+				for i := 0; i < 35; i++ {
+					w.step()
+				}
+				return math.Hypot(p.vx, p.vz)
+			}
+			if got := speed(sprint, nil); got != 0 || p.X != doorX || p.Z != 4.18 {
+				t.Fatalf("sprint without a direction moved the player (speed %.3f)", got)
+			}
+			walk := 2.099 * tc.scale
+			if got := speed(tc.keys|sprint, tc.stick); math.Abs(got-walk*1.5) > .01 {
+				t.Fatalf("sprint speed = %.3f, want %.3f", got, walk*1.5)
+			}
+			if got := speed(tc.keys, tc.stick); math.Abs(got-walk) > .01 {
+				t.Fatalf("speed after releasing sprint = %.3f, want %.3f", got, walk)
+			}
+			if got := speed(sprint, nil); got > .001 {
+				t.Fatalf("sprint kept moving after releasing the direction (speed %.3f)", got)
+			}
+		})
+	}
+}
+
 func TestRoom(t *testing.T) {
 	w := fresh()
 	a, _ := w.join("小雨")

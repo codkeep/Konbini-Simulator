@@ -6,15 +6,26 @@
 #timing{position:relative;margin:8px 3px 5px;height:6px;min-width:132px;border-radius:4px;background:linear-gradient(to right,#7797b5 34%,#58f3b0 34% 66%,#7797b5 66%)}
 #timing:before{content:'';position:absolute;left:var(--cursor);top:-4px;width:4px;margin-left:-2px;height:14px;border-radius:2px;background:#fff2aa;box-shadow:0 0 0 1px #11283d}
 #interaction:not([hidden]){
-  display:flex;align-items:center;box-sizing:border-box;
+  display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;
   left:50%;transform:translateX(-50%);bottom:max(5.6vh,14px + env(safe-area-inset-bottom));
-  width:min(338px,100vw - 24px);min-height:66px;padding:9px 12px 9px 14px;gap:12px;
+  width:min(338px,100vw - 24px);min-height:66px;padding:9px 12px 9px 14px;
   color:#fff9e8;font:14px/1.4 'Microsoft YaHei UI','PingFang SC','Noto Sans CJK SC',sans-serif;
   background:linear-gradient(105deg,rgba(11,45,65,.93),rgba(20,31,57,.93) 75%);
   border:1px solid #cefcfa80;border-radius:8px;
   box-shadow:0 3px 14px #080e254a,inset 0 1px #ffffff0d;
   animation:arrive .16s ease-out;
 }
+.interaction-main{display:flex;align-items:center;gap:12px}
+#interaction[data-drive]:not([hidden]){width:min(430px,100vw - 24px)}
+#interaction .drive-keys{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:9px 14px;
+  margin-top:6px;padding-top:9px;border-top:1px solid #c5edec45;
+  color:#d6edeb;font-size:12px;font-weight:600;line-height:18px;
+}
+#interaction:not([data-drive]) .drive-keys,
+#interaction:not([data-drive=flight]) .drive-altitude{display:none}
+.drive-key,.drive-keycaps{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.drive-keycaps{gap:3px}
 #interaction img{flex:none;filter:drop-shadow(0 1px 2px #09172d66)}
 #interaction [role=status]{flex:1;min-width:0}
 #interaction strong{display:block;font-size:16px;line-height:22px;font-weight:700}
@@ -31,6 +42,7 @@
   background:#ffda80;border:1px solid #ffefb1;border-radius:5px;box-shadow:0 2px #b77938,0 3px 4px #03091b73;
   transform:translateY(-1px);transition:transform .08s,background .12s,box-shadow .08s;
 }
+#interaction .drive-keys kbd{width:auto;min-width:18px;padding:0 3px;box-sizing:border-box;font-size:11px;line-height:17px;transform:none}
 #interaction button:focus-visible{outline:2px solid #ffdc84;outline-offset:2px;border-radius:4px}
 #interaction button:enabled:hover kbd{background:#fff0aa}
 #interaction button:active kbd,#interaction button.pressed kbd{transform:translateY(1px);box-shadow:0 0 #b77938}
@@ -41,7 +53,8 @@
 #target-pin::after{inset:4px;background:#ffda74}
 @keyframes arrive{from{opacity:0;transform:translate(-50%,5px)}to{opacity:1;transform:translate(-50%,0)}}
 @media(max-width:360px){
-  #interaction:not([hidden]){padding:7px 8px;gap:8px}
+  #interaction:not([hidden]){padding:7px 8px}
+  .interaction-main{gap:8px}
   #interaction img{width:30px;height:30px}
   #interaction button{gap:6px;min-width:74px;padding:0 2px 0 10px;font-size:14px}
   #interaction [role=status] span{font-size:12px}
@@ -81,6 +94,15 @@
 .tag{position:absolute;top:0;left:0;text-align:center;display:flex;flex-direction:column;align-items:center;width:max-content;max-width:calc(100vw - 22px);filter:drop-shadow(0 1px 3px #11173c70)}
 .tag b{display:block;padding:2px 9px;font-size:12px;line-height:18px;max-width:min(182px,75vw);white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#fff;background:#0a293eda;border-radius:5px;border:1px solid #fff6;box-sizing:border-box}
 .tag.mine b{background:#ffdb82;color:#142e41;border-color:#fff4b4}
+.tag.guarded b{border-color:#e8fffc;box-shadow:0 0 0 2px #51e4d9,0 0 9px #69ffe4aa}
+.vital{display:block;box-sizing:border-box;position:relative;width:72px;height:8px;margin-top:3px;overflow:hidden;border:1px solid #f5f9ffe0;border-radius:4px;background:#101b2ceb;box-shadow:0 1px 3px #091027ad}
+.vital i,.vital:before,.vital:after{position:absolute;inset:0;content:'';transform-origin:left}
+.vital:before{background:#fff2c2;transform:scaleX(var(--hp));transition:transform .26s ease-out .11s}
+.vital i{background:linear-gradient(#91ffbf,#2ac79d);transform:scaleX(var(--hp))}
+.vital.worn i{background:linear-gradient(#ffe38b,#fb9c44)}
+.vital.low i{background:linear-gradient(#ff9d89,#ef4357)}
+.vital:after{background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),#131e403d calc(25% - 1px) 25%)}
+@media(prefers-reduced-motion:reduce){.vital:before{transition:none}}
 .say{position:relative;margin-bottom:8px;padding:8px 13px;color:#112d41;background:#fffcf0;white-space:pre-wrap;max-width:min(226px,72vw);overflow-wrap:anywhere;border-radius:13px;text-align:left;font-size:15px;line-height:1.46;font-weight:500}
 .say:after{content:'';position:absolute;left:calc(50% - 6px);bottom:-6px;border-top:7px solid #fffcf0;border-left:6px solid transparent;border-right:6px solid transparent}
 #interaction,#target-pin{z-index:2}
@@ -92,16 +114,6 @@
 @media(max-height:510px){#join{left:15%;width:min(310px,68vw);padding:18px}#join header{margin:0 0 10px}#join h1{font-size:18px}#join img{width:40px;height:40px}#issue{font-size:12px}}
 @media(max-width:500px) and (max-height:510px){#join{left:0;width:calc(100vw - 24px);margin:8px 0}}
 #touch-hud[hidden],#touch-hud [hidden],#touch-hud .disc[hidden],#chat #end-chat,#interaction button svg{display:none}
-#drive-help[hidden]{display:none}
-#drive-help{
-  position:fixed;right:18px;bottom:18px;z-index:4;display:flex;flex-direction:column;gap:3px;
-  min-width:218px;max-width:min(330px,calc(100vw - 36px));padding:10px 13px;
-  color:#eafff8;font:600 12px/18px 'Microsoft YaHei UI','PingFang SC',sans-serif;
-  background:linear-gradient(135deg,#123c4fe8,#10233ae8);border:1px solid #c5f9f794;border-radius:10px;
-  box-shadow:inset 0 1px #efffff29,0 3px 12px #05162c66;backdrop-filter:blur(8px);pointer-events:none;
-}
-#drive-help strong{color:#ffdf8b;font-size:13px;line-height:18px}
-#drive-help span{color:#d8f3ef;white-space:nowrap}
 #game-help[hidden],#game-help-reopen[hidden]{display:none}
 #game-help{
   position:fixed;right:18px;bottom:max(86px,env(safe-area-inset-bottom) + 78px);z-index:4;
@@ -166,9 +178,19 @@ body.touch{
   transition:transform .1s ease-out;
 }
 #touch-hud .disc svg,.touch #interaction button svg{width:25px;height:25px;display:block;stroke-width:2.1}
+#touch-hud #sprint-key{
+  left:calc(var(--left) + (var(--dial) - 54px) / 2);right:auto;bottom:calc(var(--base) + var(--dial) + 10px);
+  width:54px;height:54px;gap:1px;font-size:11px;color:#e6f9f6;
+}
+#touch-hud #sprint-key svg{width:20px;height:20px}
+#touch-hud #sprint-key[aria-pressed=true]{
+  color:#fff2bf;border-color:#ffe093;background:linear-gradient(145deg,#776033ee,#352c23e8);
+  box-shadow:var(--hud-shadow),0 0 0 2px #ffdf7d38;
+}
 #touch-hud #idle-hand{opacity:.66;pointer-events:none}
 .touch #interaction:not([hidden]){position:static;transform:none;padding:0;background:none;border:none;animation:none;backdrop-filter:none;box-shadow:none;min-height:0;width:auto}
-.touch #interaction img,.touch #interaction kbd,.touch #interaction button:before{display:none}
+.touch #interaction .interaction-main{display:contents}
+.touch #interaction .drive-keys,.touch #interaction img,.touch #interaction kbd,.touch #interaction button:before{display:none}
 .touch #interaction [role=status]{position:fixed;z-index:2;right:var(--right);bottom:calc(var(--action-y) + var(--main) + 16px);max-width:calc(100vw - var(--dial) - var(--left) - var(--right) - 28px);padding:7px 11px;border-radius:8px;text-align:right}
 .touch #interaction strong{font-size:14px;line-height:20px;color:#ffdf8f}
 .touch #interaction [role=status] span{color:#e6fbf8;font-size:12px;line-height:17px;margin-top:1px}
@@ -176,6 +198,9 @@ body.touch{
 .touch #interaction button:disabled{opacity:.87;background:var(--hud-bg);color:#dcf4f4;border:var(--hud-line);box-shadow:var(--hud-shadow)}
 .touch #interaction button:enabled:active,.touch #interaction button.pressed,#touch-hud .disc:active,#brake-key.held{transform:scale(.92)}
 #touch-hud #attack-key{right:calc(var(--action-x) + var(--main) + 12px);bottom:var(--action-y);height:56px;width:56px;color:#ffdf8b;background:var(--hud-bg);border:var(--hud-line);box-shadow:var(--hud-shadow)}
+#touch-hud #drop-key{right:calc(var(--action-x) + var(--main) + 15px);bottom:calc(var(--action-y) + 67px);height:50px;width:50px;gap:1px;font-size:11px;color:#a6fff3}
+#drop-key svg{width:20px;height:20px}
+.touch:has(#drop-key:not([hidden])) #interaction [role=status]{bottom:calc(var(--action-y) + 130px)}
 #touch-hud #bell-key{right:calc(var(--action-x) + var(--main) + 12px);height:54px;width:54px;color:#ffdf8b}
 #bell-key svg{width:22px;height:22px}
 #touch-hud #brake-key{color:#fff8ee;background:linear-gradient(145deg,#aa4f47ea,#742f40ed);box-shadow:0 0 0 3px #142c3f94,0 0 0 4px #ffbd938a,inset 0 -3px #5520347a;border:1px solid #ffd6bd}
@@ -193,10 +218,6 @@ body.touch{
 @media (orientation:landscape) and (min-width:540px){
   .touch #interaction:not([hidden]) [role=status]{left:50%;top:auto;bottom:var(--base);right:auto;transform:translateX(-50%);text-align:center;max-width:calc(100vw - 370px - env(safe-area-inset-left) - env(safe-area-inset-right));width:max-content}
   body.touch{--left:max(24px,env(safe-area-inset-left) + 10px);--right:max(24px,env(safe-area-inset-right) + 10px)}
-}
-@media (max-width:600px){
-  #drive-help{right:var(--right,14px);bottom:calc(var(--action-y,24px) + var(--main,0px) + 14px);min-width:0;max-width:calc(100vw - 30px);padding:8px 10px}
-  #drive-help span{white-space:normal}
 }
 @media (max-width:359px),(max-height:390px){
   body.touch{--main:65px;--dial:103px;--base:max(13px,env(safe-area-inset-bottom) + 6px)}
@@ -230,9 +251,18 @@ THE SOFTWARE.
 <canvas tabindex="0" aria-label="雨の夜、街角の月見マート"></canvas>
 <div id="target-pin" aria-hidden="true" hidden></div>
 <aside id="interaction" lang="zh-CN" hidden>
-  <img alt="" width="38" height="38">
-  <div role="status" aria-atomic="true"><strong></strong><span></span></div>
-  <button type="button" aria-keyshortcuts="E"><kbd aria-hidden="true">E</kbd><span></span></button>
+  <div class="interaction-main">
+    <img alt="" width="38" height="38">
+    <div role="status" aria-atomic="true"><strong></strong><span></span></div>
+    <button type="button" aria-keyshortcuts="E"><kbd aria-hidden="true">E</kbd><span></span></button>
+  </div>
+  <div class="drive-keys" role="group" aria-label="驾驶操作">
+    <div class="drive-key"><span class="drive-keycaps"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span class="drive-move-label"></span></div>
+    <div class="drive-key"><kbd>Space</kbd><span>刹车</span></div>
+    <div class="drive-key drive-horn"><kbd>B</kbd><span></span></div>
+    <div class="drive-key drive-altitude"><kbd>R</kbd><span>上升</span></div>
+    <div class="drive-key drive-altitude"><kbd>F</kbd><span>下降</span></div>
+  </div>
 </aside>
 <div id="names" lang="zh-CN"></div>
 <div id="lobby" lang="zh-CN" role="dialog" aria-modal="true" aria-labelledby="store-name">
@@ -260,6 +290,7 @@ THE SOFTWARE.
     <div class="dial"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg></div>
     <div class="thumb"><i></i></div>
   </div>
+  <button id="sprint-key" class="disc" type="button" aria-label="锁定奔跑" aria-pressed="false" hidden><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg><span>奔跑</span></button>
   <div id="drive-actions" hidden>
     <div id="flight-actions" hidden>
       <button type="button" id="lift-key" class="disc" title="上升" aria-label="上升"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 9-6-6-6 6"/><path d="M12 3v14"/><path d="M5 21h14"/></svg></button>
@@ -269,8 +300,10 @@ THE SOFTWARE.
     <button type="button" id="brake-key" class="disc" title="刹车"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="10" x2="10" y1="15" y2="9"/><line x1="14" x2="14" y1="15" y2="9"/></svg><span>刹车</span></button>
   </div>
   <div id="idle-hand" class="disc" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg><span>互动</span></div>
-  <button id="attack-key" class="disc" type="button" aria-label="攻击" title="攻击"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span>攻击</span></button>
+  <button id="attack-key" class="disc" type="button" aria-label="攻击" title="攻击"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/></svg><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="22" x2="18" y1="12" y2="12"/><line x1="6" x2="2" y1="12" y2="12"/><line x1="12" x2="12" y1="6" y2="2"/><line x1="12" x2="12" y1="22" y2="18"/></svg><span>攻击</span></button>
+  <button id="drop-key" class="disc" type="button" aria-label="丢下武器" title="丢下武器" hidden><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/></svg><span>丢下</span></button>
   <div id="action-icons" hidden>
+    <i data-action="weapon"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11.5V9a2 2 0 0 0-2-2a2 2 0 0 0-2 2v1.4"/><path d="M14 10V8a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 9.9V9a2 2 0 0 0-2-2a2 2 0 0 0-2 2v5"/><path d="M6 14a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-4a8 8 0 0 1-8-8 2 2 0 1 1 4 0"/></svg></i>
     <i data-action="wheel"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 2v4"/><path d="m6.8 15-3.5 2"/><path d="m20.7 7-3.5 2"/><path d="M6.8 9 3.3 7"/><path d="m20.7 17-3.5-2"/><path d="m9 22 3-8 3 8"/><path d="M8 22h8"/><path d="M18 18.7a9 9 0 1 0-12 0"/></svg></i><i data-action="train"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.1V7a4 4 0 0 0 8 0V3.1"/><path d="m9 15-1-1"/><path d="m15 15 1-1"/><path d="M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z"/><path d="m8 19-2 3"/><path d="m16 19 2 3"/></svg></i>
     <i data-action="cinema"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg></i><i data-action="fountain"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg></i>
     <i data-action="beacon"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></i><i data-action="pins"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></i>
@@ -286,16 +319,14 @@ THE SOFTWARE.
     <i data-action="leave"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg></i><i data-action="sit"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3"/><path d="M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"/><path d="M5 18v2"/><path d="M19 18v2"/></svg></i>
   </div>
 </div>
-<aside id="drive-help" hidden lang="zh-CN" aria-live="polite">
-  <strong>驾驶操作</strong>
-  <span id="drive-help-text">WASD 移动 · Space 刹车 · B 鸣笛 · E 下车</span>
-</aside>
 <aside id="game-help" hidden lang="zh-CN" aria-label="游戏说明">
   <div class="game-help-head"><strong>游戏说明</strong><div class="game-help-actions"><button id="game-help-toggle" type="button" aria-controls="game-help-body" aria-expanded="true">收起</button><button id="game-help-close" class="game-help-close" type="button" aria-label="关闭游戏说明">×</button></div></div>
   <div id="game-help-body">
     <div class="game-help-line"><span class="game-help-key">W A S D</span><span>移动 / 驾驶转向</span></div>
+    <div class="game-help-line"><span class="game-help-key">Shift</span><span>步行时按住奔跑</span></div>
     <div class="game-help-line"><span class="game-help-key">E</span><span>互动 / 上车 / 下车</span></div>
-    <div class="game-help-line"><span class="game-help-key">Q</span><span>挥击近战武器，只攻击玩家单位</span></div>
+    <div class="game-help-line"><span class="game-help-key">Q</span><span>挥击 / 发射泡泡弹</span></div>
+    <div class="game-help-line"><span class="game-help-key">G</span><span>丢下当前武器</span></div>
     <div class="game-help-line"><span class="game-help-key">Enter</span><span>打开聊天</span></div>
     <div class="game-help-line"><span class="game-help-key">Space</span><span>刹车</span></div>
     <div class="game-help-line"><span class="game-help-key">B</span><span>车铃 / 鸣笛</span></div>
@@ -354,7 +385,7 @@ SOFTWARE.
 import * as T from 'three';
 import { Capsule } from 'three/capsule';
 import { Octree } from 'three/octree';
-const district={"half":70,"helipads":[[-8,37],[8,37],[36,26],[-30,-6],[57,26]],"fleet":[{"name":"观光车","model":"tour","x":5.54,"z":-0.87,"w":1.47,"d":2.54,"speed":4.35,"seats":[[-0.352,0.295],[0.352,0.295],[-0.352,-0.632],[0.352,-0.632]]},{"name":"海风敞篷车","model":"convertible","x":-2,"z":16.4,"w":1.72,"d":3.3,"speed":12,"seats":[[-0.39,-0.13],[0.39,-0.13]],"bay":[3.06,4.4]},{"name":"柚子嘟嘟车","model":"tuk-tuk","x":-6,"z":16.4,"w":1.48,"d":2.68,"speed":8.2,"seats":[[0,0.36],[-0.35,-0.61],[0.35,-0.61]],"bay":[3.06,4.4]},{"name":"夜行小巴","model":"minibus","x":-10,"z":16.4,"w":1.94,"d":4.08,"speed":9.6,"seats":[[-0.43,0.78],[0.43,0.78],[-0.43,-0.56],[0.43,-0.56]],"bay":[3.06,4.4]},{"name":"赤羽直升机","model":"helicopter","x":-6,"z":25,"w":1.88,"d":3.15,"speed":15,"rotor":2.95,"seats":[[-0.39,0.28],[0.39,0.28]],"pad":4.8},{"name":"白鲸四旋翼","model":"quadrotor","x":6,"z":25,"w":2.12,"d":3.8,"speed":13.5,"rotor":3.55,"seats":[[-0.45,0.55],[0.45,0.55],[-0.45,-0.68],[0.45,-0.68]],"pad":4.8},{"name":"青柚嘟嘟车","model":"tuk-tuk","x":7.32,"z":5.54,"w":1.48,"d":2.68,"speed":8.2,"seats":[[0,0.36],[-0.35,-0.61],[0.35,-0.61]],"bay":[1.76,3.24],"paint":"#7bc28a"},{"name":"暮蓝敞篷车","model":"convertible","x":8.9,"z":16.4,"w":1.72,"d":3.3,"speed":12,"seats":[[-0.39,-0.13],[0.39,-0.13]],"bay":[3.06,4.4],"paint":"#617fc4"},{"name":"珊瑚小巴","model":"minibus","x":12.65,"z":16.4,"w":1.94,"d":4.08,"speed":9.6,"seats":[[-0.43,0.78],[0.43,0.78],[-0.43,-0.56],[0.43,-0.56]],"bay":[3.06,4.4],"paint":"#d88c72"},{"name":"苍羽直升机","model":"helicopter","x":0,"z":31.4,"w":1.88,"d":3.15,"speed":15,"rotor":2.95,"seats":[[-0.39,0.28],[0.39,0.28]],"pad":3.8,"paint":"#688dc3"}],"weapons":[{"id":"bat","name":"便利店球棒","kind":"bat","description":"木制球棒 · 只能攻击玩家单位","x":-8.05,"z":6.72,"reach":1.48,"cooldown":0.62},{"id":"pipe","name":"折叠金属管","kind":"pipe","description":"轻便金属管 · 快速近战挥击","x":-6.72,"z":7.62,"reach":1.28,"cooldown":0.42},{"id":"wrench","name":"月见扳手","kind":"wrench","description":"沉重维修扳手 · 近战击退更强","x":-8.92,"z":8.24,"reach":1.36,"cooldown":0.78}],"blocks":[[-60,-60,9,9,13,1],[-51,-59,6,11,9,2],[-56,-51,15,4,4,0],[-36,-60,9,11,19,3],[-25,-61,8,9,13,1],[-30,-51,16,4,5,4],[-9,-58,7,13,12,1],[0,-59,8,12,22,3],[9,-58,7,13,15,2],[26,-58,8,13,11,2],[36,-59,8,12,17,3],[31,-50,18,3,4,0],[57,-61,16,8,6,5],[53,-51,7,6,7,2],[62,-51,6,6,5,4],[-60,-34,10,13,9,2],[-51,-33,6,13,6,0],[-56,-23,15,4,5,4],[-37,-35,7,11,13,1],[-26,-35,10,10,9,2],[-31,-24,18,6,5,0],[-8,-37,7,7,7,2],[6,-37,11,7,9,1],[0,-26,21,6,6,6],[31,-32,17,5,17,7],[24,-23,5,4,4,4],[38,-23,5,4,4,0],[54,-34,10,11,9,1],[63,-35,4,10,15,3],[57,-24,16,5,5,2],[-60,-6,10,11,14,3],[-51,-7,6,10,7,0],[-56,7,15,9,6,2],[-30,-6,17,10,9,8],[-37,8,7,7,6,4],[-25,8,8,7,5,0],[31,-7,18,7,8,5],[38,8,5,7,4,4],[56,-4,12,12,18,9],[51,9,6,5,4,0],[61,9,7,5,4,2],[-61,26,8,9,7,4],[-52,25,7,8,6,0],[-57,36,15,7,7,2],[-31,24,18,6,6,5],[-38,38,4,4,3,4],[-8,37,8,8,6,5],[8,37,8,8,6,5],[26,25,8,8,6,0],[36,26,8,10,8,2],[31,37,14,6,5,4],[57,26,15,9,8,1],[52,37,7,6,5,4],[62,36,6,8,6,0],[-57,53,15,8,6,5],[-31,53,14,8,6,2],[-31,62,16,4,4,4],[-9,56,7,10,7,0],[9,56,7,10,7,4],[0,55,6,6,12,9],[25,55,8,12,8,2],[36,54,8,11,6,4],[31,63,16,3,4,0],[57,54,14,10,7,5]],"groves":[[-57,62],[-56,45.9],[-46,61],[-42,55],[-43,-46],[-27,-17],[-19,-54],[17,-58],[57,-44],[44,-24],[66,-9],[-43,3],[-20,11],[20,9],[44,11],[21,39],[42,40],[-18,30],[44,55],[61,63],[-13,63],[12,63],[17,49],[-52,-17]],"pucks":[[-32,34],[-31,34],[-30,34],[-31.5,33],[-30.5,33],[-31,32],[-28,37],[-27,37],[-26,37],[27,7],[29,7],[31,7]],"roads":[-10.55,8.25,-9.6,8.1],"places":{"bath":[-8.65,-12.28,6.15,2.95],"ramen":[-1.95,-12.35,5.55,2.82],"arcade":[5.15,-12.32,6.42,2.86],"coffee":[-12.86,-0.4,1.91,6.12],"house":[-12.81,-6.74,1.98,4.61],"shrine":[11.25,-6.91,3.55,2.63],"pond":[11.48,3.55,3.32,4.88]},"targets":{"claw":[5.15,-9.98,1.42,2.29],"capsule":[7.28,-10.21,1.26,1.71],"ramen":[-1.95,-10.37,1.41,1.45],"record":[-11.08,0.27,1.25,1.75],"wish":[11.25,-4.98,1.43,2.44],"feed":[9.71,3.55,1.35,1.11],"hoop":[-8.25,9.62,1.32,0.32],"fireworks":[1.65,11.85,1.42,0.77],"train":[0,-22,1.65,1.42],"wheel":[31,-27,1.65,1.42],"cinema":[-30,0,1.65,1.42],"beacon":[0,59,1.65,1.42],"pins":[-36,31,1.65,1.42],"fountain":[31,2,1.65,1.42]},"fixtures":[[5.15,-10.42,1.62,0.94],[7.28,-10.52,1.73,0.69],[3.12,-10.53,1.36,0.75],[-1.95,-10.69,4.92,0.66],[-11.55,0.27,0.84,1.02],[11.25,-5.29,1.89,0.7],[9.72,3.55,0.42,0.76],[-8.25,13.42,0.41,0.43],[1.65,11.85,0.7,0.7],[-8.25,13.78,8.71,0.1],[-12.56,11.14,0.1,5.28],[-3.94,11.14,0.1,5.28],[-1.48,12.96,2.26,0.59],[8.45,12.96,2.26,0.59],[-11.54,5.56,0.59,2.26],[11.45,10.57,2.26,0.59]],"trees":[[-12.55,-11.69,1.02],[-5.19,-10.57,0.68],[1.33,-10.72,0.69],[10.14,-11.78,1.15],[12.36,-10.39,0.93],[-11.88,3.69,0.77],[-12.36,7.28,0.93],[-13.21,12.54,0.61],[-2.39,11.35,1.06],[7.4,11.05,0.91],[9.95,12.42,0.74],[12.43,12.4,1.02],[12.49,7.17,0.96],[12.54,-0.22,0.95],[9.12,-8.31,0.77],[12.61,-8.97,0.69]],"lanterns":[[-10.93,-4.08],[-10.92,6.94],[8.67,-6.02],[8.69,6.79],[2.53,8.53],[-3.25,8.58],[-6.5,-9.96],[2.49,-9.94],[9.32,-2.96],[13.18,-2.96],[9.16,1.25],[9.16,5.85]],"gate":[[9.78,-1.8],[12.72,-1.8]]};
+const district={"half":70,"helipads":[[-8,37],[8,37],[36,26],[-30,-6],[57,26]],"fleet":[{"name":"观光车","model":"tour","x":5.54,"z":-0.87,"w":1.47,"d":2.54,"speed":4.35,"seats":[[-0.352,0.295],[0.352,0.295],[-0.352,-0.632],[0.352,-0.632]]},{"name":"海风敞篷车","model":"convertible","x":-2,"z":16.4,"w":1.72,"d":3.3,"speed":12,"seats":[[-0.39,-0.13],[0.39,-0.13]],"bay":[3.06,4.4]},{"name":"柚子嘟嘟车","model":"tuk-tuk","x":-6,"z":16.4,"w":1.48,"d":2.68,"speed":8.2,"seats":[[0,0.36],[-0.35,-0.61],[0.35,-0.61]],"bay":[3.06,4.4]},{"name":"夜行小巴","model":"minibus","x":-10,"z":16.4,"w":1.94,"d":4.08,"speed":9.6,"seats":[[-0.43,0.78],[0.43,0.78],[-0.43,-0.56],[0.43,-0.56]],"bay":[3.06,4.4]},{"name":"赤羽直升机","model":"helicopter","x":-6,"z":25,"w":1.88,"d":3.15,"speed":15,"rotor":2.95,"seats":[[-0.39,0.28],[0.39,0.28]],"pad":4.8},{"name":"白鲸四旋翼","model":"quadrotor","x":6,"z":25,"w":2.12,"d":3.8,"speed":13.5,"rotor":3.55,"seats":[[-0.45,0.55],[0.45,0.55],[-0.45,-0.68],[0.45,-0.68]],"pad":4.8},{"name":"青柚嘟嘟车","model":"tuk-tuk","x":7.32,"z":5.54,"w":1.48,"d":2.68,"speed":8.2,"seats":[[0,0.36],[-0.35,-0.61],[0.35,-0.61]],"bay":[1.76,3.24],"paint":"#7bc28a"},{"name":"暮蓝敞篷车","model":"convertible","x":8.9,"z":16.4,"w":1.72,"d":3.3,"speed":12,"seats":[[-0.39,-0.13],[0.39,-0.13]],"bay":[3.06,4.4],"paint":"#617fc4"},{"name":"珊瑚小巴","model":"minibus","x":12.65,"z":16.4,"w":1.94,"d":4.08,"speed":9.6,"seats":[[-0.43,0.78],[0.43,0.78],[-0.43,-0.56],[0.43,-0.56]],"bay":[3.06,4.4],"paint":"#d88c72"},{"name":"苍羽直升机","model":"helicopter","x":0,"z":31.4,"w":1.88,"d":3.15,"speed":15,"rotor":2.95,"seats":[[-0.39,0.28],[0.39,0.28]],"pad":3.8,"paint":"#688dc3"}],"weapons":[{"id":"bat","name":"便利店球棒","kind":"bat","description":"枫木球棒 · 大范围横扫","reach":1.37,"arc":124,"damage":26,"push":3.5,"windup":15,"active":15,"cooldown":62},{"id":"pipe","name":"折叠金属管","kind":"pipe","description":"伸缩钢管 · 快速斜击","reach":1.18,"arc":88,"damage":18,"push":2.3,"windup":9,"active":11,"cooldown":42},{"id":"wrench","name":"月见扳手","kind":"wrench","description":"锻钢扳手 · 强力重砸","reach":1.14,"arc":58,"damage":36,"push":5.4,"windup":23,"active":14,"cooldown":80},{"id":"bokken","name":"霞纹木刀","kind":"bokken","description":"漆木刀 · 长距离斜斩","reach":1.51,"arc":82,"damage":23,"push":2.8,"windup":13,"active":12,"cooldown":54},{"id":"mallet","name":"工程橡胶锤","kind":"mallet","description":"双面胶锤 · 强力击退","reach":1.06,"arc":66,"damage":40,"push":6.5,"windup":28,"active":16,"cooldown":94},{"id":"pan","name":"夜食平底锅","kind":"pan","description":"铸铁平底锅 · 贴身横拍","reach":1.04,"arc":142,"damage":22,"push":4.1,"windup":12,"active":15,"cooldown":53},{"id":"bubble","name":"汽水泡泡枪","kind":"bubble","description":"加压水枪 · 远程泡泡弹","reach":11,"speed":12,"damage":16,"push":1.8,"windup":10,"cooldown":52}],"weaponZones":[[[-1.8,6.75],[0.65,6.85],[1.85,5.15]],[[-8.05,6.72],[-7.7,3.15],[-8.38,1.13]],[[3.72,6.15],[4.38,4.23],[5.66,6.98]],[[-9.15,-3.1],[-8.6,-6.9],[-9.32,-8.14]],[[-3.03,-8.1],[0.68,-7.79],[2.93,-8.01]],[[6.82,-6.85],[7.31,-3.78],[7.49,-0.77]],[[-6.7,10.7],[-9.8,11.65],[-5.41,11.96]],[[0.05,10.6],[4.91,12.4],[6.28,10.05]],[[-15.94,2.6],[-16.8,-6.35],[-16.1,8.41]],[[16.7,-4.25],[16.1,3.69],[15.9,9.22]]],"blocks":[[-60,-60,9,9,13,1],[-51,-59,6,11,9,2],[-56,-51,15,4,4,0],[-36,-60,9,11,19,3],[-25,-61,8,9,13,1],[-30,-51,16,4,5,4],[-9,-58,7,13,12,1],[0,-59,8,12,22,3],[9,-58,7,13,15,2],[26,-58,8,13,11,2],[36,-59,8,12,17,3],[31,-50,18,3,4,0],[57,-61,16,8,6,5],[53,-51,7,6,7,2],[62,-51,6,6,5,4],[-60,-34,10,13,9,2],[-51,-33,6,13,6,0],[-56,-23,15,4,5,4],[-37,-35,7,11,13,1],[-26,-35,10,10,9,2],[-31,-24,18,6,5,0],[-8,-37,7,7,7,2],[6,-37,11,7,9,1],[0,-26,21,6,6,6],[31,-32,17,5,17,7],[24,-23,5,4,4,4],[38,-23,5,4,4,0],[54,-34,10,11,9,1],[63,-35,4,10,15,3],[57,-24,16,5,5,2],[-60,-6,10,11,14,3],[-51,-7,6,10,7,0],[-56,7,15,9,6,2],[-30,-6,17,10,9,8],[-37,8,7,7,6,4],[-25,8,8,7,5,0],[31,-7,18,7,8,5],[38,8,5,7,4,4],[56,-4,12,12,18,9],[51,9,6,5,4,0],[61,9,7,5,4,2],[-61,26,8,9,7,4],[-52,25,7,8,6,0],[-57,36,15,7,7,2],[-31,24,18,6,6,5],[-38,38,4,4,3,4],[-8,37,8,8,6,5],[8,37,8,8,6,5],[26,25,8,8,6,0],[36,26,8,10,8,2],[31,37,14,6,5,4],[57,26,15,9,8,1],[52,37,7,6,5,4],[62,36,6,8,6,0],[-57,53,15,8,6,5],[-31,53,14,8,6,2],[-31,62,16,4,4,4],[-9,56,7,10,7,0],[9,56,7,10,7,4],[0,55,6,6,12,9],[25,55,8,12,8,2],[36,54,8,11,6,4],[31,63,16,3,4,0],[57,54,14,10,7,5]],"groves":[[-57,62],[-56,45.9],[-46,61],[-42,55],[-43,-46],[-27,-17],[-19,-54],[17,-58],[57,-44],[44,-24],[66,-9],[-43,3],[-20,11],[20,9],[44,11],[21,39],[42,40],[-18,30],[44,55],[61,63],[-13,63],[12,63],[17,49],[-52,-17]],"pucks":[[-32,34],[-31,34],[-30,34],[-31.5,33],[-30.5,33],[-31,32],[-28,37],[-27,37],[-26,37],[27,7],[29,7],[31,7]],"roads":[-10.55,8.25,-9.6,8.1],"places":{"bath":[-8.65,-12.28,6.15,2.95],"ramen":[-1.95,-12.35,5.55,2.82],"arcade":[5.15,-12.32,6.42,2.86],"coffee":[-12.86,-0.4,1.91,6.12],"house":[-12.81,-6.74,1.98,4.61],"shrine":[11.25,-6.91,3.55,2.63],"pond":[11.48,3.55,3.32,4.88]},"targets":{"claw":[5.15,-9.98,1.42,2.29],"capsule":[7.28,-10.21,1.26,1.71],"ramen":[-1.95,-10.37,1.41,1.45],"record":[-11.08,0.27,1.25,1.75],"wish":[11.25,-4.98,1.43,2.44],"feed":[9.71,3.55,1.35,1.11],"hoop":[-8.25,9.62,1.32,0.32],"fireworks":[1.65,11.85,1.42,0.77],"train":[0,-22,1.65,1.42],"wheel":[31,-27,1.65,1.42],"cinema":[-30,0,1.65,1.42],"beacon":[0,59,1.65,1.42],"pins":[-36,31,1.65,1.42],"fountain":[31,2,1.65,1.42]},"fixtures":[[5.15,-10.42,1.62,0.94],[7.28,-10.52,1.73,0.69],[3.12,-10.53,1.36,0.75],[-1.95,-10.69,4.92,0.66],[-11.55,0.27,0.84,1.02],[11.25,-5.29,1.89,0.7],[9.72,3.55,0.42,0.76],[-8.25,13.42,0.41,0.43],[1.65,11.85,0.7,0.7],[-8.25,13.78,8.71,0.1],[-12.56,11.14,0.1,5.28],[-3.94,11.14,0.1,5.28],[-1.48,12.96,2.26,0.59],[8.45,12.96,2.26,0.59],[-11.54,5.56,0.59,2.26],[11.45,10.57,2.26,0.59]],"trees":[[-12.55,-11.69,1.02],[-5.19,-10.57,0.68],[1.33,-10.72,0.69],[10.14,-11.78,1.15],[12.36,-10.39,0.93],[-11.88,3.69,0.77],[-12.36,7.28,0.93],[-13.21,12.54,0.61],[-2.39,11.35,1.06],[7.4,11.05,0.91],[9.95,12.42,0.74],[12.43,12.4,1.02],[12.49,7.17,0.96],[12.54,-0.22,0.95],[9.12,-8.31,0.77],[12.61,-8.97,0.69]],"lanterns":[[-10.93,-4.08],[-10.92,6.94],[8.67,-6.02],[8.69,6.79],[2.53,8.53],[-3.25,8.58],[-6.5,-9.96],[2.49,-9.94],[9.32,-2.96],[13.18,-2.96],[9.16,1.25],[9.16,5.85]],"gate":[[9.78,-1.8],[12.72,-1.8]]};
 const canvas = document.querySelector('canvas');
 const renderer = new T.WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance'});
 renderer.setClearColor(0x131930,1);
@@ -2001,38 +2032,241 @@ const neighborhood=(()=>{
   return {update,describe,focus,cancel:()=>{shotView=null},get marker(){return aim(clock)},get tick(){return Math.floor(clock*100)}};
 })();
 
-const weaponModels=district.weapons.map((spec,index)=>{
-  const root=group(island,spec.x,H,spec.z);
-  parts(root,()=>{
-    shadow(0,.006,0,1.12,.52,.72);
-    if(spec.kind==='bat'){
-      box(0,.095,0,.13,.13,1.22,'#a9603d');
-      box(0,.095,.54,.16,.145,.19,'#d88b51');
-      ring(0,.17,-.38,.105,.018,'#f2c16d',[PI/2,0,0],14);
-    }else if(spec.kind==='pipe'){
-      cyl(0,.095,0,.074,1.18,'#8aa2b5',14,.074,[PI/2,0,0]);
-      cyl(0,.095,.48,.088,.12,'#d6e4e9',14,.088,[PI/2,0,0]);
-      ring(0,.095,-.49,.077,.016,'#35495e',[PI/2,0,0],14);
-    }else{
-      box(0,.095,0,.12,.13,.95,'#718ca1');
-      box(0,.105,.47,.34,.12,.13,'#9cb5c3');
-      box(-.09,.105,.47,.12,.16,.16,'#9cb5c3');
-      box(.09,.105,.47,.12,.16,.16,'#9cb5c3');
-      ring(0,.177,-.43,.088,.016,'#d7e7ea',[PI/2,0,0],14);
+// Grip centre is the origin and the striking end is +Z. One baked mesh per tool,
+// shared between the pavement, the player's palm and all remote rigs.
+const weaponSpecs=new Map(district.weapons.map(s=>[s.id,s]));
+function forgeWeapon(kind){
+  const brass='#ffbf58',chrome='#e4f5ff',rubber='#23314b',vermilion='#e2503c';
+  function turnProfile(points,c){
+    const profile=points.map(([z,r])=>new T.Vector2(r,z));
+    emit(new T.LatheGeometry(profile,24),0,0,0,1,1,1,c,[PI/2,0,0]);
+  }
+  const band=(z,r,len,c,n=20)=>cyl(0,0,z,r,len,c,n,r,[PI/2,0,0]);
+  if(kind==='bat'){
+    turnProfile([[-.166,0],[-.166,.039],[-.154,.052],[-.13,.05],[-.116,.032],
+      [.14,.028],[.28,.036],[.49,.057],[.63,.071],[.84,.076],[.893,.072],[.913,.059],[.918,0]],'#e69b49');
+    band(-.142,.053,.013,brass);band(.018,.033,.26,'#5a2835');
+    for(let i=0;i<9;i++)cyl(0,0,-.09+i*.027,.034,.019,'#973d36',16,.034,[PI/2+.21,0,0]);
+    band(.159,.035,.026,rubber);band(.178,.035,.012,brass);
+    for(let j=0;j<9;j++){
+      const a=j*TAU/9;
+      arc([[.32,.04],[.48,.056],[.64,.071],[.81,.075]].map(([z,r],i)=>
+        [r*sin(a+.075*sin(j+i)),r*cos(a+.075*sin(j+i)),z]),.0026,j%2?'#c37434':'#ffcc76',8,4);
     }
-  });
-  return {id:'weapon',index,name:spec.name,spec,x:spec.x,z:spec.z,reach:1.1,root,owner:0};
-});
-function syncWeapons(list){
-  if(!list)return;
-  for(const model of weaponModels){
-    const state=list[model.index];
-    model.owner=state?.Owner||0;
-    model.root.visible=!model.owner;
+    band(.59,.071,.017,'#873236');band(.63,.074,.04,'#aa3832');
+    band(.662,.074,.012,'#ffe8b0');band(.839,.078,.035,'#aa3832');band(.865,.077,.014,brass);
+    for(const side of [-1,1])site(0,side*.075,.748,[side*PI/2,0,.42],()=>{
+      ring(0,0,0,.037,.008,'#fff2ca',0,24,PI*1.52);oval(.016,-.018,0,.009,.01,.009,'#fff2ca');
+    });
+  }else if(kind==='pipe'){
+    turnProfile([[-.156,0],[-.156,.039],[-.15,.046],[-.119,.046],[-.11,.038],[.205,.038],
+      [.219,.052],[.249,.052],[.26,.042],[.435,.042],[.446,.046],[.493,.046],[.51,.034],
+      [.708,.034],[.719,.045],[.758,.045],[.763,.029],[.702,.029],[.702,0]],'#a4bccf');
+    band(.032,.04,.312,rubber);band(-.133,.048,.021,'#50eadb');
+    for(let i=0;i<8;i++)band(-.095+i*.036,.042,.018,'#37516a');
+    for(const z of [.198,.237,.458,.487,.727])band(z,z<.25?.053:.048,.017,z===.237||z===.487?'#4ef2dd':rubber);
+    band(.706,.0295,.011,'#10192b');ring(0,0,.757,.037,.008,chrome,0,24);
+    for(const s of [-1,1]){
+      slat(s*.041,0,.352,.004,.017,.153,chrome);slat(s*.033,0,.607,.004,.012,.175,chrome);
+      cyl(0,s*.042,.303,.022,.018,rubber,12);cyl(0,s*.053,.303,.015,.009,brass,12);
+    }
+  }else if(kind==='bokken'){
+    band(-.012,.034,.285,'#402d50');band(-.154,.038,.032,brass);
+    for(let i=0;i<9;i++)cyl(0,0,-.124+i*.029,.036,.016,'#a37ac0',12,.036,[PI/2+.31,0,0]);
+    band(.137,.047,.039,brass);band(.157,.096,.023,'#3b2a44',12);ring(0,0,.16,.094,.006,brass);
+    band(.193,.045,.05,'#ffc469',8);
+    const blade=new T.Shape();blade.moveTo(-.036,.21);blade.quadraticCurveTo(-.044,.69,.026,1.005);
+    blade.lineTo(.084,1.073);blade.quadraticCurveTo(.026,.605,.035,.21);blade.closePath();
+    const g=new T.ExtrudeGeometry(blade,{depth:.03,bevelThickness:.008,bevelSize:.006,bevelSegments:2});
+    emit(g,0,.015,0,1,1,1,'#e7a767',[PI/2,0,0]);
+    for(const y of [-.024,.024])arc([[.015,y,.238],[.016,y,.55],[.033,y,.8],[.06,y,1.025]],.006,'#a55837',14,5);
+  }else if(kind==='mallet'){
+    band(.156,.036,.551,'#feb43a');band(.005,.041,.232,rubber);band(-.114,.045,.028,'#fa6843');
+    for(let j=0;j<6;j++)band(-.083+j*.036,.043,.016,'#44536c');
+    band(.391,.052,.076,rubber);band(.359,.054,.023,brass);
+    site(0,0,.512,PI/2,()=>{
+      band(0,.112,.235,'#ef7639',12);
+      for(const s of [-1,1]){
+        band(s*.128,.116,.026,brass);band(s*.18,.122,.094,'#263047');band(s*.227,.112,.019,'#434f64');
+        cyl(0,s*.112,0,.043,.009,'#573955',6);cyl(0,s*.119,0,.021,.009,brass,6);
+      }
+    });
+  }else if(kind==='pan'){
+    band(0,.038,.247,'#984933');band(.126,.042,.036,brass);
+    ring(0,0,-.16,.033,.012,brass,[PI/2,0,0]);
+    slat(0,0,.193,.07,.037,.132,rubber);
+    site(0,0,.413,[-PI/2,0,0],()=>{
+      turnProfile([[-.058,0],[-.058,.153],[-.052,.177],[-.031,.197],[.034,.228],[.04,.219],[-.014,.182],[-.028,.154],[-.028,0]],'#344663');
+      ring(0,0,.035,.223,.009,'#bcc9d5');band(-.026,.16,.006,'#202941',32);
+      band(-.061,.135,.012,'#b26241',32);ring(0,0,-.068,.108,.006,brass);
+      for(const x of [-.04,.04])oval(x,.17,-.016,.014,.014,.012,chrome);
+    });
+  }else if(kind==='bubble'){
+    const aqua='#1bdacb',ocean='#2067a4',orange='#ff8945';
+    cyl(0,0,0,.041,.204,ocean,12,.045,[-.17,0,0]);
+    cyl(0,-.097,.016,.047,.03,orange,12);
+    site(0,.095,.085,0,()=>{
+      band(.048,.081,.367,'#f4f1cd');band(.203,.088,.065,aqua);band(.26,.062,.062,ocean);
+      band(.302,.076,.057,orange);band(.332,.043,.008,rubber);ring(0,0,.337,.04,.008,brass);
+      oval(0,0,-.121,.084,.082,.082,aqua);band(-.073,.091,.023,ocean);
+      for(const s of [-1,1]){
+        cyl(s*.081,0,.012,.055,.012,ocean,20,.055,[0,0,PI/2]);
+        cyl(s*.09,0,.012,.032,.014,brass,16,.032,[0,0,PI/2]);
+      }
+      site(0,.11,.023,0,()=>{
+        band(0,.071,.201,'#54dffb');for(const s of [-1,1])oval(0,0,s*.1,.071,.071,.052,'#54dffb');
+        band(-.09,.073,.031,orange);band(.085,.073,.029,aqua);slat(0,.071,.004,.024,.005,.11,chrome);
+      });
+    });
+  }else if(kind==='wrench'){
+    function casting(points,depth,c,bevel){
+      const shape=new T.Shape(points.map(([x,z])=>new T.Vector2(x,z)));
+      const g=new T.ExtrudeGeometry(shape,{depth,bevelThickness:bevel,bevelSize:bevel,bevelSegments:2});
+      emit(g,0,depth/2,0,1,1,1,c,[PI/2,0,0]);
+    }
+    casting([[-.04,-.113],[.04,-.113],[.031,.34],[.052,.504],[-.052,.504],[-.031,.34]],.04,'#8096ae',.009);
+    ring(0,0,-.161,.047,.019,'#b8d0dc',[PI/2,0,0],20);
+    casting([[-.037,-.097],[.037,-.097],[.035,.195],[.025,.218],[-.025,.218],[-.035,.195]],.052,vermilion,.01);
+    for(const z of [-.078,.121,.156,.192])slat(0,0,z,.092,.076,.014,'#782c38');
+    for(const s of [-1,1]){
+      slat(0,s*.03,.327,.038,.005,.157,'#425e78');
+      cyl(0,s*.038,.086,.018,.006,brass,6);
+    }
+    site(0,0,.545,.23,()=>{
+      casting([[-.058,-.107],[-.123,-.055],[-.147,.022],[-.125,.101],[-.082,.135],
+        [-.078,.017],[-.014,-.022],[.067,.012],[.072,.14],[.128,.092],[.149,.022],
+        [.12,-.059],[.056,-.105],[.034,-.126],[-.035,-.126]],.073,'#c8dae3',.012);
+      for(const s of [-1,1]){
+        cyl(0,s*.05,-.065,.037,.007,'#6e829c',6);cyl(0,s*.055,-.065,.021,.01,chrome,6);
+        slat(s*.072,0,.076,.008,.077,.102,'#607a92');
+      }
+    });
   }
 }
-syncWeapons();
+const weaponTemplates=district.weapons.map(spec=>{
+  const root=new T.Group();
+  const [centre,height,tilt,color]={
+    bat:[.377,.063,-.027,'!ffbf55'],pipe:[.3,.052,0,'!4dedda'],wrench:[.234,.044,-.019,'!ffa183'],
+    bokken:[.448,.08,.076,'!dbadff'],mallet:[.25,.095,-.114,'!ffb34e'],pan:[.216,.056,-.04,'!ffa694'],bubble:[.156,.094,0,'!65edff']
+  }[spec.kind];
+  const model=group(root,0,height+centre*tilt,-centre);
+  model.rotation.x=tilt;
+  if(spec.speed)model.rotation.z=PI/2;
+  parts(model,()=>forgeWeapon(spec.kind));
+  parts(root,()=>{
+    shadow(0,.008,0,.44,1.47,.94);
+    for(let i=0;i<4;i++)site(0,.014,0,i*PI/2+.18,()=>ring(0,0,0,.49,.009,color,[PI/2,0,0],16,.46));
+  });
+  return {root,model,spec};
+});
 bake();
+const weaponModels=district.weaponZones.map((_,index)=>{
+  const root=group(island);root.visible=false;
+  return {id:'weapon',index,reach:1.08,root,owner:0};
+});
+function mountWeapons(palm){
+  const grip=group(palm,-.008,-.039,.014);
+  for(const {model,spec} of weaponTemplates){
+    const held=model.clone();held.name=spec.id;held.position.set(0,0,0);held.rotation.set(0,0,0);grip.add(held);
+  }
+  grip.visible=false;return grip;
+}
+function syncWeapons(list){
+  for(const item of weaponModels){
+    const state=list?.[item.index],root=item.root;
+    if(!state){root.visible=false;continue;}
+    if(item.spec?.id!==state.ID){
+      const source=weaponTemplates.find(m=>m.spec.id===state.ID);
+      if(!source){root.visible=false;continue;}
+      root.clear().add(source.root.clone());item.spec=source.spec;item.name=source.spec.name;
+    }
+    const deck=state.Deck||0;
+    if(item.x!==state.X||item.z!==state.Z||item.deck!==deck){
+      item.x=state.X;item.z=state.Z;item.deck=deck;
+      item.inside=!deck&&insideShop(item.x,item.z);
+      root.position.set(item.x,deckLevels[deck-1]??floorAt(item.x,item.z),item.z);
+      root.rotation.y=1.18+.43*sin(item.x*11+item.z*5);
+    }
+    item.owner=state.Owner||0;root.visible=!item.owner;
+  }
+}
+
+const bubblePool=[];
+const foamMaterial=new T.MeshBasicMaterial({color:0xa5ffff,transparent:true,opacity:.88,depthWrite:false});
+function drawBubbles(shots=[],delta=0){
+  for(let i=0;i<shots.length;i++){
+    const b=shots[i];let obj=bubblePool[i];
+    if(!obj){
+      obj=group(scene);bubblePool.push(obj);
+      for(const [z,r] of [[0,.10],[-.16,.049],[-.27,.026]]){
+        const bead=new T.Mesh(sphere,foamMaterial);bead.scale.setScalar(r);bead.position.z=z;obj.add(bead);
+      }
+      const rim=new T.Sprite(new T.SpriteMaterial({map:hazeTex,color:0x3deeff,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+      rim.scale.setScalar(.58);obj.add(rim);
+    }
+    obj.visible=true;obj.rotation.y=Math.atan2(b.VX,b.VZ);
+    obj.position.set(b.X+b.VX*delta,(deckLevels[b.Deck-1]??floorAt(b.X,b.Z))+1.04,b.Z+b.VZ*delta);
+  }
+  for(let i=shots.length;i<bubblePool.length;i++)bubblePool[i].visible=false;
+}
+
+const contactMap=tex(256,256,p=>{
+  p.translate(128,128);p.rotate(.31);
+  for(let j=0;j<10;j++){
+    p.rotate(TAU/10);
+    poly(p,[[0,31],[-6,53],[0,j%2?116:84],[5,50]],j%2?'#fff9ce':'#ffb443');
+  }
+  star(p,0,0,63,'#ff9336');star(p,0,0,48,'#fffdd1');disc(p,0,0,13,'#fff');
+});
+const contactPaint=new T.SpriteMaterial({map:contactMap,transparent:true,depthWrite:false});
+const streakPaint=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+  vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec2 st;void main(){
+    float rim=smoothstep(.68,.94,st.y)*(1.-smoothstep(.94,1.,st.y));
+    float a=(.33*st.y+.53*rim)*st.x*smoothstep(0.,.07,1.-st.y);
+    gl_FragColor=vec4(mix(vec3(1.,.56,.19),vec3(1.,.98,.78),st.y),a);
+  }`
+});
+// The ribbon records the real palm transform, not a second simulated swing.
+function meleeEffects(){
+  const count=16,points=Array.from({length:count},()=>({outer:v(),inner:v(),time:-1}));
+  const ribbon=new T.Mesh(new T.PlaneGeometry(1,1,count-1,1),streakPaint),burst=new T.Sprite(contactPaint);
+  ribbon.frustumCulled=false;ribbon.visible=burst.visible=false;
+  ribbon.renderOrder=2;burst.renderOrder=3;scene.add(ribbon,burst);
+  const {position,uv}=ribbon.geometry.attributes;
+  let lastAttack=0;
+  function update(s,grip,now){
+    const hit=s.hit?(now-s.hit*.01)/.19:1;
+    burst.visible=hit>=0&&hit<1;
+    if(burst.visible){
+      burst.position.set(s.x,s.ground+1,s.z).lerp(cam.position,.055);
+      burst.scale.setScalar(.67*(1-hit*hit));
+    }
+    const spec=s.attack&&weaponSpecs.get(s.weapon);
+    ribbon.visible=false;
+    if(!spec||spec.speed||!grip.visible)return;
+    const frame=now*100-s.attack-spec.windup;
+    if(frame< -2||frame>spec.active+11)return;
+    if(lastAttack!==s.attack){for(const pt of points)pt.time=-1;lastAttack=s.attack;}
+    if(frame<=spec.active+1&&now-points[count-1].time>=.006){
+      const pt=points.shift(),tip={bat:.91,pipe:.76,wrench:.68,bokken:1.06,mallet:.63,pan:.63}[spec.kind];
+      grip.updateWorldMatrix(true,false);
+      pt.outer.set(0,0,tip).applyMatrix4(grip.matrixWorld);
+      pt.inner.set(0,0,tip-.24).applyMatrix4(grip.matrixWorld);
+      pt.time=now;points.push(pt);
+    }
+    const first=points.findIndex(pt=>pt.time>=now-.105);
+    if(first<0||first===count-1)return;
+    for(let i=0;i<count;i++){
+      const pt=points[max(i,first)],fade=clamp(1-(now-pt.time)/.105,0,1);
+      position.setXYZ(i,pt.outer.x,pt.outer.y,pt.outer.z);uv.setX(i,fade);
+      position.setXYZ(i+count,pt.inner.x,pt.inner.y,pt.inner.z);uv.setX(i+count,fade);
+    }
+    position.needsUpdate=uv.needsUpdate=true;ribbon.visible=true;
+  }
+  return {update,dispose(){scene.remove(ribbon,burst);ribbon.geometry.dispose()}};
+}
 
 const city=(()=>{
   const actions={
@@ -2417,7 +2651,7 @@ rainfield(false);rainfield(true);
 
 // Rigid parts share the same ink-and-cel rendering as the model, but have joint-local coordinates.
 const traveler=group(scene),hips=group(traveler,0,.666,0),chest=group(hips),head=group(chest,0,.718,.008);
-const gait=[],tresses=[],parasol=group(traveler),satchel=group(chest,0,.321,-.147),handItem=group(traveler);
+const gait=[],tresses=[],parasol=group(traveler),satchel=group(chest,0,.321,-.147);
 const yellow='#ffbb32',saffron='#dc7424',ruby='#d84239',hair='#332f4d',strand='#28243e',blueblack='#202742',skin='#ffe1c3';
 const softBall=new T.SphereGeometry(1,24,16);
 function puff(x,y,z,w,h,d,c,rot=0){oval(x,y,z,w,h,d,c,rot,softBall);}
@@ -2574,17 +2808,7 @@ function limbs(){
 }
 buildHead();clothes();limbs();
 const parcel=group(gait[0].palm),sleeved=group(satchel),bottle=group(gait[0].palm);
-const heldBat=group(handItem),heldPipe=group(handItem),heldWrench=group(handItem);
-parts(heldBat,()=>{
-  box(0,-.08,.2,.095,.095,.86,'#a9603d');box(0,-.08,.62,.12,.11,.15,'#d88b51');
-});
-parts(heldPipe,()=>{
-  cyl(0,-.08,.2,.052,.86,'#8aa2b5',12,.052,[PI/2,0,0]);ring(0,-.08,.62,.061,.013,'#d6e4e9',[PI/2,0,0],12);
-});
-parts(heldWrench,()=>{
-  box(0,-.08,.2,.086,.1,.68,'#718ca1');box(0,-.08,.55,.25,.09,.1,'#9cb5c3');
-});
-handItem.visible=false;
+const handItem=mountWeapons(gait[1].palm);
 parts(parcel,()=>{
   box(0,-.084,.035,.128,.184,.097,'#ffd378');card(0,-.079,.085,.114,.158,poster[2]);
 });
@@ -2664,30 +2888,69 @@ const splashes=Array.from({length:6},()=>{
 function kickWater(x,z){
   const m=splashes.find(s=>!s.visible)||splashes[0];m.position.set(x,.017,z);m.visible=true;m.userData.age=0;
 }
-const localRig={traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,handItem,heldBat,heldPipe,heldWrench,gait,tresses,shoeShade};
+const localRig={traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,handItem,gait,tresses,shoeShade};
+const gripRotation=new T.Quaternion(),gripAim=new T.Euler(0,0,0,'YXZ');
+function poseWeapon(rig,spec,age,amount,stride,reach){
+  const {chest,head,gait,handItem,hips}=rig,{arm,fore,palm}=gait[1];
+  const heavy=spec.kind==='wrench'||spec.kind==='mallet',quick=spec.kind==='pipe'||spec.kind==='bokken';
+  const {windup,active,cooldown}=spec,end=windup+active;
+  const smooth=x=>x*x*(3-2*x);
+  if(spec.speed){
+    const ready=smooth(clamp(age/windup,0,1))*(1-smooth(clamp((age-windup-8)/(cooldown-windup-8),0,1)));
+    const recoil=age>=windup?Math.exp(-(age-windup)*.22):0;
+    chest.rotation.y-=.28*ready;head.rotation.y+=.21*ready;
+    arm.rotation.set(-.61-.62*ready+.13*recoil,-.22,.19-.1*ready,'YXZ');
+    fore.rotation.x=-.89+.52*ready-.32*recoil;
+    gripAim.set(.37*(1-ready)-.19*recoil,.29*(1-ready),0,'YXZ');
+    gripRotation.copy(chest.quaternion).multiply(arm.quaternion).multiply(fore.quaternion).multiply(palm.quaternion).invert();
+    handItem.quaternion.setFromEuler(gripAim).premultiply(gripRotation);
+    return;
+  }
+  const load=smooth(clamp(age/windup,0,1)),recover=smooth(clamp((age-end)/(cooldown-end),0,1));
+  const k=load*(1-recover),phase=clamp((age-windup)/active,0,1),sweep=1-2*phase;
+  const drive=sin(PI*phase),twist=(heavy?.29:.56)*sweep*k;
+  chest.rotation.y+=twist;head.rotation.y-=twist*.76;
+  chest.rotation.x+=k*((heavy?.27:.13)*phase-.064*sweep);
+  chest.rotation.z-=k*.08*sweep;hips.position.y-=k*(heavy?.093:.045)*phase;
+  const off=gait[0];off.arm.rotation.z-=.25*k;off.arm.rotation.x-=.53*sweep*k;
+  off.fore.rotation.x-=.37*k;
+  arm.rotation.set(-.38+.1*amount*cos(stride)-.42*reach-k*(.56+.48*drive+(heavy?.56:.18)*sweep),
+    k*(.57*sweep-.43),.28+.12*k,'YXZ');
+  fore.rotation.x=-.79+.49*drive*k-.33*reach-(heavy?.55:.27)*k*max(0,sweep);
+  // The weapon stays in the fist. Cancel inherited rotations to aim relative to player forward.
+  const yaw=spec.arc*PI/360*sweep-.14-.16*phase;
+  const pitch=heavy?-.84+1.42*phase:quick?-.45+.78*phase:-.12+.16*phase;
+  gripAim.set(-.32*(1-k)+k*pitch+.035*amount*cos(stride),.66*(1-k)+yaw*k,
+    (heavy||spec.kind==='pan'?1.12:.18)*(1-k)+.36*k*sweep,'YXZ');
+  gripRotation.copy(chest.quaternion).multiply(arm.quaternion).multiply(fore.quaternion).multiply(palm.quaternion).invert();
+  handItem.quaternion.setFromEuler(gripAim).premultiply(gripRotation);
+}
 function animatePlayer(p,t,dt,rig=localRig){
-  const {traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,handItem,heldBat,heldPipe,heldWrench,gait,tresses,shoeShade}=rig;
+  const {traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,handItem,gait,tresses,shoeShade}=rig;
   const stride=p.stride,amount=p.walk,reach=sin(clamp(p.reach/.49,0,1)*PI),breath=sin(2.75*t);
   traveler.position.set(p.x,p.ground,p.z);traveler.rotation.set(0,p.angle,0);
   hips.position.y=.666-.031*amount*Math.abs(cos(stride));
   chest.rotation.y=.087*sin(stride)*amount-.108*reach;
   chest.rotation.z=.025*amount*cos(stride)+.009*breath;
   chest.rotation.x=.055*amount+.062*reach;
-  const hitAge=p.hit?t-p.hit*.01:99;
-  if(hitAge>=0&&hitAge<.24)chest.rotation.z+=.09*(1-hitAge/.24);
+  const hitAge=p.hit?t-p.hit*.01:99,flinch=hitAge>=0?max(0,1-hitAge/.27):0;
+  const down=p.downUntil?clamp(min(hitAge/.23,(p.downUntil*.01-t)/.32),0,1):0;
+  chest.rotation.x+=.58*down-.29*flinch;chest.rotation.z+=.14*flinch;
+  hips.position.y-=.32*down;
   satchel.visible=true;satchel.rotation.x=.048*amount*sin(2*stride);
   head.rotation.y=.084*sin(1.07*t)*(1-amount)-.045*amount*sin(stride);
   head.rotation.z=-.027*sin(1.31*t)*(1-amount);
-  head.rotation.x=-.076+.024*breath-.047*amount;
+  head.rotation.x=-.076+.024*breath-.047*amount+.23*down-.15*flinch;
   head.position.y=.718+.005*breath+.007*amount*cos(stride*2);
   facePrint.uniforms.decal.value=eyeMaps[+(t%3.79<.116||t%9.3>9.208)];
   for(const node of tresses)node.rotation.x=.062*sin(3.08*t)+.086*amount*sin(stride);
-  const opened=p.borrowed&&!p.inside&&!p.awning&&!p.riding;
+  const spec=!p.riding&&weaponSpecs.get(p.weapon);
+  const opened=p.borrowed&&!p.inside&&!p.awning&&!p.riding&&!spec&&!p.downUntil;
   for(const j of gait){
     j.thigh.position.x=j.s*.095;j.arm.rotation.y=0;
     const walk=cos(stride)*j.s*amount,lift=max(0,sin(stride)*j.s)*amount;
-    j.thigh.rotation.x=-.414*walk-.366*lift;
-    j.shin.rotation.x=.727*lift+.044*amount;
+    j.thigh.rotation.x=-.414*walk-.366*lift-down*(j.s>0?1.68:.52);
+    j.shin.rotation.x=.727*lift+.044*amount+down*(j.s>0?1.68:2.08);
     j.boot.rotation.x=-j.thigh.rotation.x-j.shin.rotation.x+.18*lift;
     j.arm.rotation.z=j.s*(.155+.058*amount+.051*reach);
     j.arm.rotation.x=.35*walk+.04*sin(2.75*t)+.038;
@@ -2696,12 +2959,14 @@ function animatePlayer(p,t,dt,rig=localRig){
       j.arm.rotation.x-=1.245*reach;j.fore.rotation.x-=.298*reach;
       if(opened){j.arm.rotation.x=-.208;j.fore.rotation.x=-1.642;}
     }else if(p.can||p.basket){j.arm.rotation.x=.032;j.fore.rotation.x=-1.38;}
+    j.arm.rotation.z+=j.s*.49*flinch;j.arm.rotation.x-=.88*down;
   }
   parcel.visible=p.basket&&!p.riding;bottle.visible=p.can&&!p.basket&&!p.riding;
-  const weapon=p.weapon||'',attackAge=p.attack?t-p.attack*.01:99,swing=weapon&&attackAge>=0&&attackAge<.38?sin(clamp(attackAge/.38,0,1)*PI):0;
-  handItem.visible=!!weapon&&!p.riding;
-  heldBat.visible=weapon==='bat';heldPipe.visible=weapon==='pipe';heldWrench.visible=weapon==='wrench';
-  handItem.position.set(.27,.35,.09);handItem.rotation.set(-.42*swing,0,-.62*swing);
+  handItem.visible=!!spec;
+  if(spec){
+    for(const model of handItem.children)model.visible=model.name===p.weapon;
+    poseWeapon(rig,spec,p.attack?t*100-p.attack:0,amount,stride,reach);
+  }
   parasol.visible=opened;sleeved.visible=p.borrowed&&!opened;
   if(opened){
     parasol.position.set(.267,.916,.241);parasol.rotation.set(-.157,.1,.159);
@@ -2820,8 +3085,41 @@ const foley=(()=>{
         break;
       case 'take':rustle(o,1222,782,.163,.193);ringOut(o,1417,.072,.246,.052);break;
       case 'pickup':rustle(o,980,2140,.18,.19);ringOut(o,1220,.06,.28,.08);break;
-      case 'swing':rustle(o,380,2400,.22,.25);pulse(o,182,87,.16,.08,.03,'triangle');break;
-      case 'hit':pulse(o,118,54,.23,.24,0,'triangle');rustle(o,820,160,.18,.28,.02);break;
+      case 'drop':rustle(o,2160,480,.12,.23);pulse(o,176,61,.2,.14,0,'triangle');ringOut(o,684,.045,.2,.018);break;
+      case 'fire-bubble':
+        pulse(o,385*r,1120,.14,.17);rustle(o,3300,540,.22,.28);pulse(o,620,165,.12,.1,.055);break;
+      case 'pop-bubble':case 'hit-bubble':
+        rustle(o,2450,440,.24,.41);pulse(o,720*r,125,.15,.17);pulse(o,1140,360,.1,.08,.06);break;
+      case 'swing-bokken':
+        rustle(o,920,4700*r,.18,.48,0,1.7,.056);pulse(o,515*r,174,.15,.053,.028);break;
+      case 'hit-bokken':
+        pulse(o,308*r,112,.136,.26,0,'triangle');rustle(o,3800,740,.1,.44);pulse(o,840*r,492,.086,.159);break;
+      case 'swing-mallet':
+        rustle(o,240,1430*r,.23,.61,0,.63,.07);pulse(o,147,45,.21,.18,.024,'triangle',.05);break;
+      case 'hit-mallet':
+        pulse(o,125*r,37,.29,.38,0,'triangle');rustle(o,1370,156,.2,.45);pulse(o,215,83,.12,.21,.043);break;
+      case 'swing-pan':
+        rustle(o,560,2020,.19,.6,0,.53,.055);rustle(o,1470,190,.123,.41,.061);break;
+      case 'hit-pan':
+        ringOut(o,451*r,.18,.55);ringOut(o,1040*r,.094,.36);rustle(o,2070,160,.13,.4);break;
+      case 'swing-bat':
+        rustle(o,480*r,2650*r,.19,.54,0,.8,.052);rustle(o,1650,260,.16,.31,.057);
+        pulse(o,225*r,69,.16,.096,.025,'triangle',.036);break;
+      case 'swing-pipe':
+        rustle(o,1180*r,4650*r,.13,.46,0,1.1,.038);rustle(o,2700,610,.1,.29,.034);
+        pulse(o,720*r,260,.12,.053,0,'sine',.04);break;
+      case 'swing-wrench':
+        rustle(o,320*r,1780*r,.21,.58,0,.65,.054);rustle(o,1080,170,.19,.43,.065);
+        pulse(o,176*r,48,.23,.14,.012,'triangle',.05);break;
+      case 'hit-bat':
+        rustle(o,3100,440,.115,.48);pulse(o,185*r,61,.22,.32,0,'triangle');
+        for(const f of [433,702,1176])pulse(o,f*r,f*r*.84,.12,.105);break;
+      case 'hit-pipe':
+        rustle(o,3750,590,.093,.38);pulse(o,161,53,.16,.27,0,'triangle');
+        ringOut(o,1340*r,.117,.34);ringOut(o,2261*r,.047,.21,.006);break;
+      case 'hit-wrench':
+        pulse(o,155*r,39,.32,.38,0,'triangle');rustle(o,2150,190,.21,.54);
+        ringOut(o,637*r,.132,.28);ringOut(o,1641*r,.063,.19,.013);break;
       case 'wrap':for(let i=0;i<5;i++)rustle(o,5900,1193,.12,.087,i*.04);break;
       case 'umbrella':rustle(o,740,3720,.48,.229,0,.72,.086);pulse(o,290,93,.158,.105,.145);ringOut(o,778,.047,.247,.15);break;
       case 'till':pulse(o,1675,1675,.096,.087);ringOut(o,784,.077,.4,.135);ringOut(o,1174,.063,.48,.245);rustle(o,930,2073,.35,.072,.35);break;
@@ -2898,6 +3196,7 @@ function doorPosition(){
 }
 doorPosition();
 const keys=new Set();
+const sprintHeld=()=>keys.has('ShiftLeft')||keys.has('ShiftRight');
 const bikeTarget=bikes[0];
 const targets=[
   ...Object.entries(district.targets).map(([id,[x,z,reach]])=>({id,x,z,reach})),
@@ -2909,13 +3208,16 @@ const targets=[
   {id:'till',x:-1.453,z:-2.711,reach:1.161,inside:true},
   ...racks.map(s=>({id:'rack',x:s.x,z:s.z,reach:.983,inside:true,rack:s}))
 ];
+function insideShop(x,z){return x> -5.67&&x<2.47&&z<entryZ&&z> -5.231;}
 function proximity(){
+  if(p.downUntil)return null;
   if(p.riding)return p.vehicle||bikeTarget;
   let winner=null,score=Infinity;
   for(const it of targets){
     if(it.id!=='door'&&!!it.inside!==p.inside)continue;
-    if(it.id==='weapon'&&it.owner)continue;
-    if(p.deck&&it.id!=='cart')continue;
+    if(it.id==='weapon'){
+      if(!it.root.visible||it.deck!==(p.deck||0))continue;
+    }else if(p.deck&&it.id!=='cart')continue;
     let x=it.x,z=it.z;
     if(it.id==='cart'){
       if(it.airborne||(it.deck||0)!==(p.deck||0))continue;
@@ -3010,14 +3312,14 @@ function simulate(dt,yaw){
   if(p.riding){rideStep(dt);return;}
   let strafe=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
   let back=Number(keys.has('KeyS'))-Number(keys.has('KeyW'));
-  const mag=Math.hypot(strafe,back),speed=(p.inside?1.64:2.099)/max(1,mag);
+  const mag=Math.hypot(strafe,back),speed=(p.inside?1.64:2.099)*(sprintHeld()?1.5:1)/max(1,mag);
   const dx=(strafe*cos(yaw)+back*sin(yaw))*speed,dz=(back*cos(yaw)-strafe*sin(yaw))*speed;
   if(mag>.01)p.facing=Math.atan2(dx,dz);
   p.angle+=Math.atan2(sin(p.facing-p.angle),cos(p.facing-p.angle))*(1-Math.exp(-dt*15));
   const smooth=1-Math.exp(-dt*(mag?18:29));
   p.vx+=(dx-p.vx)*smooth;p.vz+=(dz-p.vz)*smooth;
   const distance=abs(p.vx)+abs(p.vz)>.003?resolveWalk(p.vx*dt,p.vz*dt):0;
-  p.inside=p.x>-5.67&&p.x<2.47&&p.z<entryZ&&p.z>-5.231;
+  p.inside=insideShop(p.x,p.z);
   p.awning=p.x> -6.102&&p.x<2.88&&p.z<1.41&&p.z> -5.41;
   p.floor=floorAt(p.x,p.z);p.ground+=(p.floor-p.ground)*(1-Math.exp(-dt*41));
   p.walk+=(min(1,distance/dt/1.54)-p.walk)*(1-Math.exp(-dt*19));
@@ -3226,6 +3528,7 @@ function posePassenger(rig,s,b,t){
 const hint=document.querySelector('#interaction'),pin=document.querySelector('#target-pin');
 const titleText=hint.querySelector('strong'),detailText=hint.querySelector('[role=status] span');
 const useButton=hint.querySelector('button'),verbText=useButton.querySelector('span');
+const driveMoveText=hint.querySelector('.drive-move-label'),driveHornText=hint.querySelector('.drive-horn span');
 hint.querySelector('img').src=badge.image.toDataURL();
 
 function describe({id,name,owner,seats,spec,speed,alt,airborne,deck}){
@@ -3243,7 +3546,7 @@ function describe({id,name,owner,seats,spec,speed,alt,airborne,deck}){
       return ['自动贩卖机',p.can?'刚买的月见汽水还冰着':'冰镇月见汽水有货','投币'];
     case 'weapon':
       if(owner)return [name,'这件武器已被其他玩家拿走','暂不可用',true];
-      return [name,spec.description||'近战武器 · 只能攻击玩家单位','拾取'];
+      return [name,spec.description,p.weapon?'换装':'拾取',!!p.attack];
     case 'bike':
       if(!p.riding&&owner)return [name,'有人正在骑行','使用中',true];
       if(!p.riding)return [name,'车篮上挂着一盏小灯','骑车'];
@@ -3329,6 +3632,16 @@ function updatePrompt(target){
   meter.hidden=disabled||!['claw','hoop'].includes(target.id);
   if(!meter.hidden)meter.style.setProperty('--cursor',(50+neighborhood.marker*50)+'%');
   if(hint.dataset.target!==target.id)hint.dataset.target=target.id;
+  let driveMode;
+  if(p.riding&&target.id==='bike')driveMode='bike';
+  if(p.riding&&target.id==='cart'&&p.seat===0)driveMode=target.spec.rotor?'flight':'car';
+  if(hint.dataset.drive!==driveMode){
+    if(driveMode){
+      driveMoveText.textContent=driveMode==='flight'?'飞行／转向':driveMode==='bike'?'骑行／转向':'油门／转向';
+      driveHornText.textContent=driveMode==='bike'?'车铃':'鸣笛';
+      hint.dataset.drive=driveMode;
+    }else delete hint.dataset.drive;
+  }
   if(titleText.textContent!==name)titleText.textContent=name;
   if(detailText.textContent!==detail)detailText.textContent=detail;
   if(verbText.textContent!==verb)verbText.textContent=verb;
@@ -3361,11 +3674,24 @@ const netGame=(()=>{
   const $=id=>document.getElementById(id);
   const lobby=$('lobby'),form=$('join'),nick=$('nick'),roll=$('roll'),enter=$('enter'),issue=$('issue');
   const chat=$('chat'),line=$('line'),notice=$('notice'),tags=$('names');
+  const nicknameKey='tsukimi-online:nickname',maxNicknameLength=12;
   const actors=new Map(),anchor=v(),buttons=['KeyW','KeyS','KeyA','KeyD','Space','KeyR','KeyF'];
   let socket=null,me=0,world=null,timeout,tip,receipt=0,lastInput=0,lastKeys=0,lastYaw=0,composing=false;
   let pendingReload=null;
   const live=()=>!!world,blocked=()=>!world||!chat.hidden;
   const rand=a=>a[Math.floor(Math.random()*a.length)];
+  function savedNickname(){
+    try{
+      const name=localStorage.getItem(nicknameKey)?.trim();
+      if(name&&Array.from(name).length<=maxNicknameLength)return name;
+    }catch{} // Storage can be disabled by the browser.
+    return '';
+  }
+  function saveNickname(){
+    const name=nick.value.trim();
+    if(!name||Array.from(name).length>maxNicknameLength)return;
+    try{localStorage.setItem(nicknameKey,name)}catch{}
+  }
   function reroll(){
     let name;
     do{name=rand(['小雨','夜行','柚子','晚风','月光','星野','半夏','云间','橘子','薄荷','浅草','凌晨','桃子','落日','晴天','海盐','花见','青空','雾岛','初雪'])+rand(['汽水','饭团','团子','布丁','列车','邮差','拿铁','面包','风铃','苏打','灯塔','电台','旅人','奶糖','乌龙','小丸','麻薯','可颂','草莓','泡芙'])+String(Math.floor(Math.random()*90+10));}while(name===nick.value);
@@ -3373,7 +3699,8 @@ const netGame=(()=>{
   }
   function validate(){
     const count=Array.from(nick.value.trim()).length;
-    $('count').textContent=count+' / 12';enter.disabled=!!socket||!!pendingReload||!count||count>12;
+    $('count').textContent=count+' / '+maxNicknameLength;
+    enter.disabled=!!socket||!!pendingReload||!count||count>maxNicknameLength;
   }
   function waiting(value){
     roll.disabled=nick.disabled=value;enter.querySelector('span').textContent=value?'正在加入…':'加入游戏';validate();
@@ -3382,11 +3709,15 @@ const netGame=(()=>{
     clearTimeout(tip);notice.hidden=false;notice.textContent=text;tip=setTimeout(()=>notice.hidden=true,2050);
   }
   function send(obj){if(socket?.readyState===1&&socket.bufferedAmount<16384)socket.send(JSON.stringify(obj));}
+  const sprintBit=1<<7;
   let lastStick=null;
   function input(){
     if(!world)return;
-    const bits=blocked()?0:buttons.reduce((mask,k,i)=>mask|(keys.has(k)?1<<i:0),(touchHUD.braking?16:0)|touchHUD.lift);
-    const stick=blocked()?null:touchHUD.stick,now=performance.now(),elapsed=now-lastInput;
+    const inactive=blocked();
+    const sprinting=!overview&&!p.riding&&(sprintHeld()||touchHUD.sprintLocked);
+    const touchBits=(touchHUD.braking?16:0)|touchHUD.lift;
+    const bits=inactive?0:buttons.reduce((mask,k,i)=>mask|(keys.has(k)?1<<i:0),touchBits|(sprinting?sprintBit:0));
+    const stick=inactive?null:touchHUD.stick,now=performance.now(),elapsed=now-lastInput;
     // Deliver releases immediately. Coalesce high-frequency touch moves, not key changes.
     if(bits===lastKeys&&!!stick===!!lastStick&&elapsed<160){
       const changed=stick&&(lastStick.x!==stick.x||lastStick.y!==stick.y);
@@ -3402,8 +3733,12 @@ const netGame=(()=>{
     input();send({type:'use',target:id,vehicle:target.index||0,tick:neighborhood.tick});
   }
   function attack(){
-    if(blocked()||!p.weapon||p.riding)return;
+    if(blocked()||!p.weapon||p.riding||p.downUntil)return;
     input();send({type:'attack'});
+  }
+  function drop(){
+    if(blocked()||!p.weapon||p.riding||p.downUntil)return;
+    input();send({type:'drop'});
   }
   function closeChat(){
     line.value='';chat.hidden=true;composing=false;canvas.focus({preventScroll:true});
@@ -3420,18 +3755,27 @@ const netGame=(()=>{
     if(text)send({type:'chat',text});closeChat();
   }
   form.querySelector('img').src=badge.image.toDataURL();
-  nick.addEventListener('input',()=>{issue.textContent='';validate()});
-  roll.onclick=()=>{reroll();roll.animate([{transform:'rotate(-15deg)'},{transform:'rotate(12deg)'},{transform:'none'}],{duration:225})};
-  reroll();if(!matchMedia('(pointer:coarse)').matches){nick.focus();nick.select();}
+  nick.addEventListener('input',e=>{
+    issue.textContent='';validate();
+    if(!e.isComposing&&!composing)saveNickname();
+  });
+  roll.onclick=()=>{
+    reroll();saveNickname();
+    roll.animate([{transform:'rotate(-15deg)'},{transform:'rotate(12deg)'},{transform:'none'}],{duration:225});
+  };
+  const savedName=savedNickname();
+  if(savedName){nick.value=savedName;validate();}else reroll();
+  if(!matchMedia('(pointer:coarse)').matches){nick.focus();nick.select();}
   line.oncompositionstart=nick.oncompositionstart=()=>composing=true;
-  line.oncompositionend=nick.oncompositionend=()=>composing=false;
+  line.oncompositionend=()=>composing=false;
+  nick.oncompositionend=()=>{composing=false;saveNickname();};
   line.oninput=()=>chat.querySelector('button').disabled=!line.value.trim();
   chat.onsubmit=e=>{e.preventDefault();if(!composing)submit()};
   canvas.addEventListener('pointerdown',()=>{if(!chat.hidden)closeChat()});
   addEventListener('keydown',e=>{
     if(!world||e.isComposing||composing||e.keyCode===229)return;
     if(e.key==='Escape'&&!chat.hidden){e.preventDefault();closeChat();return;}
-    if(e.key!=='Enter'||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('#game-help, #game-help-reopen'))return;
+    if(e.key!=='Enter'||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('#game-help, #game-help-reopen, #sprint-key'))return;
     e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
     if(!chat.hidden){submit();return;}
     openChat();
@@ -3467,13 +3811,25 @@ const netGame=(()=>{
     const tag=document.createElement('div'),name=document.createElement('b'),bubble=document.createElement('div');
     tag.className='tag'+(mine?' mine':'');name.textContent=q.Name;name.dir='auto';
     bubble.className='say';bubble.hidden=true;bubble.dir='auto';bubble.setAttribute('role','status');
-    tag.append(bubble,name);tags.append(tag);tag.hidden=true;
+    const health=document.createElement('span');health.className='vital';health.hidden=true;
+    health.setAttribute('role','meter');health.setAttribute('aria-label',q.Name+' 生命值');
+    health.setAttribute('aria-valuemin','0');health.setAttribute('aria-valuemax','100');
+    health.append(document.createElement('i'));tag.append(bubble,name,health);tags.append(tag);tag.hidden=true;
     Object.assign(state,{x:q.X,z:q.Z,angle:q.Angle,walk:q.Walk,stride:q.Stride,ground:deckLevels[q.Deck-1]??floorAt(q.X,q.Z),deck:q.Deck||0,riding});
     const b=mine?ride:{step:v()};b.blend=riding?1:0;b.step.set(q.X,state.ground,q.Z);b.startYaw=q.Angle;
-    Object.assign(state,{weapon:q.Weapon||'',attack:q.Attack||0,hit:q.Hit||0});
-    const actor={rig,state,b,tag,bubble,mine,steps:0,water:0};actors.set(q.ID,actor);return actor;
+    const actor={rig,state,b,tag,bubble,health,mine,steps:0,water:0};actors.set(q.ID,actor);return actor;
+  }
+  function updateHealth(actor,hp){
+    if(actor.hp===hp)return;
+    const bar=actor.health;
+    bar.hidden=hp>=100;bar.setAttribute('aria-valuenow',hp);
+    bar.classList.toggle('worn',hp<=50);bar.classList.toggle('low',hp<=25);
+    bar.style.setProperty('--hp',hp/100);
+    if(actor.hp>hp)bar.animate([{filter:'brightness(2)'},{filter:'brightness(1)'}],190);
+    actor.hp=hp;
   }
   function remove(id,a){
+    a.effects?.dispose();
     if(!a.mine){scene.remove(a.rig.traveler,a.rig.shoeShade);a.rig.shoeShade.material.dispose()}
     a.tag.remove();actors.delete(id);
   }
@@ -3493,7 +3849,9 @@ const netGame=(()=>{
       const car=motorPool.all.find(m=>m.seats.includes(q.ID)),seat=car?car.seats.indexOf(q.ID):-1,vehicle=car||bikes.find(m=>m.owner===q.ID);
       const riding=!!vehicle,a=actors.get(q.ID)||add(q,riding),s=a.state,b=a.b;
       a.q=q;
-      if(a.mine)Object.assign(p,{toys:q.Toys,prizes:q.Prizes,baskets:q.Baskets,meal:q.Meal/100,weapon:q.Weapon||'',attack:q.Attack||0,hit:q.Hit||0});
+      if(a.mine)Object.assign(p,{toys:q.Toys,prizes:q.Prizes,baskets:q.Baskets,meal:q.Meal/100});
+      updateHealth(a,q.HP??100);
+      if(s.guardUntil!==(q.GuardUntil||0))a.tag.classList.toggle('guarded',!!q.GuardUntil);
       if(s.riding!==riding||s.vehicle&&vehicle&&s.vehicle!==vehicle){
         if(a.mine)touchHUD.release();
         b.step.set(s.x,s.ground,s.z);b.startYaw=s.angle;b.follow=true;s.riding=riding;
@@ -3501,7 +3859,8 @@ const netGame=(()=>{
       }
       if(vehicle){b.vehicle=vehicle;b.seat=seat;}
       s.vehicle=vehicle;s.seat=seat;s.deck=q.Deck||0;
-      Object.assign(s,{borrowed:w.Umbrella===q.ID,can:q.Can,basket:q.Basket,paid:q.Paid,reach:q.Reach,lock:q.Lock,weapon:q.Weapon||'',attack:q.Attack||0,hit:q.Hit||0});
+      Object.assign(s,{borrowed:w.Umbrella===q.ID,can:q.Can,basket:q.Basket,paid:q.Paid,reach:q.Reach,lock:q.Lock,
+        weapon:q.Weapon||'',attack:q.Attack||0,hit:q.Hit||0,downUntil:q.DownUntil||0,guardUntil:q.GuardUntil||0});
       if(a.bubble.textContent!==(q.Chat||''))a.bubble.textContent=q.Chat||'';
       a.bubble.hidden=!q.Chat;
     }
@@ -3515,9 +3874,10 @@ const netGame=(()=>{
   function resetLobby(msg){
     clearTimeout(timeout);const old=socket;socket=null;old?.close();
     for(const [id,a]of actors)remove(id,a);
-    me=0;world=null;gameHelp.leave();clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
+    me=0;world=null;gameHelp.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
     waiting(false);issue.textContent=msg;composing=false;
     Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,weapon:'',attack:0,hit:0,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
+    p.downUntil=p.guardUntil=0;syncWeapons();drawBubbles();
     p.seat=-1;p.vehicle=null;Object.assign(ride,{heading:-.94,blend:0,bank:0,speed:0,steer:0,phase:.43,spin:0,vehicle:null});
     for(const m of bikes){Object.assign(m,m.home);positionBike(1,false,m,m);m.bellTongue.position.x=0;}
     for(const m of motorPool.all){Object.assign(m,m.home);motorPool.place(m,0);}
@@ -3553,7 +3913,7 @@ const netGame=(()=>{
   form.onsubmit=e=>{
     e.preventDefault();if(socket||pendingReload||enter.disabled||composing)return;
     if(!/^https?:$/.test(location.protocol)){issue.textContent='请通过游戏服务器地址进入';return;}
-    foley.enable();issue.textContent='';
+    saveNickname();foley.enable();issue.textContent='';
     const ws=socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');waiting(true);
     timeout=setTimeout(()=>{if(socket===ws&&!world)refreshAfterDisconnect('连接超时，正在刷新页面…')},14000);
     ws.onopen=()=>{if(ws===socket)send({type:'join',name:nick.value.trim()})};
@@ -3596,6 +3956,8 @@ const netGame=(()=>{
     neighborhood.update(now,w,me);
     p.door=lerp(p.door,w.Door,k);if(abs(p.door-w.Door)<.001)p.door=w.Door;doorPosition();
     vehicles(w,dt,k);
+    drawBubbles(w.Shots,clamp(now-w.Tick*.01,0,.04));
+    if(w.Shots?.length)dirty=true;
     for(const a of actors.values()){
       const {q,state:s,b,rig}=a;
       const x=s.x,z=s.z;
@@ -3604,7 +3966,7 @@ const netGame=(()=>{
       const car=s.vehicle?.spec?s.vehicle:null;
       s.floor=car?car.alt:deckLevels[s.deck-1]??floorAt(s.x,s.z);
       s.ground=car?s.floor:lerp(s.ground,s.floor,k);
-      s.inside=!car&&!s.deck&&s.x> -5.67&&s.x<2.47&&s.z<entryZ&&s.z> -5.231;
+      s.inside=!car&&!s.deck&&insideShop(s.x,s.z);
       s.awning=car?car.spec.model!=='convertible':!s.deck&&s.x> -6.102&&s.x<2.88&&s.z<1.41&&s.z> -5.41;
       const ds=Math.hypot(x-s.x,z-s.z);a.steps+=ds;a.water+=ds;
       if(a.steps>=.609&&!car){
@@ -3616,12 +3978,14 @@ const netGame=(()=>{
         else if(s.seat===0&&!car.spec.rotor)for(const side of [-.63,.63]){ridePos.set(side,0,-.88).applyQuaternion(car.body.quaternion).add(car.body.position);kickWater(ridePos.x,ridePos.z);}
       }}
       animatePlayer(s,now,dt,rig);
+      if(s.attack||s.hit&&now-s.hit*.01<.2)a.effects??=meleeEffects();
+      a.effects?.update(s,rig.handItem,now);
       b.blend=clamp(b.blend+(s.riding?1:-1)*dt*3.45,0,1);
       if(b.blend>0&&b.vehicle){
         const m=b.vehicle;b.heading=m.heading;b.speed=m.speed;b.phase=m.phase;b.steer=m.steer;
         if(m.spec)posePassenger(rig,s,b,now);else poseRider(rig,s,b,now,m);
       }else {rig.shoeShade.visible=true;b.vehicle=null;}
-      if(ds>.0001||s.reach>0||b.blend>0&&b.blend<1)dirty=true;
+      if(ds>.0001||s.reach>0||s.attack||s.downUntil||s.hit&&now-s.hit*.01<.32||b.blend>0&&b.blend<1)dirty=true;
     }
     foley.update(p,yaw,p.door);
   }
@@ -3629,7 +3993,7 @@ const netGame=(()=>{
     if(!world)return;
     const placed=[],visible=[];
     for(const {tag,rig,state:s,bubble} of actors.values()){
-      anchor.copy(rig.traveler.position);anchor.y+=s.vehicle?.spec?(s.vehicle.spec.rotor?2.85:2.27):s.borrowed&&!s.inside&&!s.awning&&!s.riding?2.2:s.riding?2.08:1.87;
+      anchor.copy(rig.traveler.position);anchor.y+=s.vehicle?.spec?(s.vehicle.spec.rotor?2.85:2.27):rig.parasol.visible?2.2:s.riding?2.08:1.87+rig.hips.position.y-.666;
       anchor.project(cam);tag.hidden=abs(anchor.z)>1||abs(anchor.x)>1.04||anchor.y< -1.08||anchor.y>1.4;
       if(!tag.hidden)visible.push({tag,x:(1+anchor.x)*innerWidth*.5,y:(1-anchor.y)*innerHeight*.5,talking:!bubble.hidden});
     }
@@ -3644,14 +4008,16 @@ const netGame=(()=>{
       tag.style.zIndex=talking?'2':'1';
     }
   }
-  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},step,labels,use,attack,input};
+  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},step,labels,use,attack,drop,input};
 })();
 
 // A captured thumb belongs to its control, never to the camera's pinch gesture.
 const touchHUD=(()=>{
-  const el=id=>document.getElementById(id),root=el('touch-hud'),body=document.body,help=el('drive-help'),helpText=el('drive-help-text');
+  const el=id=>document.getElementById(id),root=el('touch-hud'),body=document.body;
   const pad=el('move-pad'),thumb=pad.querySelector('.thumb'),brake=el('brake-key'),bell=el('bell-key');
-  const view=el('view-key'),sound=el('sound-key'),drive=el('drive-actions'),idle=el('idle-hand'),attack=el('attack-key');
+  const view=el('view-key'),sound=el('sound-key'),drive=el('drive-actions'),idle=el('idle-hand'),attack=el('attack-key'),drop=el('drop-key');
+  const sprint=el('sprint-key'),sprintLabel=sprint.querySelector('span');
+  let sprintLocked=false;
   const icons=new Map([...el('action-icons').children].map(n=>[n.dataset.action,n.firstElementChild]));
   const coarse=matchMedia('(pointer:coarse)');
   const flight=el('flight-actions');let lift=0,liftId=null;
@@ -3712,16 +4078,44 @@ const touchHUD=(()=>{
   root.oncontextmenu=e=>e.preventDefault();
   root.addEventListener('pointerdown',()=>foley.enable());
   view.onclick=toggleOverview;el('center-key').onclick=reset;
-  bell.onclick=ringBike;attack.onclick=()=>{foley.enable();netGame.attack()};sound.onclick=()=>{foley.toggle();updateSound()};
+  bell.onclick=ringBike;sound.onclick=()=>{foley.toggle();updateSound()};
+  function strike(){foley.enable();netGame.attack()}
+  attack.onpointerdown=e=>{if(e.button===0)strike()};
+  attack.onclick=e=>{if(e.detail===0)strike()};
+  function discard(){foley.enable();netGame.drop()}
+  drop.onpointerdown=e=>{if(e.button===0)discard()};
+  drop.onclick=e=>{if(e.detail===0)discard()};
+  function setSprintLocked(locked){
+    sprintLocked=locked;
+    sprint.setAttribute('aria-pressed',String(locked));
+    sprintLabel.textContent=locked?'已锁定':'奔跑';
+  }
+  function toggleSprint(){
+    if(!enabled||sprint.hidden||netGame.blocked||overview||p.riding)return;
+    setSprintLocked(!sprintLocked);
+    netGame.input();
+  }
+  // Handle the tap even when the primary finger is holding the joystick.
+  let sprintPointer=null;
+  sprint.onpointerdown=e=>{
+    if(e.button!==0||sprintPointer!==null)return;
+    sprintPointer=e.pointerId;
+    sprint.setPointerCapture(e.pointerId);
+  };
+  sprint.onpointerup=e=>{
+    if(e.pointerId!==sprintPointer)return;
+    sprintPointer=null;
+    if(sprint.contains(document.elementFromPoint(e.clientX,e.clientY)))toggleSprint();
+  };
+  sprint.onlostpointercapture=e=>{if(e.pointerId===sprintPointer)sprintPointer=null};
+  sprint.onclick=e=>{if(e.detail===0)toggleSprint()};
+  sprint.onkeydown=e=>{if(e.code==='Space')e.stopPropagation()};
   function updateSound(){iconButton(sound,foley.muted,foley.muted?'恢复声音':'静音')}
   function iconButton(button,on,label){
     if(button.title===label)return;
     button.title=label;button.setAttribute('aria-label',label);button.classList.toggle('alternate',on);
   }
   function update(target){
-    const riding=!!p.riding,flightMode=!!p.vehicle?.spec?.rotor;
-    help.hidden=coarse.matches||!riding;
-    if(riding)helpText.textContent=flightMode?'WASD 飞行 · R 上升 · F 下降 · Space 刹车 · E 下机':'WASD 油门/转向 · Space 刹车 · B 鸣笛 · E 下车';
     const hidden=!enabled||netGame.blocked;
     if(hidden!==root.hidden)root.hidden=hidden;
     if(hidden)return;
@@ -3730,6 +4124,7 @@ const touchHUD=(()=>{
     const next=overview?'overview':passenger?'passenger':driver?'driver':p.riding?'bike':'foot';
     if(next!==mode){
       mode=next;body.dataset.control=mode;
+      sprint.hidden=mode!=='foot';
       pad.hidden=overview||passenger;drive.hidden=overview||!p.riding||passenger;
       pad.setAttribute('aria-label',p.riding?'方向与油门':'移动摇杆');
       iconButton(bell,driver,driver?'鸣笛':'车铃');
@@ -3738,7 +4133,12 @@ const touchHUD=(()=>{
     updateSound();
     const hideHand=!!target||overview;
     if(idle.hidden!==hideHand)idle.hidden=hideHand;
-    attack.hidden=overview||!p.weapon||p.riding;
+    drop.hidden=attack.hidden=overview||!p.weapon||p.riding;
+    if(!attack.hidden){
+      const firing=!!weaponSpecs.get(p.weapon)?.speed;
+      iconButton(attack,firing,firing?'发射':'攻击');
+      const label=attack.querySelector('span');if(label.textContent!==attack.title)label.textContent=attack.title;
+    }
     const action=p.riding?'leave':target?.seats?.[0]?'sit':target?.spec?.rotor?'flight':target?.id;
     if(action&&action!==glyph){
       icons.get(glyph)?.remove();useButton.prepend(icons.get(action));glyph=action;
@@ -3753,7 +4153,8 @@ const touchHUD=(()=>{
   }
   window.visualViewport?.addEventListener('resize',keyboard);
   window.visualViewport?.addEventListener('scroll',keyboard);
-  return {get stick(){return stick},get lift(){return lift},get braking(){return brakeId!==null},release,update};
+  return {get stick(){return stick},get lift(){return lift},get braking(){return brakeId!==null},
+    get sprintLocked(){return enabled&&sprintLocked},setSprintLocked,release,update};
 })();
 
 const corners=[];
@@ -3872,7 +4273,7 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
 function reset(){neighborhood.cancel();goal=home();ride.follow=true;pose.a=goal.a+Math.atan2(sin(pose.a-goal.a),cos(pose.a-goal.a));}
 function toggleOverview(){clearCommands();overview=!overview;pose=home();goal=home();dirty=true;}
 canvas.addEventListener('dblclick',reset);
-const commands=new Set(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyB','KeyQ','KeyR','KeyF','Space','KeyV','KeyM','Home','Digit0']);
+const commands=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyE','KeyB','KeyG','KeyQ','KeyR','KeyF','Space','KeyV','KeyM','Home','Digit0']);
 addEventListener('keydown',e=>{
   if(netGame?.blocked)return;
   if(e.code==='Space'&&e.target.closest?.('#game-help, #game-help-reopen'))return;
@@ -3883,6 +4284,7 @@ addEventListener('keydown',e=>{
   else if(e.code==='KeyM')foley.toggle();
   else if(e.code==='KeyE')interact();
   else if(e.code==='KeyB')ringBike();
+  else if(e.code==='KeyG')netGame?.drop();
   else if(e.code==='KeyQ')netGame?.attack();
   else if(e.code==='Space'&&e.target===useButton&&!p.riding)interact();
   else if(e.code==='Space'&&p.riding){if(!netGame&&abs(ride.speed)>.85)foley.play('stop');keys.add(e.code);}

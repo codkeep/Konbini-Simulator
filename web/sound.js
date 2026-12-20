@@ -107,8 +107,41 @@ const foley=(()=>{
         break;
       case 'take':rustle(o,1222,782,.163,.193);ringOut(o,1417,.072,.246,.052);break;
       case 'pickup':rustle(o,980,2140,.18,.19);ringOut(o,1220,.06,.28,.08);break;
-      case 'swing':rustle(o,380,2400,.22,.25);pulse(o,182,87,.16,.08,.03,'triangle');break;
-      case 'hit':pulse(o,118,54,.23,.24,0,'triangle');rustle(o,820,160,.18,.28,.02);break;
+      case 'drop':rustle(o,2160,480,.12,.23);pulse(o,176,61,.2,.14,0,'triangle');ringOut(o,684,.045,.2,.018);break;
+      case 'fire-bubble':
+        pulse(o,385*r,1120,.14,.17);rustle(o,3300,540,.22,.28);pulse(o,620,165,.12,.1,.055);break;
+      case 'pop-bubble':case 'hit-bubble':
+        rustle(o,2450,440,.24,.41);pulse(o,720*r,125,.15,.17);pulse(o,1140,360,.1,.08,.06);break;
+      case 'swing-bokken':
+        rustle(o,920,4700*r,.18,.48,0,1.7,.056);pulse(o,515*r,174,.15,.053,.028);break;
+      case 'hit-bokken':
+        pulse(o,308*r,112,.136,.26,0,'triangle');rustle(o,3800,740,.1,.44);pulse(o,840*r,492,.086,.159);break;
+      case 'swing-mallet':
+        rustle(o,240,1430*r,.23,.61,0,.63,.07);pulse(o,147,45,.21,.18,.024,'triangle',.05);break;
+      case 'hit-mallet':
+        pulse(o,125*r,37,.29,.38,0,'triangle');rustle(o,1370,156,.2,.45);pulse(o,215,83,.12,.21,.043);break;
+      case 'swing-pan':
+        rustle(o,560,2020,.19,.6,0,.53,.055);rustle(o,1470,190,.123,.41,.061);break;
+      case 'hit-pan':
+        ringOut(o,451*r,.18,.55);ringOut(o,1040*r,.094,.36);rustle(o,2070,160,.13,.4);break;
+      case 'swing-bat':
+        rustle(o,480*r,2650*r,.19,.54,0,.8,.052);rustle(o,1650,260,.16,.31,.057);
+        pulse(o,225*r,69,.16,.096,.025,'triangle',.036);break;
+      case 'swing-pipe':
+        rustle(o,1180*r,4650*r,.13,.46,0,1.1,.038);rustle(o,2700,610,.1,.29,.034);
+        pulse(o,720*r,260,.12,.053,0,'sine',.04);break;
+      case 'swing-wrench':
+        rustle(o,320*r,1780*r,.21,.58,0,.65,.054);rustle(o,1080,170,.19,.43,.065);
+        pulse(o,176*r,48,.23,.14,.012,'triangle',.05);break;
+      case 'hit-bat':
+        rustle(o,3100,440,.115,.48);pulse(o,185*r,61,.22,.32,0,'triangle');
+        for(const f of [433,702,1176])pulse(o,f*r,f*r*.84,.12,.105);break;
+      case 'hit-pipe':
+        rustle(o,3750,590,.093,.38);pulse(o,161,53,.16,.27,0,'triangle');
+        ringOut(o,1340*r,.117,.34);ringOut(o,2261*r,.047,.21,.006);break;
+      case 'hit-wrench':
+        pulse(o,155*r,39,.32,.38,0,'triangle');rustle(o,2150,190,.21,.54);
+        ringOut(o,637*r,.132,.28);ringOut(o,1641*r,.063,.19,.013);break;
       case 'wrap':for(let i=0;i<5;i++)rustle(o,5900,1193,.12,.087,i*.04);break;
       case 'umbrella':rustle(o,740,3720,.48,.229,0,.72,.086);pulse(o,290,93,.158,.105,.145);ringOut(o,778,.047,.247,.15);break;
       case 'till':pulse(o,1675,1675,.096,.087);ringOut(o,784,.077,.4,.135);ringOut(o,1174,.063,.48,.245);rustle(o,930,2073,.35,.072,.35);break;

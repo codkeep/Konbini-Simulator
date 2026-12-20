@@ -20,21 +20,27 @@ type player struct {
 	Toys                                   int    `json:",omitempty"`
 	Meal                                   int64  `json:",omitempty"`
 	Weapon                                 string `json:",omitempty"`
-	Attack, Hit                            int64  `json:",omitempty"`
+	HP                                     int
+	Attack, Hit                            int64 `json:",omitempty"`
+	DownUntil, GuardUntil                  int64 `json:",omitempty"`
 	keys                                   int
 	stick                                  *stickInput
 	facing, yaw, vx, vz                    float64
 	lastInput, chatAfter, bellAfter        int64
-	attackAfter                            int64
+	attackAfter, stunUntil, healAt         int64
+	swing                                  *weaponSpec
+	struck                                 bool
 }
 type sound struct {
 	Kind string
 	X, Z float64
 }
 type groundWeapon struct {
-	ID, Name, Kind, Description string
-	X, Z                        float64
-	Owner                       int `json:",omitempty"`
+	ID    string
+	spec  *weaponSpec
+	X, Z  float64
+	Deck  int `json:",omitempty"`
+	Owner int `json:",omitempty"`
 }
 type world struct {
 	Tick                   int64
@@ -44,6 +50,8 @@ type world struct {
 	Fleet                  []shuttle
 	Props                  []prop
 	Weapons                []groundWeapon
+	Shots                  []projectile `json:",omitempty"`
+	nextShot               int
 	physics                *simulation
 	Umbrella               int
 	Open, Ready, Threshold bool
@@ -52,6 +60,9 @@ type world struct {
 	Street                 map[string]streetEvent `json:",omitempty"`
 	nextID                 int
 }
+
+const inputMask = forward | back | left | right | brake | ascend | descend | sprint
+
 type command struct {
 	Type, Name, Text, Target string
 	Keys, Vehicle            int
@@ -76,14 +87,12 @@ func fresh() *world {
 		{X: -6.03, Z: 4.83, Angle: .35, Phase: 1.7},
 		{X: -4.84, Z: 4.83, Angle: .35, Phase: 2.3},
 		{X: -3.65, Z: 4.83, Angle: .35, Phase: -.6},
-	}, Fleet: make([]shuttle, len(district.Fleet)-1), Weapons: make([]groundWeapon, len(district.Weapons))}
+	}, Fleet: make([]shuttle, len(district.Fleet)-1)}
 	for i, s := range district.Fleet {
 		*w.at(i) = shuttle{X: s.X, Z: s.Z, index: i}
 	}
-	for i, s := range district.Weapons {
-		w.Weapons[i] = groundWeapon{ID: s.ID, Name: s.Name, Kind: s.Kind, Description: s.Description, X: s.X, Z: s.Z}
-	}
 	w.initPhysics()
+	w.scatterWeapons()
 	return w
 }
 func (w *world) sound(k string, x, z float64) { w.Sounds = append(w.Sounds, sound{k, x, z}) }
@@ -117,7 +126,7 @@ func (w *world) join(name string) (*player, string) {
 		}
 	}
 	w.nextID++
-	p := &player{ID: w.nextID, Name: name, Angle: .35, facing: .35}
+	p := &player{ID: w.nextID, Name: name, Angle: .35, facing: .35, HP: maxHP}
 	// Fill the centre of the crossing first, keeping the parked bike clear.
 	spawned := false
 	for i := 0; i < 28; i++ {
@@ -250,6 +259,7 @@ func (w *world) step() {
 		}
 	}
 	w.simulate()
+	w.stepCombat()
 	// Place every passenger after the vehicle update, irrespective of join order.
 	for _, p := range w.Players {
 		if c := w.car(p.ID); c != nil {
@@ -261,7 +271,7 @@ func (w *world) step() {
 func (w *world) apply(p *player, m command) string {
 	switch m.Type {
 	case "input":
-		if m.Keys < 0 || m.Keys > 127 || math.Abs(m.Yaw) > 1e5 {
+		if m.Keys&^inputMask != 0 || math.Abs(m.Yaw) > 1e5 {
 			return ""
 		}
 		if m.Keys&brake != 0 && p.keys&brake == 0 {
@@ -290,7 +300,12 @@ func (w *world) apply(p *player, m command) string {
 		p.chatAfter = w.Tick + 55
 	case "attack":
 		return w.attack(p)
+	case "drop":
+		return w.dropWeapon(p)
 	case "use":
+		if p.HP == 0 || w.Tick < p.stunUntil || p.swing != nil {
+			return ""
+		}
 		if _, ok := district.Targets[m.Target]; ok {
 			if p.Deck != 0 || w.car(p.ID) != nil {
 				return "请到街道上再互动"

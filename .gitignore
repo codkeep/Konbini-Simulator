@@ -2,6 +2,7 @@
 /Stop-Test.ps1
 /Multiplayer.png
 *.exe
+*.exe~
 *.log
 *.tar
 *.tar.gz

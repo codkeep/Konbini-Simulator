@@ -1,6 +1,6 @@
 // Rigid parts share the same ink-and-cel rendering as the model, but have joint-local coordinates.
 const traveler=group(scene),hips=group(traveler,0,.666,0),chest=group(hips),head=group(chest,0,.718,.008);
-const gait=[],tresses=[],parasol=group(traveler),satchel=group(chest,0,.321,-.147),handItem=group(traveler);
+const gait=[],tresses=[],parasol=group(traveler),satchel=group(chest,0,.321,-.147);
 const yellow='#ffbb32',saffron='#dc7424',ruby='#d84239',hair='#332f4d',strand='#28243e',blueblack='#202742',skin='#ffe1c3';
 const softBall=new T.SphereGeometry(1,24,16);
 function puff(x,y,z,w,h,d,c,rot=0){oval(x,y,z,w,h,d,c,rot,softBall);}
@@ -157,17 +157,7 @@ function limbs(){
 }
 buildHead();clothes();limbs();
 const parcel=group(gait[0].palm),sleeved=group(satchel),bottle=group(gait[0].palm);
-const heldBat=group(handItem),heldPipe=group(handItem),heldWrench=group(handItem);
-parts(heldBat,()=>{
-  box(0,-.08,.2,.095,.095,.86,'#a9603d');box(0,-.08,.62,.12,.11,.15,'#d88b51');
-});
-parts(heldPipe,()=>{
-  cyl(0,-.08,.2,.052,.86,'#8aa2b5',12,.052,[PI/2,0,0]);ring(0,-.08,.62,.061,.013,'#d6e4e9',[PI/2,0,0],12);
-});
-parts(heldWrench,()=>{
-  box(0,-.08,.2,.086,.1,.68,'#718ca1');box(0,-.08,.55,.25,.09,.1,'#9cb5c3');
-});
-handItem.visible=false;
+const handItem=mountWeapons(gait[1].palm);
 parts(parcel,()=>{
   box(0,-.084,.035,.128,.184,.097,'#ffd378');card(0,-.079,.085,.114,.158,poster[2]);
 });
@@ -247,30 +237,69 @@ const splashes=Array.from({length:6},()=>{
 function kickWater(x,z){
   const m=splashes.find(s=>!s.visible)||splashes[0];m.position.set(x,.017,z);m.visible=true;m.userData.age=0;
 }
-const localRig={traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,handItem,heldBat,heldPipe,heldWrench,gait,tresses,shoeShade};
+const localRig={traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,handItem,gait,tresses,shoeShade};
+const gripRotation=new T.Quaternion(),gripAim=new T.Euler(0,0,0,'YXZ');
+function poseWeapon(rig,spec,age,amount,stride,reach){
+  const {chest,head,gait,handItem,hips}=rig,{arm,fore,palm}=gait[1];
+  const heavy=spec.kind==='wrench'||spec.kind==='mallet',quick=spec.kind==='pipe'||spec.kind==='bokken';
+  const {windup,active,cooldown}=spec,end=windup+active;
+  const smooth=x=>x*x*(3-2*x);
+  if(spec.speed){
+    const ready=smooth(clamp(age/windup,0,1))*(1-smooth(clamp((age-windup-8)/(cooldown-windup-8),0,1)));
+    const recoil=age>=windup?Math.exp(-(age-windup)*.22):0;
+    chest.rotation.y-=.28*ready;head.rotation.y+=.21*ready;
+    arm.rotation.set(-.61-.62*ready+.13*recoil,-.22,.19-.1*ready,'YXZ');
+    fore.rotation.x=-.89+.52*ready-.32*recoil;
+    gripAim.set(.37*(1-ready)-.19*recoil,.29*(1-ready),0,'YXZ');
+    gripRotation.copy(chest.quaternion).multiply(arm.quaternion).multiply(fore.quaternion).multiply(palm.quaternion).invert();
+    handItem.quaternion.setFromEuler(gripAim).premultiply(gripRotation);
+    return;
+  }
+  const load=smooth(clamp(age/windup,0,1)),recover=smooth(clamp((age-end)/(cooldown-end),0,1));
+  const k=load*(1-recover),phase=clamp((age-windup)/active,0,1),sweep=1-2*phase;
+  const drive=sin(PI*phase),twist=(heavy?.29:.56)*sweep*k;
+  chest.rotation.y+=twist;head.rotation.y-=twist*.76;
+  chest.rotation.x+=k*((heavy?.27:.13)*phase-.064*sweep);
+  chest.rotation.z-=k*.08*sweep;hips.position.y-=k*(heavy?.093:.045)*phase;
+  const off=gait[0];off.arm.rotation.z-=.25*k;off.arm.rotation.x-=.53*sweep*k;
+  off.fore.rotation.x-=.37*k;
+  arm.rotation.set(-.38+.1*amount*cos(stride)-.42*reach-k*(.56+.48*drive+(heavy?.56:.18)*sweep),
+    k*(.57*sweep-.43),.28+.12*k,'YXZ');
+  fore.rotation.x=-.79+.49*drive*k-.33*reach-(heavy?.55:.27)*k*max(0,sweep);
+  // The weapon stays in the fist. Cancel inherited rotations to aim relative to player forward.
+  const yaw=spec.arc*PI/360*sweep-.14-.16*phase;
+  const pitch=heavy?-.84+1.42*phase:quick?-.45+.78*phase:-.12+.16*phase;
+  gripAim.set(-.32*(1-k)+k*pitch+.035*amount*cos(stride),.66*(1-k)+yaw*k,
+    (heavy||spec.kind==='pan'?1.12:.18)*(1-k)+.36*k*sweep,'YXZ');
+  gripRotation.copy(chest.quaternion).multiply(arm.quaternion).multiply(fore.quaternion).multiply(palm.quaternion).invert();
+  handItem.quaternion.setFromEuler(gripAim).premultiply(gripRotation);
+}
 function animatePlayer(p,t,dt,rig=localRig){
-  const {traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,handItem,heldBat,heldPipe,heldWrench,gait,tresses,shoeShade}=rig;
+  const {traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,handItem,gait,tresses,shoeShade}=rig;
   const stride=p.stride,amount=p.walk,reach=sin(clamp(p.reach/.49,0,1)*PI),breath=sin(2.75*t);
   traveler.position.set(p.x,p.ground,p.z);traveler.rotation.set(0,p.angle,0);
   hips.position.y=.666-.031*amount*Math.abs(cos(stride));
   chest.rotation.y=.087*sin(stride)*amount-.108*reach;
   chest.rotation.z=.025*amount*cos(stride)+.009*breath;
   chest.rotation.x=.055*amount+.062*reach;
-  const hitAge=p.hit?t-p.hit*.01:99;
-  if(hitAge>=0&&hitAge<.24)chest.rotation.z+=.09*(1-hitAge/.24);
+  const hitAge=p.hit?t-p.hit*.01:99,flinch=hitAge>=0?max(0,1-hitAge/.27):0;
+  const down=p.downUntil?clamp(min(hitAge/.23,(p.downUntil*.01-t)/.32),0,1):0;
+  chest.rotation.x+=.58*down-.29*flinch;chest.rotation.z+=.14*flinch;
+  hips.position.y-=.32*down;
   satchel.visible=true;satchel.rotation.x=.048*amount*sin(2*stride);
   head.rotation.y=.084*sin(1.07*t)*(1-amount)-.045*amount*sin(stride);
   head.rotation.z=-.027*sin(1.31*t)*(1-amount);
-  head.rotation.x=-.076+.024*breath-.047*amount;
+  head.rotation.x=-.076+.024*breath-.047*amount+.23*down-.15*flinch;
   head.position.y=.718+.005*breath+.007*amount*cos(stride*2);
   facePrint.uniforms.decal.value=eyeMaps[+(t%3.79<.116||t%9.3>9.208)];
   for(const node of tresses)node.rotation.x=.062*sin(3.08*t)+.086*amount*sin(stride);
-  const opened=p.borrowed&&!p.inside&&!p.awning&&!p.riding;
+  const spec=!p.riding&&weaponSpecs.get(p.weapon);
+  const opened=p.borrowed&&!p.inside&&!p.awning&&!p.riding&&!spec&&!p.downUntil;
   for(const j of gait){
     j.thigh.position.x=j.s*.095;j.arm.rotation.y=0;
     const walk=cos(stride)*j.s*amount,lift=max(0,sin(stride)*j.s)*amount;
-    j.thigh.rotation.x=-.414*walk-.366*lift;
-    j.shin.rotation.x=.727*lift+.044*amount;
+    j.thigh.rotation.x=-.414*walk-.366*lift-down*(j.s>0?1.68:.52);
+    j.shin.rotation.x=.727*lift+.044*amount+down*(j.s>0?1.68:2.08);
     j.boot.rotation.x=-j.thigh.rotation.x-j.shin.rotation.x+.18*lift;
     j.arm.rotation.z=j.s*(.155+.058*amount+.051*reach);
     j.arm.rotation.x=.35*walk+.04*sin(2.75*t)+.038;
@@ -279,12 +308,14 @@ function animatePlayer(p,t,dt,rig=localRig){
       j.arm.rotation.x-=1.245*reach;j.fore.rotation.x-=.298*reach;
       if(opened){j.arm.rotation.x=-.208;j.fore.rotation.x=-1.642;}
     }else if(p.can||p.basket){j.arm.rotation.x=.032;j.fore.rotation.x=-1.38;}
+    j.arm.rotation.z+=j.s*.49*flinch;j.arm.rotation.x-=.88*down;
   }
   parcel.visible=p.basket&&!p.riding;bottle.visible=p.can&&!p.basket&&!p.riding;
-  const weapon=p.weapon||'',attackAge=p.attack?t-p.attack*.01:99,swing=weapon&&attackAge>=0&&attackAge<.38?sin(clamp(attackAge/.38,0,1)*PI):0;
-  handItem.visible=!!weapon&&!p.riding;
-  heldBat.visible=weapon==='bat';heldPipe.visible=weapon==='pipe';heldWrench.visible=weapon==='wrench';
-  handItem.position.set(.27,.35,.09);handItem.rotation.set(-.42*swing,0,-.62*swing);
+  handItem.visible=!!spec;
+  if(spec){
+    for(const model of handItem.children)model.visible=model.name===p.weapon;
+    poseWeapon(rig,spec,p.attack?t*100-p.attack:0,amount,stride,reach);
+  }
   parasol.visible=opened;sleeved.visible=p.borrowed&&!opened;
   if(opened){
     parasol.position.set(.267,.916,.241);parasol.rotation.set(-.157,.1,.159);

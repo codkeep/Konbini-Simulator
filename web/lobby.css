@@ -31,6 +31,15 @@
 .tag{position:absolute;top:0;left:0;text-align:center;display:flex;flex-direction:column;align-items:center;width:max-content;max-width:calc(100vw - 22px);filter:drop-shadow(0 1px 3px #11173c70)}
 .tag b{display:block;padding:2px 9px;font-size:12px;line-height:18px;max-width:min(182px,75vw);white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#fff;background:#0a293eda;border-radius:5px;border:1px solid #fff6;box-sizing:border-box}
 .tag.mine b{background:#ffdb82;color:#142e41;border-color:#fff4b4}
+.tag.guarded b{border-color:#e8fffc;box-shadow:0 0 0 2px #51e4d9,0 0 9px #69ffe4aa}
+.vital{display:block;box-sizing:border-box;position:relative;width:72px;height:8px;margin-top:3px;overflow:hidden;border:1px solid #f5f9ffe0;border-radius:4px;background:#101b2ceb;box-shadow:0 1px 3px #091027ad}
+.vital i,.vital:before,.vital:after{position:absolute;inset:0;content:'';transform-origin:left}
+.vital:before{background:#fff2c2;transform:scaleX(var(--hp));transition:transform .26s ease-out .11s}
+.vital i{background:linear-gradient(#91ffbf,#2ac79d);transform:scaleX(var(--hp))}
+.vital.worn i{background:linear-gradient(#ffe38b,#fb9c44)}
+.vital.low i{background:linear-gradient(#ff9d89,#ef4357)}
+.vital:after{background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),#131e403d calc(25% - 1px) 25%)}
+@media(prefers-reduced-motion:reduce){.vital:before{transition:none}}
 .say{position:relative;margin-bottom:8px;padding:8px 13px;color:#112d41;background:#fffcf0;white-space:pre-wrap;max-width:min(226px,72vw);overflow-wrap:anywhere;border-radius:13px;text-align:left;font-size:15px;line-height:1.46;font-weight:500}
 .say:after{content:'';position:absolute;left:calc(50% - 6px);bottom:-6px;border-top:7px solid #fffcf0;border-left:6px solid transparent;border-right:6px solid transparent}
 #interaction,#target-pin{z-index:2}

@@ -9,6 +9,7 @@
     <div class="dial">{{ChevronUp}}{{ChevronUp}}{{ChevronUp}}{{ChevronUp}}</div>
     <div class="thumb"><i></i></div>
   </div>
+  <button id="sprint-key" class="disc" type="button" aria-label="锁定奔跑" aria-pressed="false" hidden>{{Zap}}<span>奔跑</span></button>
   <div id="drive-actions" hidden>
     <div id="flight-actions" hidden>
       <button type="button" id="lift-key" class="disc" title="上升" aria-label="上升">{{ArrowUpFromLine}}</button>
@@ -18,8 +19,10 @@
     <button type="button" id="brake-key" class="disc" title="刹车">{{CirclePause}}<span>刹车</span></button>
   </div>
   <div id="idle-hand" class="disc" aria-hidden="true">{{Hand}}<span>互动</span></div>
-  <button id="attack-key" class="disc" type="button" aria-label="攻击" title="攻击">{{Target}}<span>攻击</span></button>
+  <button id="attack-key" class="disc" type="button" aria-label="攻击" title="攻击">{{Swords}}{{Crosshair}}<span>攻击</span></button>
+  <button id="drop-key" class="disc" type="button" aria-label="丢下武器" title="丢下武器" hidden>{{ArrowDownToLine}}<span>丢下</span></button>
   <div id="action-icons" hidden>
+    <i data-action="weapon">{{HandGrab}}</i>
     <i data-action="wheel">{{FerrisWheel}}</i><i data-action="train">{{TrainFront}}</i>
     <i data-action="cinema">{{Film}}</i><i data-action="fountain">{{Waves}}</i>
     <i data-action="beacon">{{Lightbulb}}</i><i data-action="pins">{{RotateCcw}}</i>
@@ -35,16 +38,14 @@
     <i data-action="leave">{{LogOut}}</i><i data-action="sit">{{Armchair}}</i>
   </div>
 </div>
-<aside id="drive-help" hidden lang="zh-CN" aria-live="polite">
-  <strong>驾驶操作</strong>
-  <span id="drive-help-text">WASD 移动 · Space 刹车 · B 鸣笛 · E 下车</span>
-</aside>
 <aside id="game-help" hidden lang="zh-CN" aria-label="游戏说明">
   <div class="game-help-head"><strong>游戏说明</strong><div class="game-help-actions"><button id="game-help-toggle" type="button" aria-controls="game-help-body" aria-expanded="true">收起</button><button id="game-help-close" class="game-help-close" type="button" aria-label="关闭游戏说明">×</button></div></div>
   <div id="game-help-body">
     <div class="game-help-line"><span class="game-help-key">W A S D</span><span>移动 / 驾驶转向</span></div>
+    <div class="game-help-line"><span class="game-help-key">Shift</span><span>步行时按住奔跑</span></div>
     <div class="game-help-line"><span class="game-help-key">E</span><span>互动 / 上车 / 下车</span></div>
-    <div class="game-help-line"><span class="game-help-key">Q</span><span>挥击近战武器，只攻击玩家单位</span></div>
+    <div class="game-help-line"><span class="game-help-key">Q</span><span>挥击 / 发射泡泡弹</span></div>
+    <div class="game-help-line"><span class="game-help-key">G</span><span>丢下当前武器</span></div>
     <div class="game-help-line"><span class="game-help-key">Enter</span><span>打开聊天</span></div>
     <div class="game-help-line"><span class="game-help-key">Space</span><span>刹车</span></div>
     <div class="game-help-line"><span class="game-help-key">B</span><span>车铃 / 鸣笛</span></div>

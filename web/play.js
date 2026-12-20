@@ -36,6 +36,7 @@ function doorPosition(){
 }
 doorPosition();
 const keys=new Set();
+const sprintHeld=()=>keys.has('ShiftLeft')||keys.has('ShiftRight');
 const bikeTarget=bikes[0];
 const targets=[
   ...Object.entries(district.targets).map(([id,[x,z,reach]])=>({id,x,z,reach})),
@@ -47,13 +48,16 @@ const targets=[
   {id:'till',x:-1.453,z:-2.711,reach:1.161,inside:true},
   ...racks.map(s=>({id:'rack',x:s.x,z:s.z,reach:.983,inside:true,rack:s}))
 ];
+function insideShop(x,z){return x> -5.67&&x<2.47&&z<entryZ&&z> -5.231;}
 function proximity(){
+  if(p.downUntil)return null;
   if(p.riding)return p.vehicle||bikeTarget;
   let winner=null,score=Infinity;
   for(const it of targets){
     if(it.id!=='door'&&!!it.inside!==p.inside)continue;
-    if(it.id==='weapon'&&it.owner)continue;
-    if(p.deck&&it.id!=='cart')continue;
+    if(it.id==='weapon'){
+      if(!it.root.visible||it.deck!==(p.deck||0))continue;
+    }else if(p.deck&&it.id!=='cart')continue;
     let x=it.x,z=it.z;
     if(it.id==='cart'){
       if(it.airborne||(it.deck||0)!==(p.deck||0))continue;
@@ -148,14 +152,14 @@ function simulate(dt,yaw){
   if(p.riding){rideStep(dt);return;}
   let strafe=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
   let back=Number(keys.has('KeyS'))-Number(keys.has('KeyW'));
-  const mag=Math.hypot(strafe,back),speed=(p.inside?1.64:2.099)/max(1,mag);
+  const mag=Math.hypot(strafe,back),speed=(p.inside?1.64:2.099)*(sprintHeld()?1.5:1)/max(1,mag);
   const dx=(strafe*cos(yaw)+back*sin(yaw))*speed,dz=(back*cos(yaw)-strafe*sin(yaw))*speed;
   if(mag>.01)p.facing=Math.atan2(dx,dz);
   p.angle+=Math.atan2(sin(p.facing-p.angle),cos(p.facing-p.angle))*(1-Math.exp(-dt*15));
   const smooth=1-Math.exp(-dt*(mag?18:29));
   p.vx+=(dx-p.vx)*smooth;p.vz+=(dz-p.vz)*smooth;
   const distance=abs(p.vx)+abs(p.vz)>.003?resolveWalk(p.vx*dt,p.vz*dt):0;
-  p.inside=p.x>-5.67&&p.x<2.47&&p.z<entryZ&&p.z>-5.231;
+  p.inside=insideShop(p.x,p.z);
   p.awning=p.x> -6.102&&p.x<2.88&&p.z<1.41&&p.z> -5.41;
   p.floor=floorAt(p.x,p.z);p.ground+=(p.floor-p.ground)*(1-Math.exp(-dt*41));
   p.walk+=(min(1,distance/dt/1.54)-p.walk)*(1-Math.exp(-dt*19));

@@ -1,8 +1,10 @@
 // A captured thumb belongs to its control, never to the camera's pinch gesture.
 const touchHUD=(()=>{
-  const el=id=>document.getElementById(id),root=el('touch-hud'),body=document.body,help=el('drive-help'),helpText=el('drive-help-text');
+  const el=id=>document.getElementById(id),root=el('touch-hud'),body=document.body;
   const pad=el('move-pad'),thumb=pad.querySelector('.thumb'),brake=el('brake-key'),bell=el('bell-key');
-  const view=el('view-key'),sound=el('sound-key'),drive=el('drive-actions'),idle=el('idle-hand'),attack=el('attack-key');
+  const view=el('view-key'),sound=el('sound-key'),drive=el('drive-actions'),idle=el('idle-hand'),attack=el('attack-key'),drop=el('drop-key');
+  const sprint=el('sprint-key'),sprintLabel=sprint.querySelector('span');
+  let sprintLocked=false;
   const icons=new Map([...el('action-icons').children].map(n=>[n.dataset.action,n.firstElementChild]));
   const coarse=matchMedia('(pointer:coarse)');
   const flight=el('flight-actions');let lift=0,liftId=null;
@@ -63,16 +65,44 @@ const touchHUD=(()=>{
   root.oncontextmenu=e=>e.preventDefault();
   root.addEventListener('pointerdown',()=>foley.enable());
   view.onclick=toggleOverview;el('center-key').onclick=reset;
-  bell.onclick=ringBike;attack.onclick=()=>{foley.enable();netGame.attack()};sound.onclick=()=>{foley.toggle();updateSound()};
+  bell.onclick=ringBike;sound.onclick=()=>{foley.toggle();updateSound()};
+  function strike(){foley.enable();netGame.attack()}
+  attack.onpointerdown=e=>{if(e.button===0)strike()};
+  attack.onclick=e=>{if(e.detail===0)strike()};
+  function discard(){foley.enable();netGame.drop()}
+  drop.onpointerdown=e=>{if(e.button===0)discard()};
+  drop.onclick=e=>{if(e.detail===0)discard()};
+  function setSprintLocked(locked){
+    sprintLocked=locked;
+    sprint.setAttribute('aria-pressed',String(locked));
+    sprintLabel.textContent=locked?'已锁定':'奔跑';
+  }
+  function toggleSprint(){
+    if(!enabled||sprint.hidden||netGame.blocked||overview||p.riding)return;
+    setSprintLocked(!sprintLocked);
+    netGame.input();
+  }
+  // Handle the tap even when the primary finger is holding the joystick.
+  let sprintPointer=null;
+  sprint.onpointerdown=e=>{
+    if(e.button!==0||sprintPointer!==null)return;
+    sprintPointer=e.pointerId;
+    sprint.setPointerCapture(e.pointerId);
+  };
+  sprint.onpointerup=e=>{
+    if(e.pointerId!==sprintPointer)return;
+    sprintPointer=null;
+    if(sprint.contains(document.elementFromPoint(e.clientX,e.clientY)))toggleSprint();
+  };
+  sprint.onlostpointercapture=e=>{if(e.pointerId===sprintPointer)sprintPointer=null};
+  sprint.onclick=e=>{if(e.detail===0)toggleSprint()};
+  sprint.onkeydown=e=>{if(e.code==='Space')e.stopPropagation()};
   function updateSound(){iconButton(sound,foley.muted,foley.muted?'恢复声音':'静音')}
   function iconButton(button,on,label){
     if(button.title===label)return;
     button.title=label;button.setAttribute('aria-label',label);button.classList.toggle('alternate',on);
   }
   function update(target){
-    const riding=!!p.riding,flightMode=!!p.vehicle?.spec?.rotor;
-    help.hidden=coarse.matches||!riding;
-    if(riding)helpText.textContent=flightMode?'WASD 飞行 · R 上升 · F 下降 · Space 刹车 · E 下机':'WASD 油门/转向 · Space 刹车 · B 鸣笛 · E 下车';
     const hidden=!enabled||netGame.blocked;
     if(hidden!==root.hidden)root.hidden=hidden;
     if(hidden)return;
@@ -81,6 +111,7 @@ const touchHUD=(()=>{
     const next=overview?'overview':passenger?'passenger':driver?'driver':p.riding?'bike':'foot';
     if(next!==mode){
       mode=next;body.dataset.control=mode;
+      sprint.hidden=mode!=='foot';
       pad.hidden=overview||passenger;drive.hidden=overview||!p.riding||passenger;
       pad.setAttribute('aria-label',p.riding?'方向与油门':'移动摇杆');
       iconButton(bell,driver,driver?'鸣笛':'车铃');
@@ -89,7 +120,12 @@ const touchHUD=(()=>{
     updateSound();
     const hideHand=!!target||overview;
     if(idle.hidden!==hideHand)idle.hidden=hideHand;
-    attack.hidden=overview||!p.weapon||p.riding;
+    drop.hidden=attack.hidden=overview||!p.weapon||p.riding;
+    if(!attack.hidden){
+      const firing=!!weaponSpecs.get(p.weapon)?.speed;
+      iconButton(attack,firing,firing?'发射':'攻击');
+      const label=attack.querySelector('span');if(label.textContent!==attack.title)label.textContent=attack.title;
+    }
     const action=p.riding?'leave':target?.seats?.[0]?'sit':target?.spec?.rotor?'flight':target?.id;
     if(action&&action!==glyph){
       icons.get(glyph)?.remove();useButton.prepend(icons.get(action));glyph=action;
@@ -104,5 +140,6 @@ const touchHUD=(()=>{
   }
   window.visualViewport?.addEventListener('resize',keyboard);
   window.visualViewport?.addEventListener('scroll',keyboard);
-  return {get stick(){return stick},get lift(){return lift},get braking(){return brakeId!==null},release,update};
+  return {get stick(){return stick},get lift(){return lift},get braking(){return brakeId!==null},
+    get sprintLocked(){return enabled&&sprintLocked},setSprintLocked,release,update};
 })();
