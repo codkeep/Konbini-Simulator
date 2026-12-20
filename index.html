@@ -344,7 +344,7 @@ THE SOFTWARE.
     <details id="touch-info">
       <summary aria-label="游戏信息" title="游戏信息"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary>
       <div class="game-help-credit">
-        <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><span class="game-help-build">版本 v1.0.18</span></div>
+        <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><span class="game-help-build">版本 v1.0.19</span></div>
         <div class="game-help-meta"><span>制作方 QQ 群</span><span>289304672</span></div>
         <a class="game-help-meta" href="https://game.codkeep.com" target="_blank" rel="noreferrer"><span>游戏入口</span><span>game.codkeep.com <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span></a>
       </div>
@@ -402,7 +402,7 @@ THE SOFTWARE.
     <div class="game-help-line"><span class="game-help-key">鼠标</span><span>移动转向 · 滚轮缩放</span></div>
     <div class="game-help-line"><span class="game-help-key">Esc</span><span>释放鼠标 · 点击画面锁定</span></div>
     <footer class="game-help-credit" aria-label="制作方信息">
-      <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><span class="game-help-build">版本 v1.0.18</span></div>
+      <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><span class="game-help-build">版本 v1.0.19</span></div>
       <div class="game-help-meta"><span>制作方 QQ 群</span><span>289304672</span></div>
       <a class="game-help-meta" href="https://game.codkeep.com" target="_blank" rel="noreferrer"><span>游戏入口</span><span>game.codkeep.com <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span></a>
     </footer>
@@ -4040,7 +4040,7 @@ const buildRoadCoach=(()=>{
 
 const deckLevels=district.helipads.map(([x,z])=>district.blocks.find(([bx,bz])=>bx===x&&bz===z)[4]+.125);
 const motorPool=(()=>{
-  Object.assign(tour,{index:0,spec:district.fleet[0],alt:0});
+  Object.assign(tour,{index:0,spec:district.fleet[0],alt:0,ground:0});
   const finishes={
     convertible:['#f35c66',cream],
     'tuk-tuk':['#ffbe36',tea],
@@ -4059,7 +4059,7 @@ const motorPool=(()=>{
     const {x,z,w,d,rotor,model}=spec,body=group(island,x,0,z),roof=group(body),tyres=[],fans=[];
     const [basePaint,stripe]=finishes[model],paint=spec.paint??basePaint,u=w/2,l=d/2;
     const coach=model==='coach6'||model==='coach8';
-    const home={x,z,heading:0,spin:0,steer:0,speed:0,alt:0,lift:0,deck:0,airborne:false,seats:spec.seats.map(()=>0)};
+    const home={x,z,heading:0,spin:0,steer:0,speed:0,alt:0,ground:0,lift:0,deck:0,airborne:false,seats:spec.seats.map(()=>0)};
     const beamSlot=rotor?-1:nextBeamSlot++;
     const m={home,...home,id:'cart',name:spec.name,reach:.91,spec,index,beamSlot,body,roof,tyres,fans};
     function tyre(x,z,front){
@@ -4192,7 +4192,10 @@ const motorPool=(()=>{
     const {body,x,z,alt,heading,steer,spin,shade}=m;
     body.position.set(x,alt,z);
     body.rotation.set(m.airborne?m.speed*.005:0,heading,m.airborne?-steer*.1:0,'YXZ');
-    const surface=deckLevels[m.deck-1]??0;
+    const deckSurface=deckLevels[m.deck-1]??0;
+    const surface=m.deck?deckSurface:(m.airborne?0:m.ground||0);
+    const bodyY=m.deck?alt:alt+surface;
+    body.position.y=bodyY;
     shade.position.set(x,surface+.012,z);shade.rotation.y=heading;shade.scale.setScalar(1/(1+max(0,alt-surface)*.044));
     m.wheel.rotation.z=steer*1.1;
     // The server sends travel as the rotation of a .29 m reference wheel.
@@ -7962,6 +7965,8 @@ const netGame=(()=>{
       if(m.spec){
         m.deck=src.Deck||0;m.airborne=!!src.Alt&&!m.deck;
         m.alt=lerp(m.alt,src.Alt||0,k);
+        m.ground=lerp(m.ground,src.Ground||0,k);
+        if(!m.airborne&&!m.deck&&abs(m.ground-(src.Ground||0))<.002)m.ground=src.Ground||0;
         if(!m.airborne&&abs(m.alt-(src.Alt||0))<.005)m.alt=src.Alt||0;
         m.lift=src.Lift||0;motorPool.place(m,dt);continue;
       }
@@ -8021,7 +8026,7 @@ const netGame=(()=>{
         s.stride=lerp(s.stride,motion.stride,k);s.run=lerp(s.run,motion.run,k);s.stepSize=lerp(s.stepSize,motion.stepSize,k);
       }else a.poses.apply(playerPoseTime,s);
       const car=s.vehicle?.spec?s.vehicle:null;
-      s.floor=car?car.alt:deckLevels[s.deck-1]??floorAt(s.x,s.z);
+      s.floor=car?(car.alt+(car.deck?0:car.ground||0)):deckLevels[s.deck-1]??floorAt(s.x,s.z);
       s.ground=car?s.floor:lerp(s.ground,s.floor,k);
       if(s.rail)coastLine.locate(s,b,dt);
       const crouch=q.Crouching?1:0;

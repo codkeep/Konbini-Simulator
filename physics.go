@@ -172,6 +172,11 @@ func (w *world) simulate() {
 			continue
 		}
 		c.drive(b, driver)
+		if c.spec().Rotor > 0 || c.Deck != 0 {
+			c.Ground = 0
+		} else {
+			c.Ground += (w.vehicleGround(c) - c.Ground) * ease(14)
+		}
 	}
 	for i, b := range s.rail {
 		c := &w.Rail.Cars[i]

@@ -5,7 +5,7 @@ import "math"
 // Local +Z points forward. Seats are front row first, then the rear row.
 type shuttle struct {
 	X, Z, Angle, Speed, Steer, Spin float64
-	Alt, Lift                       float64 `json:",omitempty"`
+	Alt, Ground, Lift               float64 `json:",omitempty"`
 	index                           int
 	Deck                            int `json:",omitempty"`
 	Seats                           [8]int

@@ -1,6 +1,6 @@
 const deckLevels=district.helipads.map(([x,z])=>district.blocks.find(([bx,bz])=>bx===x&&bz===z)[4]+.125);
 const motorPool=(()=>{
-  Object.assign(tour,{index:0,spec:district.fleet[0],alt:0});
+  Object.assign(tour,{index:0,spec:district.fleet[0],alt:0,ground:0});
   const finishes={
     convertible:['#f35c66',cream],
     'tuk-tuk':['#ffbe36',tea],
@@ -19,7 +19,7 @@ const motorPool=(()=>{
     const {x,z,w,d,rotor,model}=spec,body=group(island,x,0,z),roof=group(body),tyres=[],fans=[];
     const [basePaint,stripe]=finishes[model],paint=spec.paint??basePaint,u=w/2,l=d/2;
     const coach=model==='coach6'||model==='coach8';
-    const home={x,z,heading:0,spin:0,steer:0,speed:0,alt:0,lift:0,deck:0,airborne:false,seats:spec.seats.map(()=>0)};
+    const home={x,z,heading:0,spin:0,steer:0,speed:0,alt:0,ground:0,lift:0,deck:0,airborne:false,seats:spec.seats.map(()=>0)};
     const beamSlot=rotor?-1:nextBeamSlot++;
     const m={home,...home,id:'cart',name:spec.name,reach:.91,spec,index,beamSlot,body,roof,tyres,fans};
     function tyre(x,z,front){
@@ -152,7 +152,10 @@ const motorPool=(()=>{
     const {body,x,z,alt,heading,steer,spin,shade}=m;
     body.position.set(x,alt,z);
     body.rotation.set(m.airborne?m.speed*.005:0,heading,m.airborne?-steer*.1:0,'YXZ');
-    const surface=deckLevels[m.deck-1]??0;
+    const deckSurface=deckLevels[m.deck-1]??0;
+    const surface=m.deck?deckSurface:(m.airborne?0:m.ground||0);
+    const bodyY=m.deck?alt:alt+surface;
+    body.position.y=bodyY;
     shade.position.set(x,surface+.012,z);shade.rotation.y=heading;shade.scale.setScalar(1/(1+max(0,alt-surface)*.044));
     m.wheel.rotation.z=steer*1.1;
     // The server sends travel as the rotation of a .29 m reference wheel.

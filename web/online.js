@@ -408,6 +408,8 @@ const netGame=(()=>{
       if(m.spec){
         m.deck=src.Deck||0;m.airborne=!!src.Alt&&!m.deck;
         m.alt=lerp(m.alt,src.Alt||0,k);
+        m.ground=lerp(m.ground,src.Ground||0,k);
+        if(!m.airborne&&!m.deck&&abs(m.ground-(src.Ground||0))<.002)m.ground=src.Ground||0;
         if(!m.airborne&&abs(m.alt-(src.Alt||0))<.005)m.alt=src.Alt||0;
         m.lift=src.Lift||0;motorPool.place(m,dt);continue;
       }
@@ -467,7 +469,7 @@ const netGame=(()=>{
         s.stride=lerp(s.stride,motion.stride,k);s.run=lerp(s.run,motion.run,k);s.stepSize=lerp(s.stepSize,motion.stepSize,k);
       }else a.poses.apply(playerPoseTime,s);
       const car=s.vehicle?.spec?s.vehicle:null;
-      s.floor=car?car.alt:deckLevels[s.deck-1]??floorAt(s.x,s.z);
+      s.floor=car?(car.alt+(car.deck?0:car.ground||0)):deckLevels[s.deck-1]??floorAt(s.x,s.z);
       s.ground=car?s.floor:lerp(s.ground,s.floor,k);
       if(s.rail)coastLine.locate(s,b,dt);
       const crouch=q.Crouching?1:0;

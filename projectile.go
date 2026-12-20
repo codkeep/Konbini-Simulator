@@ -46,7 +46,7 @@ func (w *world) combatFloor(p *player) float64 {
 		return rider.ground
 	}
 	if c := w.car(p.ID); c != nil {
-		return c.Alt
+		return c.Alt + c.Ground
 	}
 	if p.Deck > 0 && p.Deck <= len(rooftops) {
 		return rooftops[p.Deck-1].height
