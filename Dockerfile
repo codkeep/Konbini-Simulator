@@ -5,7 +5,8 @@ COPY vendor/ vendor/
 COPY web/district.json web/
 COPY *.go index.html ./
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off
-RUN go test -mod=vendor -count=1 ./...
+ARG SKIP_GAME_TESTS=false
+RUN if [ "$SKIP_GAME_TESTS" != true ]; then go test -mod=vendor -count=1 ./...; fi
 ARG TARGETOS TARGETARCH
 ARG VERSION=dev
 RUN GOOS=$TARGETOS GOARCH=$TARGETARCH go build -mod=vendor -trimpath -buildvcs=false -ldflags="-s -w -X main.version=$VERSION" -o /tsukimi .

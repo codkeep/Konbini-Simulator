@@ -9,6 +9,29 @@
 }
 #drive-help strong{color:#ffdf8b;font-size:13px;line-height:18px}
 #drive-help span{color:#d8f3ef;white-space:nowrap}
+#game-help[hidden],#game-help-reopen[hidden]{display:none}
+#game-help{
+  position:fixed;right:18px;bottom:max(86px,env(safe-area-inset-bottom) + 78px);z-index:4;
+  width:min(292px,calc(100vw - 36px));box-sizing:border-box;padding:12px 14px;
+  color:rgba(255,255,255,.88);font:500 12px/18px 'Microsoft YaHei UI','PingFang SC',sans-serif;
+  background:rgba(4,10,22,.52);border:1px solid rgba(255,255,255,.22);border-radius:8px;
+  box-shadow:0 8px 24px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.08);
+  backdrop-filter:blur(8px);pointer-events:auto;
+}
+#game-help .game-help-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.14)}
+#game-help strong{font-size:13px;font-weight:600;letter-spacing:.08em;color:rgba(255,255,255,.94)}
+#game-help .game-help-actions{display:flex;align-items:center;gap:8px}
+#game-help button,#game-help-reopen{font:inherit;color:rgba(255,255,255,.72);background:transparent;border:1px solid rgba(255,255,255,.2);border-radius:4px;cursor:pointer}
+#game-help button{min-width:38px;padding:2px 7px}
+#game-help button:hover,#game-help button:focus-visible,#game-help-reopen:hover,#game-help-reopen:focus-visible{color:#fff;border-color:rgba(255,255,255,.52);background:rgba(255,255,255,.08);outline:0}
+#game-help .game-help-close{width:23px;min-width:23px;padding:0;font-size:16px;line-height:20px}
+#game-help-body{display:grid;gap:5px;padding-top:9px}
+#game-help-body[hidden]{display:none}
+.game-help-line{display:grid;grid-template-columns:68px 1fr;gap:9px;align-items:center}
+.game-help-key{display:inline-block;padding:0 5px;border:1px solid rgba(255,255,255,.28);border-radius:3px;color:rgba(255,255,255,.94);font:600 11px/18px Arial,sans-serif;text-align:center;white-space:nowrap}
+.game-help-note{margin:4px 0 0;padding-top:7px;border-top:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.68)}
+#game-help-reopen{position:fixed;right:18px;bottom:max(86px,env(safe-area-inset-bottom) + 78px);z-index:4;padding:6px 10px;letter-spacing:.04em;backdrop-filter:blur(8px)}
+@media(pointer:coarse){#game-help,#game-help-reopen{display:none!important}}
 body.touch{
   --left:max(17px,env(safe-area-inset-left) + 9px);--right:max(17px,env(safe-area-inset-right) + 9px);
   --top:max(13px,env(safe-area-inset-top) + 7px);--base:max(19px,env(safe-area-inset-bottom) + 11px);

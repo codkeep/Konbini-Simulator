@@ -7,6 +7,7 @@ type shuttle struct {
 	X, Z, Angle, Speed, Steer, Spin float64
 	Alt, Lift                       float64 `json:",omitempty"`
 	index                           int
+	Deck                            int `json:",omitempty"`
 	Seats                           [4]int
 }
 
@@ -26,6 +27,7 @@ func (w *world) car(id int) *shuttle {
 	return nil
 }
 func (c *shuttle) spec() vehicleSpec { return district.Fleet[c.index] }
+func (c *shuttle) airborne() bool    { return c.Alt > 0 && c.Deck == 0 }
 
 func (w *world) mount(id int) *bicycle {
 	for i := range w.Bikes {
@@ -63,6 +65,7 @@ func (c *shuttle) place(p *player, i int) {
 	pos := c.spec().Seats[i]
 	q := c.at(pos[0], pos[1])
 	p.X, p.Z, p.Angle, p.facing = q.x, q.z, c.Angle, c.Angle
+	p.Deck = c.Deck
 }
 func (w *world) vehicleContact(q *point, r float64, ignore *bicycle, skipCart bool) bool {
 	hit := false
@@ -92,7 +95,7 @@ func (w *world) landing(q point, rider *player) bool {
 		return false
 	}
 	for _, peer := range w.Players {
-		if peer != rider && math.Hypot(peer.X-q.x, peer.Z-q.z) < .51 {
+		if peer != rider && peer.Deck == 0 && !w.playerInAir(peer) && math.Hypot(peer.X-q.x, peer.Z-q.z) < .51 {
 			return false
 		}
 	}
@@ -105,8 +108,14 @@ func (w *world) exitCart(c *shuttle, p *player, i int) bool {
 	for _, x := range []float64{side, -side, side * 1.28, -side * 1.28, 0, .57, -.57} {
 		for _, z := range []float64{row, row + .55, row - .55, 0, -1, 1, -s.D/2 - .4, s.D/2 + .4} {
 			q := c.at(x, z)
-			if w.landing(q, p) {
-				p.X, p.Z = q.x, q.z
+			clear := false
+			if c.Deck == 0 {
+				clear = w.landing(q, p)
+			} else {
+				clear = w.roofExitClear(q, p, c.Deck)
+			}
+			if clear {
+				p.X, p.Z, p.Deck = q.x, q.z, c.Deck
 				return true
 			}
 		}
@@ -126,8 +135,8 @@ func (w *world) board(c *shuttle, p *player, horn bool) string {
 		return ""
 	}
 	if i >= 0 {
-		if c.Alt > 0 {
-			return "请降落到空地再下机"
+		if c.airborne() {
+			return "请在空地或屋顶停机坪停稳后再下机"
 		}
 		if i > 0 && math.Abs(c.Speed) > .08 {
 			return "请等车停稳再下车"
@@ -144,6 +153,9 @@ func (w *world) board(c *shuttle, p *player, horn bool) string {
 		c.vacate(i)
 		w.sound("stand", p.X, p.Z)
 	} else {
+		if c.airborne() || c.Deck != p.Deck {
+			return "请在停机坪靠近已停稳的飞行器"
+		}
 		if math.Abs(c.Speed) > .08 {
 			return "请等车停稳再上车"
 		}

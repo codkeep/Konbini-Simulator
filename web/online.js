@@ -1,3 +1,17 @@
+const gameHelp=(()=>{
+  const root=document.getElementById('game-help'),body=document.getElementById('game-help-body'),toggle=document.getElementById('game-help-toggle'),close=document.getElementById('game-help-close'),reopen=document.getElementById('game-help-reopen'),coarse=matchMedia('(pointer:coarse)');
+  let joined=false,closed=false,collapsed=false;
+  function render(){
+    const unavailable=coarse.matches||!joined;
+    root.hidden=unavailable||closed;reopen.hidden=unavailable||!closed;body.hidden=collapsed;
+    toggle.textContent=collapsed?'展开':'收起';toggle.setAttribute('aria-expanded',String(!collapsed));
+  }
+  toggle.onclick=()=>{collapsed=!collapsed;render()};
+  close.onclick=()=>{closed=true;render()};
+  reopen.onclick=()=>{closed=false;collapsed=false;render()};
+  addEventListener('resize',render);
+  return {enter(){joined=true;closed=false;collapsed=false;render()},leave(){joined=false;render()}};
+})();
 const netGame=(()=>{
   const $=id=>document.getElementById(id);
   const lobby=$('lobby'),form=$('join'),nick=$('nick'),roll=$('roll'),enter=$('enter'),issue=$('issue');
@@ -67,7 +81,7 @@ const netGame=(()=>{
   addEventListener('keydown',e=>{
     if(!world||e.isComposing||composing||e.keyCode===229)return;
     if(e.key==='Escape'&&!chat.hidden){e.preventDefault();closeChat();return;}
-    if(e.key!=='Enter'||e.ctrlKey||e.altKey||e.metaKey)return;
+    if(e.key!=='Enter'||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('#game-help, #game-help-reopen'))return;
     e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
     if(!chat.hidden){submit();return;}
     openChat();
@@ -104,7 +118,7 @@ const netGame=(()=>{
     tag.className='tag'+(mine?' mine':'');name.textContent=q.Name;name.dir='auto';
     bubble.className='say';bubble.hidden=true;bubble.dir='auto';bubble.setAttribute('role','status');
     tag.append(bubble,name);tags.append(tag);tag.hidden=true;
-    Object.assign(state,{x:q.X,z:q.Z,angle:q.Angle,walk:q.Walk,stride:q.Stride,ground:floorAt(q.X,q.Z),riding});
+    Object.assign(state,{x:q.X,z:q.Z,angle:q.Angle,walk:q.Walk,stride:q.Stride,ground:deckLevels[q.Deck-1]??floorAt(q.X,q.Z),deck:q.Deck||0,riding});
     const b=mine?ride:{step:v()};b.blend=riding?1:0;b.step.set(q.X,state.ground,q.Z);b.startYaw=q.Angle;
     const actor={rig,state,b,tag,bubble,mine,steps:0,water:0};actors.set(q.ID,actor);return actor;
   }
@@ -116,7 +130,7 @@ const netGame=(()=>{
     if(!me||world&&w.Tick<=world.Tick)return;
     const first=!world;world=w;receipt=performance.now();dirty=true;
     if(first){
-      clearTimeout(timeout);lobby.hidden=true;canvas.focus({preventScroll:true});
+      gameHelp.enter();clearTimeout(timeout);lobby.hidden=true;canvas.focus({preventScroll:true});
       lastInput=lastKeys=0;ride.follow=true;
     }
     for(const m of motorPool.all)m.seats=(m===tour?w.Cart:w.Fleet[m.index-1]).Seats.slice(0,m.spec.seats.length);
@@ -131,10 +145,10 @@ const netGame=(()=>{
       if(s.riding!==riding||s.vehicle&&vehicle&&s.vehicle!==vehicle){
         if(a.mine)touchHUD.release();
         b.step.set(s.x,s.ground,s.z);b.startYaw=s.angle;b.follow=true;s.riding=riding;
-        s.x=q.X;s.z=q.Z;s.angle=q.Angle;s.ground=floorAt(s.x,s.z);a.steps=a.water=0;
+        s.x=q.X;s.z=q.Z;s.angle=q.Angle;s.ground=deckLevels[q.Deck-1]??floorAt(s.x,s.z);a.steps=a.water=0;
       }
       if(vehicle){b.vehicle=vehicle;b.seat=seat;}
-      s.vehicle=vehicle;s.seat=seat;
+      s.vehicle=vehicle;s.seat=seat;s.deck=q.Deck||0;
       Object.assign(s,{borrowed:w.Umbrella===q.ID,can:q.Can,basket:q.Basket,paid:q.Paid,reach:q.Reach,lock:q.Lock});
       if(a.bubble.textContent!==(q.Chat||''))a.bubble.textContent=q.Chat||'';
       a.bubble.hidden=!q.Chat;
@@ -149,9 +163,9 @@ const netGame=(()=>{
   function resetLobby(msg){
     clearTimeout(timeout);const old=socket;socket=null;old?.close();
     for(const [id,a]of actors)remove(id,a);
-    me=0;world=null;clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
+    me=0;world=null;gameHelp.leave();clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
     waiting(false);issue.textContent=msg;composing=false;
-    Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,inside:false,awning:false,reach:0,riding:false,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
+    Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
     p.seat=-1;p.vehicle=null;Object.assign(ride,{heading:-.94,blend:0,bank:0,speed:0,steer:0,phase:.43,spin:0,vehicle:null});
     for(const m of bikes){Object.assign(m,m.home);positionBike(1,false,m,m);m.bellTongue.position.x=0;}
     for(const m of motorPool.all){Object.assign(m,m.home);motorPool.place(m,0);}
@@ -183,7 +197,12 @@ const netGame=(()=>{
       const src=m===tour?w.Cart:m.spec?w.Fleet[m.index-1]:w.Bikes[m.index];
       m.x=lerp(m.x,src.X,k);m.z=lerp(m.z,src.Z,k);m.heading=angle(m.heading,src.Angle,k);
       m.speed=lerp(m.speed,src.Speed,k);m.steer=lerp(m.steer,src.Steer,k);m.spin=lerp(m.spin,src.Spin,k);
-      if(m.spec){m.alt=lerp(m.alt,src.Alt||0,k);if(!src.Alt&&m.alt<.005)m.alt=0;m.lift=src.Lift||0;motorPool.place(m,dt);continue;}
+      if(m.spec){
+        m.deck=src.Deck||0;m.airborne=!!src.Alt&&!m.deck;
+        m.alt=lerp(m.alt,src.Alt||0,k);
+        if(!m.airborne&&abs(m.alt-(src.Alt||0))<.005)m.alt=src.Alt||0;
+        m.lift=src.Lift||0;motorPool.place(m,dt);continue;
+      }
       m.phase=lerp(m.phase,src.Phase,k);m.bank=lerp(m.bank,src.Bank,k);
       m.bellTongue.position.x=src.Bell?.022*src.Bell*sin(src.Bell*45):0;
       positionBike(dt,!!m.owner,m,m);
@@ -202,9 +221,10 @@ const netGame=(()=>{
       s.x=lerp(x,q.X,k);s.z=lerp(z,q.Z,k);s.angle=angle(s.angle,q.Angle,k);
       s.speed=s.vehicle?.speed||0;s.walk=lerp(s.walk,q.Walk,k);s.stride=lerp(s.stride,q.Stride,k);
       const car=s.vehicle?.spec?s.vehicle:null;
-      s.floor=car?car.alt:floorAt(s.x,s.z);s.ground=car?s.floor:lerp(s.ground,s.floor,k);
-      s.inside=!car&&s.x> -5.67&&s.x<2.47&&s.z<entryZ&&s.z> -5.231;
-      s.awning=car?car.index!==1:s.x> -6.102&&s.x<2.88&&s.z<1.41&&s.z> -5.41;
+      s.floor=car?car.alt:deckLevels[s.deck-1]??floorAt(s.x,s.z);
+      s.ground=car?s.floor:lerp(s.ground,s.floor,k);
+      s.inside=!car&&!s.deck&&s.x> -5.67&&s.x<2.47&&s.z<entryZ&&s.z> -5.231;
+      s.awning=car?car.index!==1:!s.deck&&s.x> -6.102&&s.x<2.88&&s.z<1.41&&s.z> -5.41;
       const ds=Math.hypot(x-s.x,z-s.z);a.steps+=ds;a.water+=ds;
       if(a.steps>=.609&&!car){
         a.steps%=.609;foley.play(s.riding?'chain':s.inside?'tile':s.floor===0?'road':s.floor>.18?'mat':'stone',s.x,s.z);

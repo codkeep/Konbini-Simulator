@@ -1,10 +1,11 @@
+const deckLevels=district.helipads.map(([x,z])=>district.blocks.find(([bx,bz])=>bx===x&&bz===z)[4]+.125);
 const motorPool=(()=>{
   Object.assign(tour,{index:0,spec:district.fleet[0],alt:0});
   function create(spec,index){
     const {x,z,w,d,rotor}=spec,body=group(island,x,0,z),roof=group(body),tyres=[],fans=[];
     const paint=['','#f35c66','#ffbe36','#58bec7','#f4523d','#e2ebf1'][index];
     const stripe=['',cream,tea,gold,cream,tea][index],u=w/2,l=d/2;
-    const home={x,z,heading:0,spin:0,steer:0,speed:0,alt:0,lift:0,seats:spec.seats.map(()=>0)};
+    const home={x,z,heading:0,spin:0,steer:0,speed:0,alt:0,lift:0,deck:0,airborne:false,seats:spec.seats.map(()=>0)};
     const m={home,...home,id:'cart',name:spec.name,reach:.91,spec,index,body,roof,tyres,fans};
     function tyre(x,z,front){
       const g=group(body,x,.31,z);tyres.push({g,front});parts(g,()=>{
@@ -93,11 +94,13 @@ const motorPool=(()=>{
   function place(m,dt){
     if(m===tour){positionCart();return;}
     const {body,x,z,alt,heading,spec,steer,spin,shade}=m;
-    body.position.set(x,alt,z);body.rotation.set(alt?m.speed*.005:0,heading,alt?-steer*.1:0,'YXZ');
-    shade.position.set(x,.012,z);shade.rotation.y=heading;shade.scale.setScalar(1/(1+alt*.044));
+    body.position.set(x,alt,z);
+    body.rotation.set(m.airborne?m.speed*.005:0,heading,m.airborne?-steer*.1:0,'YXZ');
+    const surface=deckLevels[m.deck-1]??0;
+    shade.position.set(x,surface+.012,z);shade.rotation.y=heading;shade.scale.setScalar(1/(1+max(0,alt-surface)*.044));
     m.wheel.rotation.z=steer*1.1;
     for(const {g,front} of m.tyres)g.rotation.set(spin,front?steer*.42:0,0,'YXZ');
-    for(const {g,tail,dir} of m.fans){if(tail)g.rotation.z=PI/2;g.rotation.order='ZXY';g.rotation.y+=dt*dir*(alt?29:m.seats[0]?9:0);}
+    for(const {g,tail,dir} of m.fans){if(tail)g.rotation.z=PI/2;g.rotation.order='ZXY';g.rotation.y+=dt*dir*(m.airborne?29:m.seats[0]?9:0);}
     if(!spec.rotor)cycleBeam.value[m.index+5].set(x,z,m.seats[0]?sin(heading):0,m.seats[0]?cos(heading):0);
   }
   return {all,place};

@@ -12,6 +12,7 @@ type player struct {
 	Name                                   string
 	X, Z, Angle, Walk, Stride, Reach, Lock float64
 	Can, Basket, Paid                      bool
+	Deck                                   int    `json:",omitempty"`
 	Chat                                   string `json:",omitempty"`
 	Until                                  int64  `json:",omitempty"`
 	Prizes                                 int    `json:",omitempty"`
@@ -167,7 +168,7 @@ func (w *world) leave(p *player) {
 	if c := w.car(p.ID); c != nil {
 		i := c.seat(p.ID)
 		c.vacate(i)
-		if i == 0 && c.Alt > 0 {
+		if i == 0 && c.airborne() {
 			for j, id := range c.Seats {
 				if id != 0 {
 					c.Seats[0], c.Seats[j] = id, 0
@@ -187,7 +188,7 @@ func (w *world) leave(p *player) {
 }
 func (w *world) inDoor() bool {
 	for _, q := range w.Players {
-		if w.car(q.ID) == nil && math.Abs(q.X-doorX) < 1.142 && math.Abs(q.Z-doorZ) < .348 {
+		if q.Deck == 0 && w.car(q.ID) == nil && math.Abs(q.X-doorX) < 1.142 && math.Abs(q.Z-doorZ) < .348 {
 			return true
 		}
 	}
@@ -276,6 +277,9 @@ func (w *world) apply(p *player, m command) string {
 		p.chatAfter = w.Tick + 55
 	case "use":
 		if _, ok := district.Targets[m.Target]; ok {
+			if p.Deck != 0 || w.car(p.ID) != nil {
+				return "请到街道上再互动"
+			}
 			return w.playStreet(p, m)
 		}
 		return w.useVehicle(p, m.Target, m.Vehicle)
@@ -335,13 +339,16 @@ func (w *world) useVehicle(p *player, id string, index int) string {
 			return "请先下车"
 		}
 		q := c.nearest(p)
-		if car == nil && (c.Alt > 0 || p.inside() || math.Hypot(p.X-q.x, p.Z-q.z) > 1.03) {
+		if car == nil && (c.airborne() || c.Deck != p.Deck || p.inside() || math.Hypot(p.X-q.x, p.Z-q.z) > 1.03) {
 			return "再靠近一点"
 		}
 		return w.board(c, p, id == "horn")
 	}
 	if car != nil {
 		return "请先下车"
+	}
+	if p.Deck != 0 {
+		return "请到街道上再互动"
 	}
 	if index < 0 || index >= len(w.Bikes) {
 		return "无效的车辆"

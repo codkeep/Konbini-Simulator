@@ -19,20 +19,28 @@ type vehicleSpec struct {
 }
 
 var district struct {
-	Fleet           []vehicleSpec
-	Blocks          [][6]float64
-	Groves, Pucks   [][2]float64
-	Half            float64
-	Roads           [4]float64
-	Places, Targets map[string][4]float64
-	Fixtures        [][4]float64
-	Trees           [][3]float64
-	Lanterns, Gate  [][2]float64
+	Fleet                   []vehicleSpec
+	Blocks                  [][6]float64
+	Groves, Pucks, Helipads [][2]float64
+	Half                    float64
+	Roads                   [4]float64
+	Places, Targets         map[string][4]float64
+	Fixtures                [][4]float64
+	Trees                   [][3]float64
+	Lanterns, Gate          [][2]float64
 }
 
 func init() {
 	if err := json.Unmarshal(districtData, &district); err != nil {
 		panic(err)
+	}
+	for _, pad := range district.Helipads {
+		for _, a := range district.Blocks {
+			if a[0] == pad[0] && a[1] == pad[1] {
+				rooftops = append(rooftops, roofDeck{a[0], a[1], a[2], a[3], a[4] + .125})
+				break
+			}
+		}
 	}
 	add := func(a [4]float64) { walls = append(walls, box{a[0], a[1], a[2], a[3], 0}) }
 	for _, a := range district.Places {

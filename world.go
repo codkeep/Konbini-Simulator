@@ -147,7 +147,9 @@ func (w *world) park(b *bicycle, rider *player) (point, bool) {
 }
 func (b *bicycle) release() { b.Owner = 0; b.Speed = 0; b.Steer = 0; b.Bank = 0 }
 
-func (p *player) inside() bool { return p.X > -5.67 && p.X < 2.47 && p.Z < doorZ && p.Z > -5.231 }
+func (p *player) inside() bool {
+	return p.Deck == 0 && p.X > -5.67 && p.X < 2.47 && p.Z < doorZ && p.Z > -5.231
+}
 func (w *world) walk(p *player) {
 	strafe, move := p.axes()
 	speed := 2.099
@@ -169,17 +171,21 @@ func (w *world) walk(p *player) {
 	p.vz += (dz - p.vz) * k
 	q := point{p.X + p.vx*dt, p.Z + p.vz*dt}
 	limit := district.Half - radius - .026
-	for i := 0; i < 3; i++ {
-		q.x = clamp(q.x, -limit, limit)
-		q.z = clamp(q.z, -limit, limit)
-		hit := blocked(&q, radius, false)
-		for _, side := range [...]float64{-1, 1} {
-			panel := box{doorX + side*(.491+.952*w.Door), doorZ, .99, .114, 0}
-			hit = panel.push(&q, radius) || hit
-		}
-		hit = w.vehicleContact(&q, radius, nil, false) || hit
-		if !hit {
-			break
+	if p.Deck != 0 {
+		q = w.walkRoof(q, p)
+	} else {
+		for i := 0; i < 3; i++ {
+			q.x = clamp(q.x, -limit, limit)
+			q.z = clamp(q.z, -limit, limit)
+			hit := blocked(&q, radius, false)
+			for _, side := range [...]float64{-1, 1} {
+				panel := box{doorX + side*(.491+.952*w.Door), doorZ, .99, .114, 0}
+				hit = panel.push(&q, radius) || hit
+			}
+			hit = w.vehicleContact(&q, radius, nil, false) || hit
+			if !hit {
+				break
+			}
 		}
 	}
 	dist := math.Hypot(q.x-p.X, q.z-p.Z)

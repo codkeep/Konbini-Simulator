@@ -3,7 +3,7 @@ const titleText=hint.querySelector('strong'),detailText=hint.querySelector('[rol
 const useButton=hint.querySelector('button'),verbText=useButton.querySelector('span');
 hint.querySelector('img').src=badge.image.toDataURL();
 
-function describe({id,name,owner,seats,spec,speed,alt}){
+function describe({id,name,owner,seats,spec,speed,alt,airborne,deck}){
   if(district.targets[id])return neighborhood.describe(id);
   switch(id){
     case 'door':
@@ -23,11 +23,15 @@ function describe({id,name,owner,seats,spec,speed,alt}){
     case 'cart':{
       const n=seats.filter(Boolean).length,title=spec.name+' · '+n+'/'+seats.length,moving=abs(speed)>.08;
       if(p.riding){
-        if(spec.rotor)return [title,(p.seat?'乘客':'驾驶席')+' · '+alt.toFixed(1)+' m · '+(abs(speed)*3.6).toFixed(0)+' km/h',alt?'飞行中':'下机',alt>0];
+        if(spec.rotor){
+          if(!airborne)return [title,deck?'楼顶停机坪 · 已停稳':'地面 · 已停稳','下机'];
+          return [title,`${p.seat?'乘客':'驾驶席'} · ${alt.toFixed(1)} m · ${(abs(speed)*3.6).toFixed(0)} km/h`,'飞行中',true];
+        }
         if(p.seat===0)return [title,moving?(speed<0?'倒车':'驾驶')+' · '+(abs(speed)*3.6).toFixed(0)+' km/h':'驾驶席 · 已停稳','下车'];
         return [title,'乘客 '+p.seat+(moving?' · 等待停车':seats[0]?' · 已停稳':' · 等待司机'),'下车',moving];
       }
       if(n===seats.length)return [title,'座位都有人了','满座',true];
+      if(spec.rotor)return [title,deck?'楼顶停机坪 · 已停稳':'已停稳','登机'];
       if(moving)return [title,'等待车辆停稳','乘坐',true];
       return [title,seats[0]?'还有 '+(seats.length-n)+' 个空座':'驾驶席空着',seats[0]?'乘坐':'驾驶'];
     }

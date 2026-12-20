@@ -16,7 +16,7 @@ const city=(()=>{
     }
   }));
   function make(x,y,z,paint){const g=group(island,x,y,z);parts(g,paint);return g;}
-  function facade(w,d,h,k){
+  function facade(w,d,h,k,pad){
     const trim=neon[k%6],high=h>8,shop=k===0||k===4;
     box(0,h/2,0,w,h,d,['#ce9679','#74849a','#b8b6c0','#4d6183','#e3b68c','#809aad'][k]||steel);
     box(0,h,0,w+.33,.25,d+.33,dark);
@@ -38,7 +38,15 @@ const city=(()=>{
         if(shop)for(let i=0;i<n;i++)slat((i+.5-n/2)*width/n,2.38,z+.63,width/n-.04,.37,.1,i%2?'#ffdfb2':'#ba3b41');
       }
     });
-    if(shop){
+    if(pad){
+      const level=h+.128,mark="#bad9df";
+      for(const side of [-1,1]){
+        slat(side*2.6,level,0,.08,.005,5.2,mark);
+        slat(0,level,side*2.6,5.2,.005,.08,mark);
+        slat(side*.54,level,0,.22,.005,1.68,mark);
+      }
+      slat(0,level,0,.87,.005,.22,mark);
+    }else if(shop){
       for(let j=0;j<5;j++)box(0,h+.14+j*.18,0,w+.7-j*.48,.22,d+.7-j*.45,j%2?'#415276':'#283b5b');
     }else{
       box(-w*.23,h+.48,-d*.15,w*.33,.81,d*.47,steel);
@@ -48,7 +56,8 @@ const city=(()=>{
   }
   for(const [x,z,w,d,h,k] of district.blocks){
     if(k===7||k===9)continue;
-    site(x,0,z,0,()=>{shadow(0,.008,0,w*1.41,d*1.51,.88);facade(w,d,h,k)});
+    const pad=district.helipads.some(([hx,hz])=>hx===x&&hz===z);
+    site(x,0,z,0,()=>{shadow(0,.008,0,w*1.41,d*1.51,.88);facade(w,d,h,k,pad)});
   }
   for(const [x,z] of district.groves)site(x,0,z,0,()=>{
     cyl(0,1.37,0,.32,2.74,'#765141',8,.16);shadow(0,.01,0,3.8,3.8);

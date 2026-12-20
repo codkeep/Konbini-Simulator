@@ -9,10 +9,13 @@ let overview=false,indoorBlend=0;
 const home=()=>overview?{a:.46,e:.59,z:1,x:0,y:0}:{a:0,e:.182,z:1,x:0,y:0};
 let pose=home(),goal=home(),dirty=true,busy=false,stale=true;
 const contact=new Map();
+const maxSkyPitch=PI/2-.002;
 function fit(){
   if(!overview){
     const k=indoorBlend,a=pose.a,riding=ride.blend,car=ride.vehicle?.spec?ride.vehicle:null,aboard=car?riding:0,air=car?.spec.rotor?aboard:0;
-    const e=clamp(pose.e+.426*k+.265*riding-.13*aboard+.21*air,.077,1.56);
+    const framing=.426*k+.265*riding-.13*aboard+.21*air;
+    const pitch=clamp(pose.e+framing*clamp(1+3*pose.e,0,1),-maxSkyPitch,1.56);
+    const orbitElevation=max(.04,pitch);
     const portrait=clamp(1.28-cam.aspect,0,.94);
     const distance=clamp((5.29+.15*portrait-1.84*k+(.43+.98*portrait)*riding+(.94+1.53*portrait)*aboard+(4.8+6*portrait)*air)/pose.z,2.37,24);
     const focus=traveler.position.clone();focus.y+=1.177-.252*k+.039*riding;
@@ -23,7 +26,9 @@ function fit(){
       if(cam.aspect<=1||(innerWidth<=680&&innerHeight>=510))focus.y-=.68;
       else focus.x+=min(1.38,.66*cam.aspect);
     }
-    cam.position.copy(focus).add(v(sin(a)*cos(e),sin(e),cos(a)*cos(e)).multiplyScalar(distance));
+    cam.position.copy(focus).add(v(sin(a)*cos(orbitElevation),sin(orbitElevation),cos(a)*cos(orbitElevation)).multiplyScalar(distance));
+    // Keep the orbit above the floor while the view can tilt straight up.
+    if(pitch<orbitElevation)focus.copy(cam.position).addScaledVector(v(-sin(a)*cos(pitch),-sin(pitch),-cos(a)*cos(pitch)),distance);
     cam.fov=max(46+8.3*portrait+4*k,2*Math.atan(1.16/distance)*180/PI);
     neighborhood.focus(cam,focus);
     cam.lookAt(focus);cam.updateMatrixWorld();
@@ -85,7 +90,7 @@ canvas.addEventListener('pointermove',e=>{
     else{
       if(p.riding&&!overview)ride.follow=false;
       const scale=(overview?1.016:1.394)/max(370,min(innerHeight,innerWidth));
-      goal.a-=dx*scale*3.96;goal.e=clamp(goal.e+dy*scale*2.01,.095,1.56);
+      goal.a-=dx*scale*3.96;goal.e=clamp(goal.e+dy*scale*2.01,overview ? .095 : -maxSkyPitch,1.56);
     }
   }else if(contact.size===2){
     let pt=[...contact.values()].find(p=>p!==old);
@@ -112,6 +117,7 @@ canvas.addEventListener('dblclick',reset);
 const commands=new Set(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyB','KeyR','KeyF','Space','KeyV','KeyM','Home','Digit0']);
 addEventListener('keydown',e=>{
   if(netGame?.blocked)return;
+  if(e.code==='Space'&&e.target.closest?.('#game-help, #game-help-reopen'))return;
   if(!commands.has(e.code)||e.metaKey||e.altKey||e.ctrlKey)return;
   e.preventDefault();if(e.repeat)return;
   foley.enable();

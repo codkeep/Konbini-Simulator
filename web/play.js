@@ -52,9 +52,10 @@ function proximity(){
   let winner=null,score=Infinity;
   for(const it of targets){
     if(it.id!=='door'&&!!it.inside!==p.inside)continue;
+    if(p.deck&&it.id!=='cart')continue;
     let x=it.x,z=it.z;
     if(it.id==='cart'){
-      if(it.alt>0)continue;
+      if(it.airborne||(it.deck||0)!==(p.deck||0))continue;
       const s=sin(it.heading),c=cos(it.heading),dx=p.x-x,dz=p.z-z;
       const side=clamp(dx*c-dz*s,-it.spec.w/2,it.spec.w/2),ahead=clamp(dx*s+dz*c,-it.spec.d/2,it.spec.d/2);
       x+=side*c+ahead*s;z+=ahead*c-side*s;

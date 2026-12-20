@@ -130,7 +130,7 @@ func (w *world) resetPins() bool {
 func (w *world) simulate() {
 	s := w.physics
 	for _, p := range w.Players {
-		if w.car(p.ID) != nil || w.mount(p.ID) != nil {
+		if p.Deck != 0 || w.car(p.ID) != nil || w.mount(p.ID) != nil {
 			s.remove(p)
 			continue
 		}
@@ -160,7 +160,7 @@ func (w *world) simulate() {
 			if driver != nil {
 				w.fly(c, driver)
 			}
-			b.SetActive(c.Alt < 2.5)
+			b.SetActive(c.Deck == 0 && c.Alt < 2.5)
 			b.SetTransform(vec(c.X, c.Z), -c.Angle)
 			continue
 		}
