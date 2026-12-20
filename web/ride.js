@@ -169,7 +169,9 @@ function posePassenger(rig,s,b,t){
   const mix=b.blend*b.blend*(3-2*b.blend),driver=b.seat===0;
   shoeShade.visible=mix<.05;satchel.visible=sleeved.visible=false;
   if(s.riding){traveler.position.copy(b.step);traveler.rotation.y=b.startYaw;}
-  const m=b.vehicle,[sx,sz]=m.spec.seats[b.seat];
+  const m=b.vehicle,seat=m.spec.seats[b.seat];
+  if(!seat)return;
+  const [sx,sz]=seat;
   ridePos.set(sx,0,sz).applyQuaternion(m.body.quaternion).add(m.body.position);
   traveler.position.lerp(ridePos,mix);traveler.position.y+=.115*sin(mix*PI);
   traveler.quaternion.slerp(m.body.quaternion,mix);
@@ -184,5 +186,15 @@ function posePassenger(rig,s,b,t){
     const dz=driver?.398-j.s*.10*sin(a):.244;
     j.arm.rotation.y=Math.atan2(dx,dz)*mix;
     bend(j.arm,j.fore,.21,.245,Math.hypot(dx,dz),driver?.122-j.s*.13*sin(a):.303,-1,mix);
+  }
+  const spec=canUseWeapon(s)&&weaponSpecs.get(s.weapon);
+  if(spec){
+    // Seat placement owns the lower body; weapon animation owns the arms.
+    const aim=s===p?netGame.weaponAim():null;
+    const facing=Number.isFinite(aim)?aim:s.angle;
+    const turn=Math.atan2(sin(facing-m.heading),cos(facing-m.heading));
+    chest.rotation.y=clamp(turn,-1.35,1.35)*mix;
+    head.rotation.y=clamp(turn-chest.rotation.y,-.55,.55);
+    poseWeapon(rig,spec,s.attack?t*100-s.attack:0,0,s.stride,0,turn);
   }
 }

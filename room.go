@@ -36,8 +36,9 @@ type player struct {
 	struck                                 bool
 }
 type sound struct {
-	Kind string
-	X, Z float64
+	Kind            string
+	X, Z            float64
+	Y, Angle, Pitch float64 `json:",omitempty"`
 }
 type groundWeapon struct {
 	ID    string
@@ -47,6 +48,7 @@ type groundWeapon struct {
 	Owner int `json:",omitempty"`
 }
 type world struct {
+	zombieState
 	Tick                   int64
 	Players                []*player
 	Bikes                  [4]bicycle
@@ -72,6 +74,7 @@ type command struct {
 	Keys, Vehicle            int
 	Yaw                      float64
 	Aim                      *float64    `json:",omitempty"`
+	Pitch                    *float64    `json:",omitempty"`
 	Stick                    *stickInput `json:",omitempty"`
 	Tick                     int64
 }
@@ -98,9 +101,20 @@ func fresh() *world {
 	}
 	w.initPhysics()
 	w.scatterWeapons()
+	w.initZombies()
 	return w
 }
-func (w *world) sound(k string, x, z float64) { w.Sounds = append(w.Sounds, sound{k, x, z}) }
+func (w *world) sound(k string, x, z float64) {
+	w.Sounds = append(w.Sounds, sound{Kind: k, X: x, Z: z})
+}
+func (w *world) playerByID(id int) *player {
+	for _, p := range w.Players {
+		if p.ID == id {
+			return p
+		}
+	}
+	return nil
+}
 func clean(s string, n int) string {
 	s = strings.Join(strings.Fields(s), " ")
 	if utf8.RuneCountInString(s) > n {
@@ -268,14 +282,17 @@ func (w *world) step() {
 		}
 	}
 	w.simulate()
-	w.stepCombat()
 	// Place every passenger after the vehicle update, irrespective of join order.
+	for _, p := range w.Players {
+		if c := w.car(p.ID); c != nil {
+			c.place(p, c.seat(p.ID))
+		}
+	}
+	w.stepCombat()
+	w.stepZombies()
 	for _, p := range w.Players {
 		if p.HP == 0 {
 			p.resetPosture()
-		}
-		if c := w.car(p.ID); c != nil {
-			c.place(p, c.seat(p.ID))
 		}
 	}
 	w.Threshold = w.inDoor()
@@ -319,7 +336,7 @@ func (w *world) apply(p *player, m command) string {
 		p.Until = w.Tick + 650
 		p.chatAfter = w.Tick + 55
 	case "attack":
-		return w.attackAimed(p, m.Aim)
+		return w.attackDirected(p, m.Aim, m.Pitch)
 	case "drop":
 		return w.dropWeapon(p)
 	case "use":

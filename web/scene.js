@@ -16,7 +16,7 @@ const cover={value:new T.Vector4(0,0,0,0)};
 const group=(parent,x=0,y=0,z=0)=>{const a=new T.Group();a.position.set(x,y,z);parent.add(a);return a;};
 const canopy=group(island), fronts=group(island),sidewall=group(island),glassWings=[group(island),group(island)];
 function parts(node,fn){const parent=assembly;assembly=node;fn();assembly=parent;}
-const cam=new T.PerspectiveCamera(25,1,.15,560), mirrorCam=cam.clone();
+const cam=new T.PerspectiveCamera(25,1,.15,1180), mirrorCam=cam.clone();
 const mirrorProj={value:new T.Matrix4()};
 const matCache=new Map(), meshCache=new Map(), batches=new Map();
 let assembly=island, basis=new T.Matrix4();

@@ -60,11 +60,12 @@ const noise=tex(512,512,(p,w,h)=>{
 });noise.wrapS=noise.wrapT=T.RepeatWrapping;
 const reflectRT=new T.WebGLRenderTarget(900,720,{depthBuffer:true,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
 const avenues=tex(3072,3072,(p,w,h)=>{
-  p.translate(w*.5,h*.5);p.scale(w/140,h/140);rect(p,-70,-70,140,140,'#3a4965');
+  p.translate(w*.5,h*.5);p.scale(w/(half*2),h/(half*2));rect(p,-half,-half,half*2,half*2,'#485e71');
   const lanes=[-67,-45,-17,17,45,67];
+  p.save();
   for(let i=0;i<2;i++){
     for(const x of lanes){
-      rect(p,x-3,-70,6,140,'#28344f');
+      rect(p,x-3,-74,6,148,'#28344f');
       for(let k=0;k<lanes.length-1;k++){
         const a=lanes[k]+3,b=lanes[k+1]-3;
         for(const sign of [-1,1])rect(p,x+2.7*sign,a,.09,b-a,'#8fa4bf');
@@ -74,7 +75,24 @@ const avenues=tex(3072,3072,(p,w,h)=>{
     }
     p.rotate(PI/2);
   }
-  for(let i=0;i<1600;i++)disc(p,rnd(-70,70),rnd(-70,70),rnd(.2,2),'#14213823',rnd(.1,.44));
+  p.restore();
+  const route=(points,width)=>{
+    const trace=()=>{
+      p.beginPath();p.moveTo(points[0][0],points[0][1]);
+      for(let i=1;i<points.length-1;i++){
+        const [x,z]=points[i],[nx,nz]=points[i+1];p.quadraticCurveTo(x,z,(x+nx)/2,(z+nz)/2);
+      }
+      const last=points[points.length-1];p.lineTo(last[0],last[1]);
+    };
+    p.save();p.lineCap='round';p.lineJoin='round';
+    trace();p.strokeStyle='#38455b';p.lineWidth=width+2.2;p.stroke();
+    trace();p.strokeStyle='#9bbabf';p.lineWidth=width+.42;p.stroke();
+    trace();p.strokeStyle='#202d47';p.lineWidth=width;p.stroke();
+    trace();p.strokeStyle='#f1c375';p.lineWidth=.19;p.setLineDash([2.7,3.5]);p.stroke();
+    p.restore();
+  };
+  for(const road of district.outerRoads||[])route(road.points,road.width);
+  for(let i=0;i<2600;i++)disc(p,rnd(-half,half),rnd(-half,half),rnd(.2,2.4),'#14213823',rnd(.1,.44));
   for(const bay of parkingBays){
     if(max(abs(bay.x),abs(bay.z))>=14)paintParkingBay(p,bay);
   }
@@ -140,11 +158,11 @@ const streetMat=new T.ShaderMaterial({
     }`
 });
 assembly=foundation;
-box(0,-1.08,0,139.7,1.86,139.7,'#293755');
-box(0,-2,0,139.91,.32,139.91,'#202941');
-slat(0,-.54,0,139.84,.138,139.84,'#508298');
-box(0,-.192,0,140,.33,140,'#435674');
-emit(plane,0,0,0,140,140,1,pale,[-PI/2,0,0],false,streetMat);
+box(0,-1.08,0,half*2-.3,1.86,half*2-.3,'#293755');
+box(0,-2,0,half*2-.09,.32,half*2-.09,'#202941');
+slat(0,-.54,0,half*2-.16,.138,half*2-.16,'#508298');
+box(0,-.192,0,half*2,.33,half*2,'#435674');
+emit(plane,0,0,0,half*2,half*2,1,pale,[-PI/2,0,0],false,streetMat);
 assembly=island;
 function sidewalk(){
   const floorTex=tex(1536,1152,(p,w,h)=>{

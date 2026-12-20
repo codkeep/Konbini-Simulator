@@ -6,7 +6,11 @@ const motorPool=(()=>{
     'tuk-tuk':['#ffbe36',tea],
     minibus:['#58bec7',gold],
     helicopter:['#f4523d',cream],
-    quadrotor:['#e2ebf1',tea]
+    quadrotor:['#e2ebf1',tea],
+    estate6:['#d68562','#ffe0a7'],
+    tram8:['#6598c8','#ffcf73'],
+    skybus6:['#e4935d','#fff1b2'],
+    skybus8:['#6d8fcc','#8debd9']
   };
   let nextBeamSlot=firstMotorBeam;
   function create(spec,index){
@@ -37,7 +41,9 @@ const motorPool=(()=>{
       box(0,.38,0,w-.24,.34,d-.33,ink);
       box(0,.59,0,w-.06,.35,d-.07,paint);
       for(const sign of [-1,1]){
-        box(sign*(u-.077),.81,0,.135,.37,d-.35,paint);
+        box(sign*(u-.077),.67,0,.135,.13,d-.35,paint);
+        box(sign*(u-.077),1.01,0,.135,.09,d-.35,paint);
+        for(const z of [-l+.27,l-.27])box(sign*(u-.077),.84,z,.135,.34,.11,paint);
         slat(sign*(u-.005),.66,0,.037,.085,d-.44,stripe);
         box(sign*(u-.29),.65,l-.029,.32,.16,.12,cream);box(sign*(u-.27),.68,-l+.029,.34,.14,.12,'!ff3640');
         slat(sign*(u-.35),.49,-l+.02,.39,.058,.08,ink);
@@ -62,6 +68,28 @@ const motorPool=(()=>{
           for(const x of [-.14,.14])slat(x,.938,1.071,.162,.018,1.021,pale);
           slat(0,1.51,z0+.476,w-.31,.066,.09,ink);slat(0,.56,l,.78,.194,.052,ink);
           slat(0,.461,-l,w-.13,.094,.065,silver);
+        }else if(model==='estate6'){
+          for(const side of [-1,1]){
+            slat(side*(u-.08),1.21,0,.034,.06,d-.62,stripe);
+            for(const z of [-1.46,-.49,.49,1.46])bar([side*(u-.071),1.1,z-.16],[side*(u-.071),1.55,z+.1],.022,ink);
+          }
+          box(0,.914,-l+.086,w-.07,.42,.16,paint);
+          parts(roof,()=>{
+            box(0,2.093,-.1,w+.095,.189,d-.21,pale);
+            box(0,2.194,-.1,w-.17,.092,d-.42,paint);
+            card(0,2.059,l-.186,1.36,.3,label('星橋  06','#182238','#ffe0a7',420,96,78));
+            box(0,2.32,-.36,.78,.2,.92,steel);
+          });
+        }else if(model==='tram8'){
+          slat(0,1.19,0,w-.22,.064,.07,stripe);
+          for(const side of [-1,1])for(const z of [-2.05,-.68,.68,2.05])bar([side*(u-.071),1.1,z-.18],[side*(u-.071),1.58,z+.16],.022,ink);
+          box(0,.914,-l+.086,w-.07,.42,.16,steel);
+          parts(roof,()=>{
+            box(0,2.093,-.1,w+.095,.189,d-.21,pale);
+            box(0,2.194,-.1,w-.17,.092,d-.42,paint);
+            card(0,2.059,l-.186,1.58,.3,label('月港  08','#182238','#ffcf73',420,96,78));
+            box(0,2.32,-.36,1.24,.2,1.18,steel);
+          });
         }else{
           for(const s of [-1,1])for(const k of [-1,1])cyl(s*(u-.075),1.41,k*(l-.34),.054,1.29,paint,8);
           box(0,.914,-l+.086,w-.07,.42,.16,paint);
@@ -81,11 +109,27 @@ const motorPool=(()=>{
           box(side*(u-.094),1.389,-l+.56,.133,1.124,.82,paint);
         }
         box(0,.813,l-.246,w-.18,.261,.42,paint);box(0,1.287,-l+.24,w-.28,1.13,.427,paint);
-        box(0,2.025,-.12,w-.12,.192,d-.62,paint);box(0,2.19,-.37,w*.63,.29,1.32,steel);
+        parts(roof,()=>{box(0,2.025,-.12,w-.12,.192,d-.62,paint);box(0,2.19,-.37,w*.63,.29,1.32,steel)});
         if(model==='helicopter'){
           cyl(0,2.418,0,.096,.48,ink);fan(0,2.68,0,2.91);
           bar([0,1.05,-.91],[0,1.47,-2.76],.344,paint,10,.098);
           box(0,1.621,-2.64,.153,.781,.344,paint,[.24,0,0]);fan(.15,1.563,-2.63,.43,true);
+        }else if(model==='skybus6'){
+          for(const side of [-1,1]){
+            const x=side*(u+1.12);
+            for(const z of [-.8,.8])bar([side*(u-.28),1.97,z],[x,2.2,0],.105,steel);
+            box(x,2.22,0,.39,.28,1.08,paint);cyl(x,2.37,0,.18,.29,dark);
+            fan(x,2.56,0,1.52);
+          }
+          parts(roof,()=>box(0,2.24,0,w*.58,.18,d-.72,cream));
+        }else if(model==='skybus8'){
+          for(const x of [-1.56,1.56])for(const z of [-1.92,1.92]){
+            bar([x*.34,1.93,z*.5],[x,2.2,z],.12,steel);cyl(x,2.25,z,.19,.24,dark);
+            ring(x,2.4,z,1.08,.064,paint,[PI/2,0,0]);fan(x,2.4,z,1.01);
+            cyl(x,2.42,z,.078,.15,x>0?tea:'!ff5260');
+          }
+          parts(roof,()=>box(0,2.28,0,w*.68,.22,d-.58,cream));
+          bar([0,2.28,-l+.28],[0,2.68,-l-.48],.09,paint);
         }else{
           for(const x of [-1.56,1.56])for(const z of [-1.6,1.6]){
             bar([x*.36,1.93,z*.54],[x,2.18,z],.121,steel);cyl(x,2.245,z,.18,.236,dark);

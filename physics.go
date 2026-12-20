@@ -84,6 +84,9 @@ func (w *world) initPhysics() {
 		density := 1.6
 		if m.Rotor > 0 {
 			density = -1
+		} else if len(m.Seats) >= 6 {
+			// Long multi-seat bodies should carry more momentum through contact.
+			density = 1.88
 		}
 		s.cars = append(s.cars, s.body(box{m.X, m.Z, m.W, m.D, 0}, density))
 		w.at(i).index = i
@@ -185,6 +188,10 @@ func (w *world) simulate() {
 }
 func (c *shuttle) drive(b *b2.B2Body, p *player) {
 	x, y, acc := 0., 0., c.spec().Speed*.87
+	large := len(c.spec().Seats) >= 6
+	if large {
+		acc *= .9
+	}
 	if p != nil {
 		x, y = p.axes()
 	}
@@ -205,6 +212,9 @@ func (c *shuttle) drive(b *b2.B2Body, p *player) {
 		c.Steer = 0
 	}
 	yaw := c.Steer * (1.34 + .13*math.Min(math.Abs(c.Speed), 4))
+	if large {
+		yaw *= .86
+	}
 	if c.Speed < -.05 {
 		yaw = -yaw
 	}

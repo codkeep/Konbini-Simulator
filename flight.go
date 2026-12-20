@@ -17,7 +17,7 @@ func (d roofDeck) contains(q point, margin float64) bool {
 }
 
 func aircraftFootprint(s vehicleSpec) float64 {
-	return math.Hypot(s.W/2, s.D/2) + .22
+	return math.Max(s.Rotor, math.Hypot(s.W/2, s.D/2)) + .22
 }
 
 func (c *shuttle) deckAt(q point) int {

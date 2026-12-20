@@ -239,18 +239,46 @@ function kickWater(x,z){
 }
 const localRig={traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,handItem,gait,tresses,shoeShade};
 const gripRotation=new T.Quaternion(),gripAim=new T.Euler(0,0,0,'YXZ');
-function poseWeapon(rig,spec,age,amount,stride,reach){
+function poseWeapon(rig,spec,age,amount,stride,reach,aimYaw=0){
   const {chest,head,gait,handItem,hips}=rig,{arm,fore,palm}=gait[1];
+  const firearm=spec.kind==='pistol'||spec.kind==='smg'||spec.kind==='rocket';
   const heavy=spec.kind==='wrench'||spec.kind==='mallet',quick=spec.kind==='pipe'||spec.kind==='bokken';
   const {windup,active,cooldown}=spec,end=windup+active;
   const smooth=x=>x*x*(3-2*x);
   if(spec.speed){
+    if(firearm){
+      const prep=age>0?smooth(clamp(age/max(1,windup),0,1)):1;
+      const kick=age>=windup?Math.exp(-(age-windup)/(spec.kind==='rocket'?9:spec.kind==='smg'?4.5:6)):0;
+      const shoulder=spec.kind==='rocket',twoHand=spec.kind==='smg'||shoulder;
+      chest.rotation.y-=shoulder?.22:.16;head.rotation.y+=shoulder?.13:.1;
+      chest.rotation.x+=shoulder?.065:.025;
+      arm.rotation.set(
+        -(.69+(shoulder?.13:.06)*prep)+(shoulder?.26:.12)*kick,
+        shoulder?-.12:-.2,
+        .2-(shoulder?.055:.025)*prep,'YXZ');
+      fore.rotation.x=-(.96-(shoulder?.12:.08)*prep)-(shoulder?.34:.2)*kick;
+      const off=gait[0];
+      if(twoHand){
+        off.arm.rotation.x=-.58+(shoulder?.1:.04)*prep-(shoulder?.22:.08)*kick;
+        off.arm.rotation.z=-.25-(shoulder?.08:.03)*prep;
+        off.fore.rotation.x=-1.18-(shoulder?.18:.04)*kick;
+      }else{
+        off.arm.rotation.x=-.18-.16*prep+.12*kick;off.arm.rotation.z=-.1;
+        off.fore.rotation.x=-.42-.12*prep;
+      }
+      const pitch=shoulder?-.58:spec.kind==='smg' ?-.31:-.22;
+      const yaw=shoulder?-.05:spec.kind==='smg'?.08:-.03;
+      gripAim.set(pitch+.16*kick,yaw-.035*kick+aimYaw,(shoulder?.72:.22)-.12*kick,'YXZ');
+      gripRotation.copy(chest.quaternion).multiply(arm.quaternion).multiply(fore.quaternion).multiply(palm.quaternion).invert();
+      handItem.quaternion.setFromEuler(gripAim).premultiply(gripRotation);
+      return;
+    }
     const ready=smooth(clamp(age/windup,0,1))*(1-smooth(clamp((age-windup-8)/(cooldown-windup-8),0,1)));
     const recoil=age>=windup?Math.exp(-(age-windup)*.22):0;
     chest.rotation.y-=.28*ready;head.rotation.y+=.21*ready;
     arm.rotation.set(-.61-.62*ready+.13*recoil,-.22,.19-.1*ready,'YXZ');
     fore.rotation.x=-.89+.52*ready-.32*recoil;
-    gripAim.set(.37*(1-ready)-.19*recoil,.29*(1-ready),0,'YXZ');
+    gripAim.set(.37*(1-ready)-.19*recoil,.29*(1-ready)+aimYaw,0,'YXZ');
     gripRotation.copy(chest.quaternion).multiply(arm.quaternion).multiply(fore.quaternion).multiply(palm.quaternion).invert();
     handItem.quaternion.setFromEuler(gripAim).premultiply(gripRotation);
     return;
@@ -269,15 +297,15 @@ function poseWeapon(rig,spec,age,amount,stride,reach){
   // The weapon stays in the fist. Cancel inherited rotations to aim relative to player forward.
   const yaw=spec.arc*PI/360*sweep-.14-.16*phase;
   const pitch=heavy?-.84+1.42*phase:quick?-.45+.78*phase:-.12+.16*phase;
-  gripAim.set(-.32*(1-k)+k*pitch+.035*amount*cos(stride),.66*(1-k)+yaw*k,
+  gripAim.set(-.32*(1-k)+k*pitch+.035*amount*cos(stride),.66*(1-k)+yaw*k+aimYaw,
     (heavy||spec.kind==='pan'?1.12:.18)*(1-k)+.36*k*sweep,'YXZ');
   gripRotation.copy(chest.quaternion).multiply(arm.quaternion).multiply(fore.quaternion).multiply(palm.quaternion).invert();
   handItem.quaternion.setFromEuler(gripAim).premultiply(gripRotation);
 }
-function knockdownPose(rig,age,remaining){
+function knockdownPose(rig,age){
   const {hips,chest,head,gait}=rig;
   const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
-  const fall=smooth((age-.06)/.43),rise=smooth(remaining/.52),down=fall*rise;
+  const fall=smooth((age-.06)/.43),down=fall;
   const brace=sin(PI*down),bounce=sin(PI*clamp((age-.49)/.17,0,1));
   // Rotate around the pelvis, then solve each heel in ground space as the knees buckle.
   hips.rotation.x=-PI*.5*down;
@@ -343,11 +371,13 @@ function animatePlayer(p,t,dt,rig=localRig){
   const height=p.jumpY||0,air=clamp(height*3.2,0,1),crouch=(p.crouch||0)*(1-air);
   const squat=max(crouch,p.landing||0),stride=p.stride,amount=p.walk*(1-air),reach=sin(clamp(p.reach/.49,0,1)*PI),breath=sin(2.75*t);
   const run=p.riding||p.downUntil?0:p.run*amount*(1-squat);
+  const stepPhase=((stride/PI)%1+1)%1;
+  const flight=sin(PI*clamp((stepPhase-.68)/.32,0,1));
   const drive=cos(stride+.62),bounce=sin(2*stride+.18);
   traveler.position.set(p.x,p.ground+height,p.z);traveler.rotation.set(0,p.angle,0);
   hips.position.x=.019*run*cos(stride-.61);
   hips.position.y=.666-.031*amount*Math.abs(cos(stride))-.273*squat;
-  hips.position.y+=(.615-.064*bounce-hips.position.y)*run;
+  hips.position.y+=(.621+.075*flight-.016*sin(PI*clamp(stepPhase/.68,0,1))-hips.position.y)*run;
   hips.position.z=-.073*squat;
   hips.rotation.x=0;
   chest.rotation.y=.087*sin(stride)*amount*(1-run)+.17*drive*run-.108*reach;
@@ -362,7 +392,7 @@ function animatePlayer(p,t,dt,rig=localRig){
   head.position.y=.718+.005*breath+.007*amount*cos(stride*2)+.01*run*bounce;
   facePrint.uniforms.decal.value=eyeMaps[+(t%3.79<.116||t%9.3>9.208)];
   for(const node of tresses)node.rotation.x=.062*sin(3.08*t)+.086*amount*sin(stride)+run*(.2+.095*sin(2*stride-.85));
-  const spec=!p.riding&&weaponSpecs.get(p.weapon);
+  const spec=canUseWeapon(p)&&weaponSpecs.get(p.weapon);
   const opened=p.borrowed&&!p.inside&&!p.awning&&!p.riding&&!spec&&!p.downUntil;
   for(const j of gait){
     j.thigh.position.x=j.s*(.095+.04*squat);j.arm.rotation.y=0;
@@ -391,12 +421,13 @@ function animatePlayer(p,t,dt,rig=localRig){
     }else if(p.can||p.basket){j.arm.rotation.x=.032;j.fore.rotation.x=-1.38;}
     j.arm.rotation.z+=j.s*.49*flinch;
   }
-  p.prone=p.downUntil?knockdownPose(rig,hitAge,p.downUntil*.01-t):0;
+  const downAge=p.downUntil?t-(p.downUntil*.01-10):0;
+  p.prone=p.downUntil?knockdownPose(rig,downAge):0;
   parcel.visible=p.basket&&!p.riding&&!p.downUntil;bottle.visible=p.can&&!p.basket&&!p.riding&&!p.downUntil;
   handItem.visible=!!spec;
   if(spec){
     for(const model of handItem.children)model.visible=model.name===p.weapon;
-    poseWeapon(rig,spec,p.attack?t*100-p.attack:0,amount,stride,reach);
+    if(!p.riding)poseWeapon(rig,spec,p.attack?t*100-p.attack:0,amount,stride,reach);
   }
   parasol.visible=opened;sleeved.visible=p.borrowed&&!opened&&!p.downUntil;
   if(opened){

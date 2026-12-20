@@ -8,7 +8,7 @@ type shuttle struct {
 	Alt, Lift                       float64 `json:",omitempty"`
 	index                           int
 	Deck                            int `json:",omitempty"`
-	Seats                           [4]int
+	Seats                           [8]int
 }
 
 func (w *world) at(i int) *shuttle {
@@ -38,7 +38,11 @@ func (w *world) mount(id int) *bicycle {
 	return nil
 }
 func (c *shuttle) seat(id int) int {
-	for i, owner := range c.Seats[:len(c.spec().Seats)] {
+	n := len(c.spec().Seats)
+	if n > len(c.Seats) {
+		n = len(c.Seats)
+	}
+	for i, owner := range c.Seats[:n] {
 		if owner == id {
 			return i
 		}
@@ -64,7 +68,16 @@ func (c *shuttle) nearest(p *player) point {
 func (c *shuttle) place(p *player, i int) {
 	pos := c.spec().Seats[i]
 	q := c.at(pos[0], pos[1])
-	p.X, p.Z, p.Angle, p.facing = q.x, q.z, c.Angle, c.Angle
+	p.X, p.Z = q.x, q.z
+	if i == 0 || p.Weapon == "" {
+		p.Angle, p.facing = c.Angle, c.Angle
+	} else if p.swing == nil {
+		p.facing = turn(p.yaw + math.Pi)
+		if p.aim != nil {
+			p.facing = *p.aim
+		}
+		p.Angle = p.facing
+	}
 	p.Deck = c.Deck
 }
 func (w *world) vehicleContact(q *point, r float64, ignore *bicycle, skipCart bool) bool {
@@ -106,7 +119,7 @@ func (w *world) exitCart(c *shuttle, p *player, i int) bool {
 	side := math.Copysign(s.W/2+.39, s.Seats[i][0])
 	row := s.Seats[i][1]
 	for _, x := range []float64{side, -side, side * 1.28, -side * 1.28, 0, .57, -.57} {
-		for _, z := range []float64{row, row + .55, row - .55, 0, -1, 1, -s.D/2 - .4, s.D/2 + .4} {
+		for _, z := range []float64{row, row + .55, row - .55, row + 1.05, row - 1.05, 0, -1, 1, -s.D/2 - .4, s.D/2 + .4} {
 			q := c.at(x, z)
 			clear := false
 			if c.Deck == 0 {

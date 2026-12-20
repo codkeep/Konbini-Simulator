@@ -1,0 +1,4 @@
+#moon-status{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid #9bb9cb55;border-radius:12px;background:#1b2c4399;color:#e1edf3;backdrop-filter:blur(10px);font:12px/1.2 system-ui,sans-serif;pointer-events:none;z-index:8;box-shadow:0 3px 15px #07101f22}
+#moon-status[hidden]{display:none}#moon-status strong{font-weight:600;letter-spacing:.04em}#moon-status span{border-left:1px solid #b6cede44;padding-left:10px;font-variant-numeric:tabular-nums;color:#b9d9e3}
+.full-moon #moon-status{border-color:#e29baf88;background:#4a273eaa;color:#ffe0e5}.full-moon #moon-status span{color:#ffd49d}
+@media(max-width:640px){#moon-status{top:calc(env(safe-area-inset-top,0px) + 62px);padding:6px 9px;gap:7px;font-size:11px;white-space:nowrap}}

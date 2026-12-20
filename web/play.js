@@ -37,6 +37,11 @@ function doorPosition(){
 doorPosition();
 const keys=new Set();
 const sprintHeld=()=>keys.has('ShiftLeft')||keys.has('ShiftRight');
+// Shared by input, the reticle, touch controls and every avatar rig.
+function canUseWeapon(s){
+  if(!s.weapon||s.downUntil)return false;
+  return !s.riding||!!(s.vehicle?.spec&&Number.isInteger(s.seat)&&s.seat>0&&s.seat<s.vehicle.spec.seats.length);
+}
 const bikeTarget=bikes[0];
 const targets=[
   ...Object.entries(district.targets).map(([id,[x,z,reach]])=>({id,x,z,reach})),

@@ -5,7 +5,7 @@ const touchHUD=(()=>{
   const view=el('view-key'),sound=el('sound-key'),drive=el('drive-actions'),idle=el('idle-hand'),attack=el('attack-key'),drop=el('drop-key');
   const sprint=el('sprint-key'),sprintLabel=sprint.querySelector('span');
   const crouch=el('crouch-key'),jump=el('jump-key');
-  let sprintLocked=false,crouched=false;
+  let sprintLocked=false,crouched=false,attackId=null;
   const icons=new Map([...el('action-icons').children].map(n=>[n.dataset.action,n.firstElementChild]));
   const coarse=matchMedia('(pointer:coarse)');
   const flight=el('flight-actions');let lift=0,liftId=null;
@@ -48,6 +48,7 @@ const touchHUD=(()=>{
   };
   function release(e){
     let changed=false;
+    if(!e||e.pointerId===attackId){attackId=null;attack.classList.remove('held');netGame.endAttack('touch');}
     if(!e&&crouched){setCrouched(false);changed=true;}
     if(liftId!==null&&(!e||e.pointerId===liftId)){
       liftId=null;lift=0;changed=true;for(const btn of flight.children)btn.classList.remove('held');
@@ -76,6 +77,7 @@ const touchHUD=(()=>{
     iconButton(fullscreen,active,active?'退出全屏':'进入全屏');
   }
   fullscreen.onclick=async()=>{
+    release();netGame.endAttack();
     try{
       if(inFullscreen())await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
       else if(screenRoot.requestFullscreen)await screenRoot.requestFullscreen({navigationUI:'hide'});
@@ -86,9 +88,13 @@ const touchHUD=(()=>{
   document.addEventListener('fullscreenchange',syncFullscreen);
   document.addEventListener('webkitfullscreenchange',syncFullscreen);
   syncFullscreen();
-  function strike(){foley.enable();netGame.attack()}
-  attack.onpointerdown=e=>{if(e.button===0)strike()};
-  attack.onclick=e=>{if(e.detail===0)strike()};
+  attack.onpointerdown=e=>{
+    if(e.button!==0||attackId!==null||netGame.blocked||overview||!canUseWeapon(p))return;
+    e.preventDefault();foley.enable();attackId=e.pointerId;attack.setPointerCapture(attackId);
+    attack.classList.add('held');netGame.beginAttack('touch');
+  };
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])attack.addEventListener(event,release);
+  attack.onclick=e=>{if(e.detail===0){foley.enable();netGame.attack()}};
   function discard(){foley.enable();netGame.drop()}
   drop.onpointerdown=e=>{if(e.button===0)discard()};
   drop.onclick=e=>{if(e.detail===0)discard()};
@@ -155,9 +161,11 @@ const touchHUD=(()=>{
     const onFoot=mode==='foot'&&!p.downUntil;
     if(!onFoot&&crouched)setCrouched(false);
     sprint.hidden=crouch.hidden=jump.hidden=!onFoot;
-    const hideHand=!!target||overview;
+    const hideHand=!!target||overview||!!p.downUntil;
     if(idle.hidden!==hideHand)idle.hidden=hideHand;
-    drop.hidden=attack.hidden=overview||!p.weapon||p.riding;
+    attack.hidden=overview||!canUseWeapon(p);
+    drop.hidden=overview||!p.weapon||p.riding||!!p.downUntil;
+    if(attack.hidden&&attackId!==null)release();
     if(!attack.hidden){
       const firing=!!weaponSpecs.get(p.weapon)?.speed;
       iconButton(attack,firing,firing?'发射':'攻击');

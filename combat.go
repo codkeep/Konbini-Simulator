@@ -154,24 +154,42 @@ func (w *world) attack(p *player) string {
 	return w.attackAimed(p, nil)
 }
 
+// A passenger may fight from a vehicle, while the driver keeps control of it.
+func (w *world) canFight(p *player) bool {
+	if w.mount(p.ID) != nil {
+		return false
+	}
+	if c := w.car(p.ID); c != nil {
+		return c.seat(p.ID) > 0
+	}
+	return true
+}
+
 // A ranged aim is a world yaw from atan2(dx, dz). A missing aim keeps the
 // movement-based controls and aim assist used by older clients.
 func (w *world) attackAimed(p *player, aim *float64) string {
+	return w.attackDirected(p, aim, nil)
+}
+
+func (w *world) attackDirected(p *player, aim, pitch *float64) string {
+	if pitch != nil && (math.IsNaN(*pitch) || math.Abs(*pitch) > math.Pi/2) {
+		return ""
+	}
 	if p.HP == 0 || p.Lock > 0 || w.Tick < p.attackAfter || w.Tick < p.stunUntil || p.swing != nil {
 		return ""
 	}
 	if p.Weapon == "" {
 		return "请先拾取武器"
 	}
-	if w.car(p.ID) != nil || w.mount(p.ID) != nil {
-		return "请先下车"
+	if !w.canFight(p) {
+		return "驾驶位不能使用武器"
 	}
 	for i := range w.Weapons {
 		if w.Weapons[i].Owner != p.ID || w.Weapons[i].ID != p.Weapon {
 			continue
 		}
 		spec := w.Weapons[i].spec
-		if spec.Speed > 0 && aim != nil {
+		if (spec.Speed > 0 || w.car(p.ID) != nil) && aim != nil {
 			if math.IsNaN(*aim) || math.Abs(*aim) > math.Pi {
 				return ""
 			}
@@ -191,6 +209,9 @@ func (w *world) attackAimed(p *player, aim *float64) string {
 		p.GuardUntil, p.Reach = 0, 0
 		p.healAt = w.Tick + 600
 		p.Angle = p.facing
+		if spec.Speed > 0 {
+			w.queueShot(p, spec, p.Attack+spec.Windup, pitch)
+		}
 		return ""
 	}
 	w.releaseWeapon(p)
@@ -201,6 +222,7 @@ type weaponContact struct {
 	to        *player
 	direction float64
 	spec      *weaponSpec
+	zombie    *zombie
 }
 
 func (w *world) stepCombat() {
@@ -225,15 +247,13 @@ func (w *world) stepCombat() {
 		if spec == nil {
 			continue
 		}
-		if w.Tick >= p.attackAfter || w.mount(p.ID) != nil || w.car(p.ID) != nil {
+		if w.Tick >= p.attackAfter || !w.canFight(p) {
 			p.swing, p.Attack = nil, 0
 			continue
 		}
 		frame := w.Tick - p.Attack - spec.Windup
 		if spec.Speed > 0 {
-			if frame == 0 {
-				w.fireBubble(p, spec)
-			}
+			// Queued at acceptance so vehicle placement cannot overwrite the aim.
 			continue
 		}
 		if p.struck || frame < 0 || frame >= spec.Active {
@@ -244,13 +264,19 @@ func (w *world) stepCombat() {
 		}
 		if target := w.sweep(p, spec, frame); target != nil {
 			p.struck = true
-			contacts = append(contacts, weaponContact{target, math.Atan2(target.X-p.X, target.Z-p.Z), spec})
+			contacts = append(contacts, weaponContact{to: target, direction: math.Atan2(target.X-p.X, target.Z-p.Z), spec: spec})
+		} else if target := w.sweepZombie(p, spec, frame); target != nil {
+			p.struck = true
+			contacts = append(contacts, weaponContact{direction: math.Atan2(target.X-p.X, target.Z-p.Z), spec: spec, zombie: target})
 		}
 	}
 	contacts = w.advanceShots(contacts)
 	for _, c := range contacts {
-		if c.to.HP > 0 {
+		if c.to != nil && c.to.HP > 0 {
 			w.strike(c.to, c.direction, c.spec)
+		} else if c.zombie != nil && c.zombie.alive() {
+			w.sound("hit-"+c.spec.Kind, c.zombie.X, c.zombie.Z)
+			w.hurtZombie(c.zombie, c.direction, c.spec)
 		}
 	}
 }
@@ -263,7 +289,7 @@ func (w *world) sweep(p *player, spec *weaponSpec, frame int64) *player {
 	var target *player
 	best := math.Inf(1)
 	for _, q := range w.Players {
-		if q == p || q.Deck != p.Deck || q.HP == 0 || q.GuardUntil > w.Tick {
+		if q == p || q.Deck != p.Deck || q.HP == 0 || q.GuardUntil > w.Tick || math.Abs(w.combatFloor(p)-w.combatFloor(q)) > 1 {
 			continue
 		}
 		qx, qz := q.X-p.X, q.Z-p.Z
@@ -277,10 +303,41 @@ func (w *world) sweep(p *player, spec *weaponSpec, frame int64) *player {
 		}
 		delta := math.Max(0, math.Abs(turn(bearing-yaw))-step/2)
 		along := clamp(distance*math.Cos(delta), 0, spec.Reach)
-		if math.Hypot(distance*math.Sin(delta), distance*math.Cos(delta)-along) > radius || w.shielded(point{p.X, p.Z}, point{q.X, q.Z}, p.Deck) {
+		if math.Hypot(distance*math.Sin(delta), distance*math.Cos(delta)-along) > radius || w.shieldedFor(point{p.X, p.Z}, point{q.X, q.Z}, p.Deck, p) {
 			continue
 		}
 		best, target = distance, q
+	}
+	return target
+}
+
+func (w *world) sweepZombie(p *player, spec *weaponSpec, frame int64) *zombie {
+	if p.Deck != 0 || w.combatFloor(p) > 1 || spec == nil || spec.Speed > 0 {
+		return nil
+	}
+	arc := spec.Arc * math.Pi / 180
+	step := arc / float64(spec.Active)
+	yaw := p.facing + arc/2 - (float64(frame)+.5)*step
+	var target *zombie
+	best := math.Inf(1)
+	for _, z := range w.Zombies {
+		if !z.alive() {
+			continue
+		}
+		distance := math.Hypot(z.X-p.X, z.Z-p.Z)
+		if distance > spec.Reach+z.tuning().Radius || distance >= best {
+			continue
+		}
+		bearing := math.Atan2(z.X-p.X, z.Z-p.Z)
+		if distance > .001 && math.Abs(turn(bearing-p.facing)) > math.Pi/2 {
+			continue
+		}
+		delta := math.Max(0, math.Abs(turn(bearing-yaw))-step/2)
+		along := clamp(distance*math.Cos(delta), 0, spec.Reach)
+		if math.Hypot(distance*math.Sin(delta), distance*math.Cos(delta)-along) > z.tuning().Radius || w.shieldedFor(point{p.X, p.Z}, point{z.X, z.Z}, p.Deck, p) {
+			continue
+		}
+		best, target = distance, z
 	}
 	return target
 }
@@ -316,8 +373,19 @@ func (b box) crosses(p, q point) bool {
 }
 
 func (w *world) shielded(p, q point, deck int) bool {
+	return w.shieldedFor(p, q, deck, nil)
+}
+
+func (w *world) shieldedFor(p, q point, deck int, shooter *player) bool {
+	var carrier *shuttle
+	if shooter != nil {
+		carrier = w.car(shooter.ID)
+	}
 	for i, s := range district.Fleet {
 		c := w.at(i)
+		if c == carrier {
+			continue
+		}
 		if c.Deck == deck && !c.airborne() && (box{c.X, c.Z, s.W, s.D, c.Angle}).crosses(p, q) {
 			return true
 		}

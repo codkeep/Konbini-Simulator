@@ -1,12 +1,14 @@
 // A small procedural foley library: resonant impacts, filtered noise and decaying partials.
 const foley=(()=>{
   let ctx,bus,master,room,noiseSample,rainBed,rainEq,fan,hum,drips,nextDrop=0,muted=false;
-  let listenerX=0,listenerZ=0,yaw=0,tyres,tyreEq,driveTone,driveGain,drivePan;
+  let listenerX=0,listenerZ=0,listenerY=0,yaw=0,tyres,tyreEq,driveTone,driveGain,drivePan;
   function tap(source,target,gain){const g=ctx.createGain();g.gain.value=gain;source.connect(g);g.connect(target);return g;}
-  function field(x,z){
-    const dx=x-listenerX,dz=z-listenerZ,d=Math.hypot(dx,dz);
+  function field(x,z,y=listenerY,sourceAngle=null,sourcePitch=0){
+    const dx=x-listenerX,dy=y-listenerY,dz=z-listenerZ,d=Math.hypot(dx,dy,dz),horizontal=Math.hypot(dx,dz);
     const pan=ctx.createStereoPanner();pan.pan.value=clamp((dx*cos(yaw)-dz*sin(yaw))/max(1.1,d),-.87,.87);
-    tap(pan,bus,1/(1+.42*d*d));tap(pan,room,.15/(1+d));return pan;
+    const cp=cos(sourcePitch||0),direction=Number.isFinite(sourceAngle)?
+      .78+.22*clamp((dx*sin(sourceAngle)*cp+dy*sin(sourcePitch||0)+dz*cos(sourceAngle)*cp)/max(1.1,d),-1,1):1;
+    tap(pan,bus,direction/(1+.42*d*d));tap(pan,room,.15*direction/(1+d));return pan;
   }
   function filter(type,hz,Q=.5){const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=hz;f.Q.value=Q;return f;}
   function bed(type,f,q,out){
@@ -56,9 +58,9 @@ const foley=(()=>{
   function ringOut(o,f,amp,dur,delay=0){
     for(const [ratio,g,d] of [[1,1,1],[2.031,.37,.59],[3.81,.114,.31]])pulse(o,f*ratio,f*ratio*.997,dur*d,amp*g,delay);
   }
-  function play(kind,x=listenerX,z=listenerZ){
+  function play(kind,x=listenerX,z=listenerZ,y=listenerY,angle=null,pitch=0){
     if(!ctx||muted)return;
-    const o=field(x,z),r=.91+.16*Math.random();
+    const o=kind==='moon-rise'?field(listenerX,listenerZ):field(x,z,y,angle,pitch),r=.91+.16*Math.random();
     if(kind.startsWith('note')||kind==='record'){
       const hz=[392,494,587,740,659,494,440,330][Number(kind.slice(4))||0];
       ringOut(o,hz,.134,.75);pulse(o,hz/2,hz/2,.46,.069,.06,'triangle');return;
@@ -112,8 +114,37 @@ const foley=(()=>{
       case 'land':pulse(o,118*r,55,.16,.13,0,'triangle');rustle(o,1520,310,.17,.21);rustle(o,1670,527,.09,.105,.048);break;
       case 'fire-bubble':
         pulse(o,385*r,1120,.14,.17);rustle(o,3300,540,.22,.28);pulse(o,620,165,.12,.1,.055);break;
+      case 'fire-pistol':
+        pulse(o,1760*r,430,.105,.31,0,'triangle',.002);rustle(o,4700,760,.16,.42,.003,.7,.001);pulse(o,92,44,.24,.17,.012,'triangle',.006);break;
+      case 'fire-smg':
+        pulse(o,2130*r,520,.075,.24,0,'triangle',.001);rustle(o,6200,980,.12,.34,.002,.72,.001);
+        pulse(o,136*r,51,.19,.13,.012,'triangle',.004);break;
+      case 'fire-rocket':
+        pulse(o,128*r,39,.76,.38,0,'triangle',.018);rustle(o,860,108,.84,.55,.008,.55,.012);
+        rustle(o,3500,480,.38,.26,.08,.72,.008);break;
       case 'pop-bubble':case 'hit-bubble':
         rustle(o,2450,440,.24,.41);pulse(o,720*r,125,.15,.17);pulse(o,1140,360,.1,.08,.06);break;
+      case 'hit-pistol':
+        pulse(o,242*r,73,.22,.28,0,'triangle');rustle(o,3100,520,.13,.32);break;
+      case 'hit-smg':
+        pulse(o,188*r,48,.25,.31,0,'triangle');rustle(o,4020,630,.12,.36);pulse(o,920*r,260,.1,.1,.025);break;
+      case 'hit-rocket':
+        pulse(o,116*r,33,.42,.34,0,'triangle');rustle(o,1240,155,.36,.39);break;
+      case 'impact-pistol':
+        rustle(o,2800,390,.16,.35);pulse(o,214*r,64,.2,.25,0,'triangle');ringOut(o,740*r,.06,.2,.018);break;
+      case 'impact-smg':
+        rustle(o,3600,480,.13,.4);pulse(o,156*r,43,.24,.3,0,'triangle');ringOut(o,1080*r,.08,.24,.012);break;
+      case 'explosion':
+        pulse(o,74*r,24,1.05,.56,0,'triangle',.02);rustle(o,980,62,1.18,.68,.01,.48,.02);
+        rustle(o,3200,180,.7,.35,.035,.6,.006);ringOut(o,212*r,.16,.58,.08);break;
+      case 'hit-bite':
+        rustle(o,1880,520,.2,.42);pulse(o,231*r,78,.27,.26,0,'sawtooth');rustle(o,680,160,.31,.21,.035);break;
+      case 'zombie-attack':
+        rustle(o,420,1100,.42,.3,0,.72,.02);pulse(o,178,58,.39,.18,.04,'sawtooth');rustle(o,2350,440,.19,.2,.11);break;
+      case 'moon-rise':
+        ringOut(o,523,.1,1.7);ringOut(o,784,.075,2.25,.22);pulse(o,131,196,.9,.045,.14,'sine',.08);break;
+      case 'zombie-death':
+        rustle(o,370,72,.82,.37,0,.54,.025);pulse(o,196,49,.68,.2,.03,'triangle');ringOut(o,98,.07,.72,.11);break;
       case 'swing-bokken':
         rustle(o,920,4700*r,.18,.48,0,1.7,.056);pulse(o,515*r,174,.15,.053,.028);break;
       case 'hit-bokken':
@@ -151,7 +182,7 @@ const foley=(()=>{
     }
   }
   function update(p,a,open){
-    listenerX=p.x;listenerZ=p.z;yaw=a;
+    listenerX=p.x;listenerZ=p.z;listenerY=p.ground+(p.jumpY||0);yaw=a;
     if(!ctx||muted||ctx.state!=='running'||document.hidden)return;
     const t=ctx.currentTime,door=Math.hypot(p.x-entryX,p.z-entryZ);
     const inside=p.inside,under=p.awning||(p.borrowed&&!p.riding);

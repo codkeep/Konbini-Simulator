@@ -34,6 +34,7 @@
 .tag.guarded b{border-color:#e8fffc;box-shadow:0 0 0 2px #51e4d9,0 0 9px #69ffe4aa}
 .tag[data-revive]:after{content:attr(data-revive);margin-top:3px;padding:2px 8px;border-radius:5px;background:#221d32db;color:#ffe1ac;border:1px solid #ffc89785;font:600 12px/17px 'Microsoft YaHei UI',sans-serif;font-variant-numeric:tabular-nums}
 .vital{display:block;box-sizing:border-box;position:relative;width:72px;height:8px;margin-top:3px;overflow:hidden;border:1px solid #f5f9ffe0;border-radius:4px;background:#101b2ceb;box-shadow:0 1px 3px #091027ad}
+.vital[hidden]{display:none}
 .vital i,.vital:before,.vital:after{position:absolute;inset:0;content:'';transform-origin:left}
 .vital:before{background:#fff2c2;transform:scaleX(var(--hp));transition:transform .26s ease-out .11s}
 .vital i{background:linear-gradient(#91ffbf,#2ac79d);transform:scaleX(var(--hp))}
@@ -51,3 +52,4 @@
 }
 @media(max-height:510px){#join{left:15%;width:min(310px,68vw);padding:18px}#join header{margin:0 0 10px}#join h1{font-size:18px}#join img{width:40px;height:40px}#issue{font-size:12px}}
 @media(max-width:500px) and (max-height:510px){#join{left:0;width:calc(100vw - 24px);margin:8px 0}}
+.city-overview :is(#game-help,#game-help-reopen){display:none}

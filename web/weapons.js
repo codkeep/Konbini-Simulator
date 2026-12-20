@@ -1,8 +1,9 @@
 const weaponSpecs=new Map(district.weapons.map(s=>[s.id,s]));
 const reticle=document.getElementById('reticle');
 function updateReticle(){
+  const mayUse=canUseWeapon(p);
   const show=netGame?.live&&!netGame.blocked&&!document.hidden&&!overview&&
-    !p.riding&&!p.downUntil&&weaponSpecs.get(p.weapon)?.speed>0;
+    mayUse&&!p.downUntil&&weaponSpecs.get(p.weapon)?.speed>0;
   reticle.toggleAttribute('hidden',!show);
 }
 
@@ -91,6 +92,58 @@ function forgeWeapon(kind){
         band(-.09,.073,.031,orange);band(.085,.073,.029,aqua);slat(0,.071,.004,.024,.005,.11,chrome);
       });
     });
+  }else if(kind==='pistol'){
+    const slide='#a8b9ca',frame='#35445f',grip='#202c45',accent='#f08b50';
+    box(0,.026,.19,.108,.126,.36,frame);
+    box(0,.091,.33,.096,.064,.35,slide);
+    box(0,.103,.23,.046,.014,.22,'#20293a');
+    band(.505,.046,.14,'#29364d',18);ring(0,0,.576,.052,.009,'#e2eef2',[PI/2,0,0],20);
+    site(0,0,-.055,[0,0,-.22],()=>{
+      box(0,-.082,0,.092,.244,.145,grip,[0,0,.06]);
+      for(let i=0;i<4;i++)slat(0,-.09+i*.043,-.004,.098,.012,.16,i%2?'#2f4160':'#18233a',[0,0,.06]);
+    });
+    arc([[-.053,.018,.13],[-.064,-.048,.13],[-.004,-.078,.14],[.042,-.014,.15]],.009,'#172037',8,5);
+    box(0,-.005,.005,.033,.052,.063,accent);
+    for(const s of [-1,1]){
+      slat(s*.066,.105,.34,.018,.018,.12,'#d9e8f0');
+      oval(s*.062,.111,.355,.011,.008,.022,'#fff2b5');
+    }
+  }else if(kind==='smg'){
+    const body='#2e405c',poly='#202b45',metal='#91aabd',hot='#ff8957';
+    box(0,.021,.19,.152,.148,.48,body);
+    box(0,.094,.36,.112,.068,.25,metal);
+    box(0,.104,.29,.055,.013,.23,'#172236');
+    band(.52,.052,.19,'#26364f',18);ring(0,0,.625,.06,.011,'#d8e9ed',[PI/2,0,0],20);
+    box(0,-.12,.19,.083,.236,.12,hot,[0,0,.13]);
+    box(0,.019,-.145,.134,.11,.34,poly,[0,0,-.08]);
+    box(0,-.035,-.34,.112,.095,.14,body,[0,0,-.16]);
+    box(0,-.093,-.02,.055,.036,.2,'#162239',[0,0,.08]);
+    site(0,.102,.052,[0,0,.02],()=>{
+      box(0,-.052,0,.082,.105,.12,'#283852');
+      band(.068,.031,.09,'#d3e1e7',14);
+    });
+    for(const s of [-1,1]){
+      slat(s*.088,.1,.34,.018,.016,.14,'#dbe9ee');
+      slat(s*.077,.022,-.2,.016,.014,.24,'#536985');
+    }
+    ring(0,0,-.318,.057,.009,'#dcebef',[PI/2,0,0],20);
+  }else if(kind==='rocket'){
+    const tube='#3c5064',dark='#1d2a41',flare='#e36b3f',mark='#f7b34d';
+    band(.18,.132,1.02,tube,24);band(-.35,.149,.12,dark,24);
+    band(-.27,.142,.032,mark,24);band(.52,.139,.034,mark,24);
+    ring(0,0,.688,.136,.014,'#b8d0d8',[PI/2,0,0],24);
+    turnProfile([[.57,0],[.57,.101],[.64,.132],[.77,.128],[.86,.079],[.91,0]],flare);
+    site(0,-.121,.045,[0,0,0],()=>{
+      box(0,0,0,.1,.19,.23,dark);
+      box(0,-.13,.01,.077,.072,.18,mark,[0,0,-.08]);
+      band(.11,.049,.15,'#9badb4',16);
+    });
+    box(0,.092,-.17,.12,.076,.28,dark,[0,0,-.12]);
+    for(const s of [-1,1]){
+      box(s*.126,.015,.55,.025,.16,.26,flare,[0,0,s*.28]);
+      slat(s*.12,.11,.31,.022,.05,.13,mark,[0,0,s*.16]);
+    }
+    ring(0,0,-.405,.078,.012,'#bfd3da',[PI/2,0,0],20);
   }else if(kind==='wrench'){
     function casting(points,depth,c,bevel){
       const shape=new T.Shape(points.map(([x,z])=>new T.Vector2(x,z)));
@@ -118,10 +171,11 @@ function forgeWeapon(kind){
 }
 const weaponTemplates=district.weapons.map(spec=>{
   const root=new T.Group();
-  const [centre,height,tilt,color]={
+  const [centre,height,tilt,color]=({
     bat:[.377,.063,-.027,'!ffbf55'],pipe:[.3,.052,0,'!4dedda'],wrench:[.234,.044,-.019,'!ffa183'],
-    bokken:[.448,.08,.076,'!dbadff'],mallet:[.25,.095,-.114,'!ffb34e'],pan:[.216,.056,-.04,'!ffa694'],bubble:[.156,.094,0,'!65edff']
-  }[spec.kind];
+    bokken:[.448,.08,.076,'!dbadff'],mallet:[.25,.095,-.114,'!ffb34e'],pan:[.216,.056,-.04,'!ffa694'],bubble:[.156,.094,0,'!65edff'],
+    pistol:[.22,.055,-.025,'!f6a35b'],smg:[.34,.062,-.025,'!57e3d0'],rocket:[.54,.105,-.08,'!ff9c4d']
+  }[spec.kind]||[.2,.06,0,'!fff6ca']);
   const model=group(root,0,height+centre*tilt,-centre);
   model.rotation.x=tilt;
   if(spec.speed)model.rotation.z=PI/2;
@@ -166,9 +220,48 @@ function syncWeapons(list){
 
 const bubblePool=[];
 const foamMaterial=new T.MeshBasicMaterial({color:0xa5ffff,transparent:true,opacity:.88,depthWrite:false});
-function drawBubbles(shots=[],delta=0){
-  for(let i=0;i<shots.length;i++){
-    const b=shots[i];let obj=bubblePool[i];
+const gunShotPool=[];
+const tracerGeometry=new T.CylinderGeometry(1,1,1,8);
+function numeric(value,fallback=null){
+  const n=Number(value);return Number.isFinite(n)?n:fallback;
+}
+function shotPosition(b,delta){
+  const x=numeric(b.X,0)+numeric(b.VX,0)*delta,z=numeric(b.Z,0)+numeric(b.VZ,0)*delta;
+  const base=deckLevels[numeric(b.Deck,0)-1]??floorAt(x,z)+1.04;
+  return v(x,numeric(b.Y,null)===null?base+numeric(b.VY,0)*delta:numeric(b.Y,base)+numeric(b.VY,0)*delta,z);
+}
+function makeGunShot(){
+  const root=group(scene);root.visible=false;root.renderOrder=4;
+  const core=new T.Mesh(tracerGeometry,new T.MeshBasicMaterial({color:0xffe7a8,transparent:true,opacity:.95,depthWrite:false}));
+  const halo=new T.Sprite(new T.SpriteMaterial({map:hazeTex,color:0xffa24b,transparent:true,opacity:.4,depthWrite:false,blending:T.AdditiveBlending}));
+  const smoke=[];
+  for(let i=0;i<4;i++)smoke.push(new T.Sprite(new T.SpriteMaterial({map:hazeTex,color:0x8d9aa8,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending})));
+  root.add(core,halo,...smoke);return {root,core,halo,smoke};
+}
+function drawBubbles(shots=[],delta=0,tick=Infinity){
+  let bi=0,gi=0;
+  for(const b of shots||[]){
+    if(b.LaunchAt>tick)continue;
+    const firearm=b.Kind&&b.Kind!=='bubble';
+    if(firearm){
+      const obj=gunShotPool[gi++]||gunShotPool.push(makeGunShot())&&gunShotPool[gunShotPool.length-1];
+      const pos=shotPosition(b,delta),vel=v(numeric(b.VX,0),numeric(b.VY,0),numeric(b.VZ,0));
+      const dir=vel.lengthSq()>.0001?vel.normalize():v(0,0,1),kind=b.Kind;
+      const length=kind==='rocket'?.92:kind==='smg'?.58:.42,width=kind==='rocket'?.018:.011;
+      const tail=pos.clone().sub(dir.clone().multiplyScalar(length));
+      obj.root.visible=true;obj.root.position.set(0,0,0);
+      obj.core.position.copy(pos).lerp(tail,.5);obj.core.quaternion.setFromUnitVectors(yAxis,dir);obj.core.scale.set(width,length,width);
+      obj.core.material.color.set(kind==='rocket'?0xffb04c:kind==='smg'?0x74f5e5:0xffe7a8);
+      obj.core.material.opacity=kind==='rocket'?.98:.9;
+      obj.halo.position.copy(pos).lerp(tail,.48);obj.halo.material.color.set(kind==='rocket'?0xff6b34:kind==='smg'?0x2df2e3:0xffa24b);obj.halo.scale.setScalar(length*(kind==='rocket'?2.1:1.65));
+      for(let i=0;i<obj.smoke.length;i++){
+        const puff=obj.smoke[i];puff.visible=kind==='rocket';
+        if(puff.visible){puff.position.copy(pos).sub(dir.clone().multiplyScalar(.17+i*.14));puff.scale.setScalar(.12+i*.045);puff.material.opacity=.28*(1-i*.18);}
+      }
+      continue;
+    }
+    const bObj=bubblePool[bi++];
+    let obj=bObj;
     if(!obj){
       obj=group(scene);bubblePool.push(obj);
       for(const [z,r] of [[0,.10],[-.16,.049],[-.27,.026]]){
@@ -177,10 +270,10 @@ function drawBubbles(shots=[],delta=0){
       const rim=new T.Sprite(new T.SpriteMaterial({map:hazeTex,color:0x3deeff,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
       rim.scale.setScalar(.58);obj.add(rim);
     }
-    obj.visible=true;obj.rotation.y=Math.atan2(b.VX,b.VZ);
-    obj.position.set(b.X+b.VX*delta,(deckLevels[b.Deck-1]??floorAt(b.X,b.Z))+1.04,b.Z+b.VZ*delta);
+    obj.visible=true;obj.rotation.y=Math.atan2(numeric(b.VX,0),numeric(b.VZ,1));obj.position.copy(shotPosition(b,delta));
   }
-  for(let i=shots.length;i<bubblePool.length;i++)bubblePool[i].visible=false;
+  for(let i=bi;i<bubblePool.length;i++)bubblePool[i].visible=false;
+  for(let i=gi;i<gunShotPool.length;i++)gunShotPool[i].root.visible=false;
 }
 
 const contactMap=tex(256,256,p=>{
@@ -192,6 +285,63 @@ const contactMap=tex(256,256,p=>{
   star(p,0,0,63,'#ff9336');star(p,0,0,48,'#fffdd1');disc(p,0,0,13,'#fff');
 });
 const contactPaint=new T.SpriteMaterial({map:contactMap,transparent:true,depthWrite:false});
+const gunFlashPool=[],gunBurstPool=[];
+function makeGunFlash(){
+  const root=group(scene);root.visible=false;root.renderOrder=5;
+  const sprite=new T.Sprite(new T.SpriteMaterial({map:hazeTex,color:0xffc16a,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}));
+  const cone=new T.Mesh(new T.ConeGeometry(1,1,8,1,true),new T.MeshBasicMaterial({color:0xff9c43,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide}));
+  cone.renderOrder=4;root.add(sprite,cone);return {root,sprite,cone,age:1,life:.08};
+}
+function makeGunBurst(){
+  const root=group(scene);root.visible=false;root.renderOrder=5;
+  const spark=new T.Sprite(contactPaint.clone());spark.material.opacity=0;
+  const cloud=new T.Sprite(new T.SpriteMaterial({map:hazeTex,color:0xff733d,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}));
+  const ring=new T.Mesh(new T.RingGeometry(.72,1,32),new T.MeshBasicMaterial({color:0xffa64a,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide}));
+  ring.rotation.x=-PI/2;ring.renderOrder=4;root.add(spark,cloud,ring);return {root,spark,cloud,ring,age:1,life:.28,explosion:false};
+}
+function effectPoint(e){
+  const x=numeric(e.X,0),z=numeric(e.Z,0),y=numeric(e.Y,null);
+  return v(x,y===null?(floorAt(x,z)+1.04):y,z);
+}
+function effectDirection(e){
+  const angle=numeric(e.Angle,0),pitch=numeric(e.Pitch,0),cp=cos(pitch);
+  return v(sin(angle)*cp,sin(pitch),cos(angle)*cp).normalize();
+}
+function spawnGunFlash(e,kind){
+  const f=gunFlashPool.find(x=>!x.root.visible)||gunFlashPool[gunFlashPool.push(makeGunFlash())-1];
+  const dir=effectDirection(e),pos=effectPoint(e).add(dir.clone().multiplyScalar(.7)),size=kind==='rocket'?.36:kind==='smg'?.22:.18;
+  f.root.position.copy(pos);f.sprite.position.set(0,0,0);f.sprite.scale.setScalar(size*(kind==='rocket'?1.4:1));f.sprite.material.color.set(kind==='rocket'?0xff6a32:kind==='smg'?0x7effe8:0xffbd66);
+  f.cone.position.copy(dir).multiplyScalar(.16);f.cone.quaternion.setFromUnitVectors(yAxis,dir);f.cone.scale.set(size*.48,size*.9,size*.48);f.cone.material.color.set(kind==='rocket'?0xff6a32:0xffa34a);
+  f.age=0;f.life=kind==='rocket'?.13:kind==='smg'?.055:.075;f.root.visible=true;
+}
+function spawnGunBurst(e,kind){
+  const b=gunBurstPool.find(x=>!x.root.visible)||gunBurstPool[gunBurstPool.push(makeGunBurst())-1],explosion=kind==='explosion';
+  b.root.position.copy(effectPoint(e));b.age=0;b.life=explosion?.72:.23;b.explosion=explosion;b.root.visible=true;
+  b.spark.visible=!explosion;b.cloud.visible=explosion;b.ring.visible=explosion;
+  b.spark.material.color.set(kind==='hit-bite'?0xff6b72:kind==='hit-rocket'?0xffb44e:0xfff4c6);
+  b.cloud.material.color.set(kind==='explosion'?0xff6e36:0xffa04b);
+}
+function updateGunEffects(sounds,dt=0){
+  if(Array.isArray(sounds))for(const e of sounds){
+    if(!e?.Kind)continue;
+    const kind=e.Kind;
+    if(kind==='fire-pistol'||kind==='fire-smg'||kind==='fire-rocket')spawnGunFlash(e,kind.slice(5));
+    else if(kind==='explosion'||kind.startsWith('hit-')||kind.startsWith('impact-'))spawnGunBurst(e,kind);
+  }
+  const step=clamp(numeric(dt,0),0,.12);let active=false;
+  for(const f of gunFlashPool){
+    if(!f.root.visible)continue;f.age+=step;const k=f.age/f.life;
+    if(k>=1){f.root.visible=false;continue;}active=true;
+    const fade=1-k;f.sprite.material.opacity=.92*fade;f.sprite.scale.multiplyScalar(1+step*18);f.cone.material.opacity=.72*fade;
+  }
+  for(const b of gunBurstPool){
+    if(!b.root.visible)continue;b.age+=step;const k=b.age/b.life;
+    if(k>=1){b.root.visible=false;continue;}active=true;
+    if(b.explosion){const grow=.28+1.72*k;b.cloud.scale.setScalar(grow);b.cloud.material.opacity=.55*(1-k);b.ring.scale.setScalar(1.7*grow);b.ring.material.opacity=.47*(1-k)*(1-k);}
+    else{b.spark.scale.setScalar(.38+.68*(1-k));b.spark.material.opacity=.85*(1-k);}
+  }
+  return active;
+}
 const streakPaint=new T.ShaderMaterial({
   transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
   vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,

@@ -11,6 +11,8 @@ let pose=home(),goal=home(),dirty=true,busy=false,stale=true;
 const contact=new Map();
 const maxSkyPitch=PI/2-.002;
 function fit(){
+  // Preserve the centimetres between the pavement and foundation at city scale.
+  cam.near=overview?half:0.15;
   if(!overview){
     const k=indoorBlend,a=pose.a,riding=ride.blend,car=ride.vehicle?.spec?ride.vehicle:null,aboard=car?riding:0,air=car?.spec.rotor?aboard:0;
     const framing=.426*k*(1-aimBlend)+.265*riding-.13*aboard+.21*air;
@@ -21,11 +23,12 @@ function fit(){
     // Clear the centre sightline while leaving room for the avatar on narrow screens.
     const shoulder=.205+aimBlend*clamp(.36*distance*cam.aspect-.48,0,.415);
     const focus=traveler.position.clone();
+    const passengerAim=aimBlend>0&&canUseWeapon(p)&&p.riding;
     focus.y+=1.177-.252*k*(1-aimBlend)+.039*riding+.15*aimBlend-.65*(p.jumpY||0)-.14*(p.crouch||0);
     focus.y-=.48*p.prone;
     focus.x+=shoulder*cos(a)*(1-riding)+.285*sin(ride.heading)*riding;
     focus.z-=shoulder*sin(a)*(1-riding)-.285*cos(ride.heading)*riding;
-    if(aboard){focus.x+=(car.x-focus.x)*aboard;focus.z+=(car.z-focus.z)*aboard;focus.y-=.114*aboard;}
+    if(aboard&&!passengerAim){focus.x+=(car.x-focus.x)*aboard;focus.z+=(car.z-focus.z)*aboard;focus.y-=.114*aboard;}
     if(netGame&&!netGame.live){
       if(cam.aspect<=1||(innerWidth<=680&&innerHeight>=510))focus.y-=.68;
       else focus.x+=min(1.38,.66*cam.aspect);
@@ -39,7 +42,7 @@ function fit(){
     cam.updateProjectionMatrix();
     mirrored(focus);return;
   }
-  const {a,e,z}=pose,focus=v(0,6,0),r=335;
+  const {a,e,z}=pose,focus=v(0,6,0),r=max(335,half*4);
   cam.position.copy(focus).add(v(sin(a)*cos(e),sin(e),cos(a)*cos(e)).multiplyScalar(r));
   cam.lookAt(focus);cam.updateMatrixWorld();
   let left=Infinity,right=-Infinity,top=-Infinity,bottom=Infinity;
@@ -92,8 +95,10 @@ const desktopLook=(()=>{
   let mouse=!matchMedia('(pointer:coarse)').matches,mouseId=null,intent=null;
   const fingers=new Set(),locked=()=>document.pointerLockElement===canvas;
   const available=()=>mouse&&!fingers.size&&!overview&&!document.hidden&&!(netGame?.live&&netGame.blocked);
+  function syncCursor(){document.body.classList.toggle('mouse-look',locked()&&!!intent&&available());}
   function release(){
     intent=null;contact.delete(mouseId);
+    netGame?.endAttack('mouse');syncCursor();
     if(locked())document.exitPointerLock();
   }
   function request(){
@@ -105,8 +110,9 @@ const desktopLook=(()=>{
   }
   document.addEventListener('pointerlockerror',()=>{if(!locked())intent=null});
   document.addEventListener('pointerlockchange',()=>{
+    syncCursor();
     // An earlier exit event may arrive while a new click is requesting lock.
-    if(!locked()){if(!intent?.pending)intent=null;return;}
+    if(!locked()){netGame?.endAttack('mouse');if(!intent?.pending)intent=null;return;}
     contact.delete(mouseId);
     if(!intent||!available())release(); // Late grant after cancellation.
     else intent.pending=false;
@@ -130,7 +136,7 @@ const desktopLook=(()=>{
     if(netGame?.blocked||mouse&&fingers.size)return;
     neighborhood.cancel();foley.enable();canvas.focus({preventScroll:true});
     if(mouse&&locked()){
-      if(intent&&!overview&&e.button===0)netGame?.attack();
+      if(intent&&!overview&&e.button===0)netGame?.beginAttack('mouse');
       return;
     }
     if(mouse)mouseId=e.pointerId;
@@ -139,6 +145,7 @@ const desktopLook=(()=>{
     press=performance.now();dist=contact.size>1?99:0;
     if(mouse&&e.button===0)request();
   },true);
+  for(const type of ['pointerup','pointercancel'])addEventListener(type,e=>{if(e.pointerType==='mouse')netGame?.endAttack('mouse')},true);
   return {request,release};
 })();
 canvas.addEventListener('pointermove',e=>{
@@ -170,6 +177,7 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
 function reset(){neighborhood.cancel();goal=home();ride.follow=true;pose.a=goal.a+Math.atan2(sin(pose.a-goal.a),cos(pose.a-goal.a));}
 function toggleOverview(){
   clearCommands();overview=!overview;pose=home();goal=home();dirty=true;
+  document.body.classList.toggle('city-overview',overview);
   if(overview)desktopLook.release();else desktopLook.request();
 }
 canvas.addEventListener('dblclick',()=>{if(!netGame?.blocked&&document.pointerLockElement!==canvas)reset()});
@@ -185,7 +193,7 @@ addEventListener('keydown',e=>{
   else if(e.code==='KeyE')interact();
   else if(e.code==='KeyB')ringBike();
   else if(e.code==='KeyG')netGame?.drop();
-  else if(e.code==='KeyQ')netGame?.attack();
+  else if(e.code==='KeyQ')netGame?.beginAttack('keyboard');
   else if(e.code==='Space'&&e.target===useButton&&!p.riding)interact();
   else if(e.code==='Space'&&p.riding){if(!netGame&&abs(ride.speed)>.85)foley.play('stop');keys.add(e.code);}
   else if(e.code==='Space')netGame?.jump();
@@ -193,8 +201,8 @@ addEventListener('keydown',e=>{
   else keys.add(e.code);
   netGame?.input();
 });
-addEventListener('keyup',e=>{if(keys.delete(e.code))netGame?.input();});
-function clearCommands(){keys.clear();contact.clear();touchHUD.release();p.vx=p.vz=p.speed=ride.speed=ride.steer=0;netGame?.input();}
+addEventListener('keyup',e=>{if(e.code==='KeyQ')netGame?.endAttack('keyboard');if(keys.delete(e.code))netGame?.input();});
+function clearCommands(){keys.clear();contact.clear();touchHUD.release();netGame?.endAttack();p.vx=p.vz=p.speed=ride.speed=ride.steer=0;netGame?.input();}
 addEventListener('blur',clearCommands);
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{dirty=true;last=performance.now();clearCommands();});
@@ -256,7 +264,7 @@ function render(now){
   stepGame(now*.001,dt,pose.a);
   const enter=p.riding?0:p.inside?1:abs(p.x-entryX)<1.54&&p.z>entryZ?clamp((1.25-p.z)/.92,0,.73)*p.door:0;
   indoorBlend+=(enter-indoorBlend)*(1-Math.exp(-dt*8.8));
-  const aiming=Number(!p.riding&&!p.downUntil&&weaponSpecs.get(p.weapon)?.speed>0);
+  const aiming=Number(canUseWeapon(p)&&weaponSpecs.get(p.weapon)?.speed>0);
   aimBlend+=(aiming-aimBlend)*(1-Math.exp(-dt*12));
   if(abs(aiming-aimBlend)>.0004)dirty=true;
   dirty=dirty||p.riding||ride.blend>0||p.walk>.002||p.reach>0||p.vend>0||p.bell>0||p.till>0||now-actorFrame>83||abs(enter-indoorBlend)>.0004||p.door!==Number(p.open);

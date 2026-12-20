@@ -20,15 +20,18 @@ const bloom=pass(`varying vec2 st;uniform sampler2D feed;uniform vec2 delta;unif
    }
    gl_FragColor=vec4(sum/total,1.);
  }`,{feed:{value:buffer.texture},delta:{value:new T.Vector2()},threshold:{value:1}});
-const grade=pass(`varying vec2 st;uniform sampler2D feed;uniform sampler2D bloom;uniform vec2 screen;
+const moonLight={value:0};
+const grade=pass(`varying vec2 st;uniform sampler2D feed;uniform sampler2D bloom;uniform vec2 screen;uniform float moonLight;
  void main(){
   vec4 scene=texture2D(feed,st);
   vec2 q=st-.5;q.x*=screen.x/screen.y;
   float f=clamp(1.-.68*length(q*vec2(.83,1.1)),0.,1.);
   vec3 bg=mix(vec3(.031,.049,.114),vec3(.155,.236,.358),f*f);
   bg+=vec3(.033,.021,.028)*st.y;
+  bg=mix(bg,vec3(.24,.079,.145)+vec3(.24,.09,.024)*f,moonLight);
   bg-=.08*exp(-dot(q*vec2(1.67,12.)+vec2(0.,4.26),q*vec2(1.67,12.)+vec2(0.,4.26)));
   vec3 c=scene.rgb+bg*(1.-scene.a);
+  c+=moonLight*vec3(.095,-.013,.012)*(.32+.68*scene.rgb);
   c+=texture2D(bloom,st).rgb*.213;
   float l=dot(c,vec3(.213,.706,.081));
   c=mix(vec3(l),c,1.135);
@@ -39,7 +42,7 @@ const grade=pass(`varying vec2 st;uniform sampler2D feed;uniform sampler2D bloom
   float n=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   c+=(n-.5)*.010;
   gl_FragColor=vec4(c,1.);
- }`,{feed:{value:buffer.texture},bloom:{value:glowB.texture},screen});
+ }`,{feed:{value:buffer.texture},bloom:{value:glowB.texture},screen,moonLight});
 const film=new T.Scene();film.add(grade);postScene.add(bloom);
 function lightBlur(){
   const u=bloom.material.uniforms;
@@ -69,8 +72,8 @@ function rainfield(ripples){
       varying vec2 st;varying float opacity;varying vec3 tint;
       void main(){
        st=uv;vec3 p=source.xyz;float s=source.w;
-       if(rainAnchor.w>1.)p.xz*=5.;else p.xz+=28.*floor((rainAnchor.xz-p.xz)/28.+.5);
-       if(max(abs(p.x),abs(p.z))>70.){gl_Position=vec4(2.,2.,2.,1.);return;}
+       if(rainAnchor.w>1.)p.xz*=${(half/14).toFixed(4)};else p.xz+=28.*floor((rainAnchor.xz-p.xz)/28.+.5);
+       if(max(abs(p.x),abs(p.z))>${half.toFixed(1)}){gl_Position=vec4(2.,2.,2.,1.);return;}
        if(max(abs(p.x),abs(p.z))>14.||rainAnchor.w>1.)p.y=.018;
        float shift=fract(s*413.14);
        #ifdef RINGS

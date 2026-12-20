@@ -52,24 +52,26 @@ const netGame=(()=>{
   }
   function send(obj){if(socket?.readyState===1&&socket.bufferedAmount<16384)socket.send(JSON.stringify(obj));}
   const sprintBit=1<<7,crouchBit=1<<8;
+  const attackHolds=new Set();let lastAttackInput=-Infinity;
   let lastStick=null;
   function input(){
     if(!world)return;
     const inactive=blocked();
     const onFoot=!overview&&!p.riding&&!p.downUntil;
-    const sight=onFoot&&!inactive&&weaponSpecs.get(p.weapon);
+    const sight=!overview&&!inactive&&canUseWeapon(p)&&weaponSpecs.get(p.weapon);
     const crouching=onFoot&&(keys.has('KeyC')||touchHUD.crouched);
     const sprinting=onFoot&&!crouching&&(sprintHeld()||touchHUD.sprintLocked);
     const touchBits=(touchHUD.braking?16:0)|touchHUD.lift;
-    const bits=inactive?0:buttons.reduce((mask,k,i)=>mask|(keys.has(k)?1<<i:0),touchBits|(sprinting?sprintBit:0)|(crouching?crouchBit:0));
-    const stick=inactive?null:touchHUD.stick,now=performance.now(),elapsed=now-lastInput;
+    const suspended=inactive||overview||!!p.downUntil;
+    const bits=suspended?0:buttons.reduce((mask,k,i)=>mask|(keys.has(k)?1<<i:0),touchBits|(sprinting?sprintBit:0)|(crouching?crouchBit:0));
+    const stick=suspended?null:touchHUD.stick,now=performance.now(),elapsed=now-lastInput;
     // Deliver releases immediately. Coalesce high-frequency touch moves, not key changes.
     if(bits===lastKeys&&!!stick===!!lastStick&&elapsed<160){
       const changed=stick&&(lastStick.x!==stick.x||lastStick.y!==stick.y);
-      if(elapsed<34||(!changed&&(!(bits||stick||sight?.speed)||p.riding||abs(lastYaw-pose.a)<.005)))return;
+      if(elapsed<34||(!changed&&(!(bits||stick||sight?.speed)||p.riding&&!sight?.speed||abs(lastYaw-pose.a)<.005)))return;
     }
     lastInput=now;lastKeys=bits;lastYaw=pose.a;lastStick=stick;
-    send({type:'input',keys:bits,yaw:pose.a%TAU,stick:stick||undefined,aim:sight?.speed?rangedAim(sight):undefined});
+    send({type:'input',keys:bits,yaw:pose.a%TAU,stick:stick||undefined,aim:sight?.speed?rangedAim(sight).aim:undefined});
   }
   function use(id,target=proximity()){
     if(blocked()||!target)return;
@@ -82,20 +84,45 @@ const netGame=(()=>{
     input();send({type:'jump'});
   }
   function rangedAim(spec){
-    // Intersect the crosshair ray with the horizontal firing plane. Use a
-    // midrange convergence distance when the camera looks above the horizon.
+    // Converge shoulder camera and muzzle on the sightline. The server still
+    // resolves cover, range and damage from the actual firing position.
     const ray=cam.getWorldDirection(v()),eye=cam.position;
-    const dx=eye.x-p.x,dz=eye.z-p.z,h=Math.hypot(ray.x,ray.z);
-    if(h<.005)return Math.atan2(-sin(pose.a),-cos(pose.a));
-    const x=ray.x/h,z=ray.z/h,offset=dx*z-dz*x;
-    const depth=ray.y<-.001?(p.ground+1.04-eye.y)*h/ray.y+dx*x+dz*z:0;
-    const range=depth>1?min(spec.reach,depth):spec.reach*.55;
-    return Math.atan2(x*range+z*offset,z*range-x*offset);
+    const muzzle=v(p.x,(p.vehicle?.alt??deckLevels[p.deck-1]??0)+1.04+(p.riding?.23:0)+(p.jumpY||0)-.44*(p.crouch||0),p.z);
+    const near=muzzle.clone().sub(eye).dot(ray)+.15;
+    let depth=near+spec.reach;
+    if(ray.y<-.001)depth=clamp(-eye.y/ray.y,near,depth);
+    function intersect(x,y,z,height,radius){
+      const t=(x-eye.x)*ray.x+(y+height*.54-eye.y)*ray.y+(z-eye.z)*ray.z;
+      if(t<near||t>=depth)return;
+      const h=eye.y+t*ray.y-y;
+      if(h>0&&h<height&&Math.hypot(eye.x+t*ray.x-x,eye.z+t*ray.z-z)<radius)depth=t;
+    }
+    for(const q of world.Zombies||[])if(q.HP>0)intersect(q.X,0,q.Z,q.Kind==='brute'?1.95:1.65,q.Kind==='brute'?.48:.32);
+    for(const {state:s,mine} of actors.values())if(!mine&&!s.riding&&!s.downUntil)intersect(s.x,s.ground+(s.jumpY||0),s.z,1.65-.44*(s.crouch||0),.30);
+    const d=ray.multiplyScalar(depth).add(eye).sub(muzzle);
+    return {aim:Math.atan2(d.x,d.z),pitch:Math.atan2(d.y,Math.hypot(d.x,d.z))};
   }
   function attack(){
-    if(blocked()||overview||!p.weapon||p.riding||p.downUntil)return;
+    if(blocked()||overview||!canUseWeapon(p))return;
     const spec=weaponSpecs.get(p.weapon);
-    input();send({type:'attack',aim:spec?.speed?rangedAim(spec):undefined});
+    lastAttackInput=performance.now();
+    input();send({type:'attack',...(spec?.speed?rangedAim(spec):p.riding?{aim:weaponAim()}:{})});
+  }
+  function weaponAim(){
+    if(!canUseWeapon(p))return null;
+    const spec=weaponSpecs.get(p.weapon);
+    return spec?.speed?rangedAim(spec).aim:Math.atan2(-sin(pose.a),-cos(pose.a));
+  }
+  function beginAttack(source){
+    if(attackHolds.has(source))return;
+    attackHolds.add(source);attack();
+  }
+  function endAttack(source){if(source===undefined)attackHolds.clear();else attackHolds.delete(source);}
+  function repeatAttack(){
+    if(!attackHolds.size)return;
+    if(blocked()||overview||!canUseWeapon(p)){endAttack();return;}
+    const spec=weaponSpecs.get(p.weapon);
+    if(spec?.speed&&performance.now()-lastAttackInput>=max(50,(spec.cooldown||15)*10))attack();
   }
   function drop(){
     if(blocked()||!p.weapon||p.riding||p.downUntil)return;
@@ -107,6 +134,7 @@ const netGame=(()=>{
   }
   function openChat(){
     if(blocked())return;
+    endAttack();
     desktopLook.release();clearCommands();chat.hidden=false;line.oninput();line.focus({preventScroll:true});updatePrompt(null);
   }
   $('end-chat').onclick=closeChat;
@@ -184,6 +212,7 @@ const netGame=(()=>{
     const actor={rig,state,b,tag,bubble,health,mine,motion,steps:0,water:0};actors.set(q.ID,actor);return actor;
   }
   function updateHealth(actor,hp){
+    hp=clamp(Number.isFinite(hp)?hp:100,0,100);
     if(actor.hp===hp)return;
     const bar=actor.health;
     bar.hidden=hp>=100;bar.setAttribute('aria-valuenow',hp);
@@ -224,7 +253,7 @@ const netGame=(()=>{
       a.q=q;
       if(a.mine)Object.assign(p,{toys:q.Toys,prizes:q.Prizes,baskets:q.Baskets,meal:q.Meal/100});
       updateHealth(a,q.HP??100);
-      const seconds=q.DownUntil?Math.ceil((q.DownUntil-w.Tick)/100):0;
+      const seconds=q.DownUntil?max(0,Math.ceil((q.DownUntil-w.Tick)/100)):0;
       if(seconds!==a.seconds){
         a.seconds=seconds;
         if(seconds)a.tag.dataset.revive=`${seconds} 秒后复活`;
@@ -243,7 +272,8 @@ const netGame=(()=>{
       if(a.bubble.textContent!==(q.Chat||''))a.bubble.textContent=q.Chat||'';
       a.bubble.hidden=!q.Chat;
     }
-    for(const e of w.Sounds||[])if(!document.hidden)foley.play(e.Kind,e.X,e.Z);
+    updateGunEffects(w.Sounds,0);
+    for(const e of w.Sounds||[])if(!document.hidden)foley.play(e.Kind,e.X,e.Z,e.Y,e.Angle,e.Pitch);
     rackUmbrella.visible=!w.Umbrella;
     p.open=w.Open;p.ready=w.Ready;p.vend=w.Vend;p.bell=0;p.till=w.Till;
     soda.visible=p.ready||p.vend>0&&p.vend<.22;soda.position.y=.002+.182*min(1,p.vend/.22)**2;
@@ -251,10 +281,11 @@ const netGame=(()=>{
     if(first)p.door=w.Door;
   }
   function resetLobby(msg){
+    endAttack();
     desktopLook.release();
     clearTimeout(timeout);const old=socket;socket=null;old?.close();
     for(const [id,a]of actors)remove(id,a);
-    me=0;world=null;gameHelp.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
+    me=0;world=null;updateHorde(null);gameHelp.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
     waiting(false);issue.textContent=msg;composing=false;
     Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,weapon:'',attack:0,hit:0,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
     p.downUntil=p.guardUntil=p.crouch=p.jumpY=p.landing=p.run=0;syncWeapons();drawBubbles();
@@ -263,6 +294,7 @@ const netGame=(()=>{
     for(const m of motorPool.all){Object.assign(m,m.home);motorPool.place(m,0);}
     rigFor(1);shoeShade.visible=rackUmbrella.visible=true;soda.visible=checkout.visible=bikeLight.visible=false;
     doorPosition();overview=false;indoorBlend=0;pose=home();goal=home();dirty=true;
+    document.body.classList.remove('city-overview');
   }
   function refreshAfterDisconnect(message){
     if(pendingReload)return;
@@ -330,14 +362,15 @@ const netGame=(()=>{
     }
   }
   function step(t,dt,yaw){
-    if(!world){neighborhood.update(t,null,0);animatePlayer(p,t,dt);foley.update(p,yaw,p.door);return;}
-    input();
+    if(!world){neighborhood.update(t,null,0);animatePlayer(p,t,dt);updateGunEffects(null,dt);foley.update(p,yaw,p.door);return;}
+    input();repeatAttack();
     const w=world,k=1-Math.exp(-dt*33),now=w.Tick*.01+clamp((performance.now()-receipt)/1000,0,.08);
     neighborhood.update(now,w,me);
+    updateHorde(w,now,dt);
     p.door=lerp(p.door,w.Door,k);if(abs(p.door-w.Door)<.001)p.door=w.Door;doorPosition();
     vehicles(w,dt,k);
-    drawBubbles(w.Shots,clamp(now-w.Tick*.01,0,.04));
-    if(w.Shots?.length)dirty=true;
+    drawBubbles(w.Shots,clamp(now-w.Tick*.01,0,.04),w.Tick);
+    if(updateGunEffects(null,dt)||w.Shots?.length)dirty=true;
     for(const a of actors.values()){
       const {q,state:s,b,rig,motion}=a;
       const x=s.x,z=s.z,previous=s.stride;
@@ -364,6 +397,12 @@ const netGame=(()=>{
         }}
       }
       animatePlayer(s,now,dt,rig);
+      const seconds=s.downUntil?max(0,Math.ceil(s.downUntil*.01-now)):0;
+      if(seconds!==a.seconds){
+        a.seconds=seconds;
+        if(seconds)a.tag.dataset.revive=`${seconds} 秒后复活`;
+        else delete a.tag.dataset.revive;
+      }
       s.landing=max(0,s.landing-3.2*dt);
       if(s.attack||s.hit&&now-s.hit*.01<.2)a.effects??=meleeEffects();
       a.effects?.update(s,rig.handItem,now);
@@ -395,5 +434,5 @@ const netGame=(()=>{
       tag.style.zIndex=talking?'2':'1';
     }
   }
-  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},step,labels,use,attack,drop,jump,input,toast};
+  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},step,labels,use,attack,beginAttack,endAttack,weaponAim,drop,jump,input,toast};
 })();
