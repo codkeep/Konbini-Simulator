@@ -7,8 +7,6 @@ import (
 	"unicode/utf8"
 )
 
-const capacity = 12
-
 type player struct {
 	ID                                     int
 	Name                                   string
@@ -100,9 +98,6 @@ func (w *world) join(name string) (*player, string) {
 	if name == "" {
 		return nil, "请输入 1 至 12 个可见字符"
 	}
-	if len(w.Players) >= capacity {
-		return nil, "街角已满，请稍后再来"
-	}
 	for _, p := range w.Players {
 		if strings.EqualFold(p.Name, name) {
 			return nil, "这个昵称有人用了，换一个吧"
@@ -111,6 +106,7 @@ func (w *world) join(name string) (*player, string) {
 	w.nextID++
 	p := &player{ID: w.nextID, Name: name, Angle: .35, facing: .35}
 	// Fill the centre of the crossing first, keeping the parked bike clear.
+	spawned := false
 	for i := 0; i < 28; i++ {
 		x := doorX + [7]float64{0, 1.44, -1.44, 2.88, -2.88, 4.32, -4.32}[i%7]
 		z := 4.18 + [4]float64{0, 1.03, 2.06, -.93}[i/7]
@@ -124,7 +120,35 @@ func (w *world) join(name string) (*player, string) {
 		}
 		if !taken {
 			p.X, p.Z = x, z
+			spawned = true
 			break
+		}
+	}
+	// There is no room cap. Once the centre is busy, spread new arrivals over
+	// the surrounding streets instead of stacking them at the zero position.
+	if !spawned {
+		for ring := 1; ring < 40 && !spawned; ring++ {
+			count := ring * 8
+			for i := 0; i < count; i++ {
+				a := float64(i) * 2 * math.Pi / float64(count)
+				x := clamp(math.Sin(a)*float64(ring)*1.18, -district.Half+1, district.Half-1)
+				z := clamp(math.Cos(a)*float64(ring)*1.18, -district.Half+1, district.Half-1)
+				q := point{x, z}
+				if !clearStreet(q, radius+.05) || w.vehicleContact(&q, radius+.05, nil, false) {
+					continue
+				}
+				for _, peer := range w.Players {
+					if math.Hypot(peer.X-x, peer.Z-z) < .85 {
+						q.x = math.Inf(1)
+						break
+					}
+				}
+				if math.IsInf(q.x, 1) {
+					continue
+				}
+				p.X, p.Z, spawned = x, z, true
+				break
+			}
 		}
 	}
 	w.Players = append(w.Players, p)

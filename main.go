@@ -31,11 +31,10 @@ type hub struct {
 	sync.Mutex
 	w       *world
 	clients map[*guest]bool
-	slots   chan struct{}
 }
 
 func newHub() *hub {
-	return &hub{w: fresh(), clients: make(map[*guest]bool), slots: make(chan struct{}, capacity*3)}
+	return &hub{w: fresh(), clients: make(map[*guest]bool)}
 }
 func (g *guest) send(data []byte) {
 	select {
@@ -130,13 +129,6 @@ var upgrader = websocket.Upgrader{HandshakeTimeout: 5 * time.Second, CheckOrigin
 }}
 
 func (h *hub) socket(rw http.ResponseWriter, r *http.Request) {
-	select {
-	case h.slots <- struct{}{}:
-		defer func() { <-h.slots }()
-	default:
-		http.Error(rw, "Busy", 503)
-		return
-	}
 	c, err := upgrader.Upgrade(rw, r, nil)
 	if err != nil {
 		return
