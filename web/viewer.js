@@ -1,4 +1,5 @@
 const corners=[];
+for(const [x,z,w,d,h] of district.blocks)bounds([x-w/2,x+w/2],[h+1.4],[z-d/2,z+d/2]);
 function bounds(xs,ys,zs){for(const x of xs)for(const y of ys)for(const z of zs)corners.push(v(x,y,z));}
 bounds([-half,half],[-.8,.2],[-half,half]);bounds([-13.98,13.94],[5.6],[-13.95,2.8]);
 bounds([-13.54,13.35],[3.8],[13.78]);bounds([-10.5],[7.1],[-12.9]);
@@ -10,14 +11,14 @@ let pose=home(),goal=home(),dirty=true,busy=false,stale=true;
 const contact=new Map();
 function fit(){
   if(!overview){
-    const k=indoorBlend,a=pose.a,riding=ride.blend,aboard=tour&&ride.vehicle===tour?riding:0;
-    const e=clamp(pose.e+.426*k+.265*riding-.208*aboard,.077,1.398);
+    const k=indoorBlend,a=pose.a,riding=ride.blend,car=ride.vehicle?.spec?ride.vehicle:null,aboard=car?riding:0,air=car?.spec.rotor?aboard:0;
+    const e=clamp(pose.e+.426*k+.265*riding-.13*aboard+.21*air,.077,1.398);
     const portrait=clamp(1.28-cam.aspect,0,.94);
-    const distance=clamp((5.29+.15*portrait-1.84*k+(.43+.98*portrait)*riding+(.52+1.53*portrait)*aboard)/pose.z,2.37,12.6);
+    const distance=clamp((5.29+.15*portrait-1.84*k+(.43+.98*portrait)*riding+(.94+1.53*portrait)*aboard+(4.8+6*portrait)*air)/pose.z,2.37,24);
     const focus=traveler.position.clone();focus.y+=1.177-.252*k+.039*riding;
     focus.x+=.205*cos(a)*(1-riding)+.285*sin(ride.heading)*riding;
     focus.z-=.205*sin(a)*(1-riding)-.285*cos(ride.heading)*riding;
-    if(aboard){focus.x+=(tour.x-focus.x)*aboard;focus.z+=(tour.z-focus.z)*aboard;focus.y-=.114*aboard;}
+    if(aboard){focus.x+=(car.x-focus.x)*aboard;focus.z+=(car.z-focus.z)*aboard;focus.y-=.114*aboard;}
     if(netGame&&!netGame.live){
       if(cam.aspect<=1||(innerWidth<=680&&innerHeight>=510))focus.y-=.68;
       else focus.x+=min(1.38,.66*cam.aspect);
@@ -29,7 +30,7 @@ function fit(){
     cam.updateProjectionMatrix();
     mirrored(focus);return;
   }
-  const {a,e,z}=pose,focus=v(0,1.62,0),r=67;
+  const {a,e,z}=pose,focus=v(0,6,0),r=335;
   cam.position.copy(focus).add(v(sin(a)*cos(e),sin(e),cos(a)*cos(e)).multiplyScalar(r));
   cam.lookAt(focus);cam.updateMatrixWorld();
   let left=Infinity,right=-Infinity,top=-Infinity,bottom=Infinity;
@@ -62,7 +63,7 @@ function resize(){
 function zoom(s,x,y){
   neighborhood.cancel();
   if(!overview){goal.z=clamp(goal.z*s,.388,1.85);return;}
-  const z=clamp(goal.z*s,.61,5.7),t=z/goal.z;
+  const z=clamp(goal.z*s,.61,24),t=z/goal.z;
   goal.x=(goal.x-(2*x/innerWidth-1))*t+2*x/innerWidth-1;
   goal.y=(goal.y-(1-2*y/innerHeight))*t+1-2*y/innerHeight;
   goal.z=z;limitPan();
@@ -108,7 +109,7 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
 function reset(){neighborhood.cancel();goal=home();ride.follow=true;pose.a=goal.a+Math.atan2(sin(pose.a-goal.a),cos(pose.a-goal.a));}
 function toggleOverview(){clearCommands();overview=!overview;pose=home();goal=home();dirty=true;}
 canvas.addEventListener('dblclick',reset);
-const commands=new Set(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyB','Space','KeyV','KeyM','Home','Digit0']);
+const commands=new Set(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyB','KeyR','KeyF','Space','KeyV','KeyM','Home','Digit0']);
 addEventListener('keydown',e=>{
   if(netGame?.blocked)return;
   if(!commands.has(e.code)||e.metaKey||e.altKey||e.ctrlKey)return;
@@ -135,7 +136,7 @@ const lookRay=new T.Ray(), intersection=v();
 const noAperture={value:new T.Vector4(0,0,0,0)};
 // The handlebars are part of the rider silhouette, not foreground scenery.
 const bikePaint=new Map();
-for(const root of [...bikes.map(m=>m.cycleFrame),...(tour?[tour.body]:[])])root.traverse(obj=>{
+for(const root of [...bikes.map(m=>m.cycleFrame),...motorPool.all.map(m=>m.body)])root.traverse(obj=>{
   if(!obj.isMesh||!obj.material.uniforms?.cover)return;
   const src=obj.material;
   if(!bikePaint.has(src)){
@@ -175,7 +176,7 @@ function render(now){
   if(p.riding&&ride.follow&&!overview&&!contact.size){
     const nearShop=clamp((3.85-p.z)/2.42,0,1)*clamp((3.45-p.x)/1.26,0,1)*clamp((p.z-.15)/.96,0,1);
     const parking=clamp((-p.x-1.94)/.82,0,1)*clamp((p.z-3.04)/.69,0,1);
-    const angle=ride.heading+PI-(tour&&p.vehicle===tour?1.04:.46+.75*nearShop+1.16*parking)-goal.a;
+    const angle=ride.heading+PI-(p.vehicle?.spec?(p.vehicle.spec.rotor?.12:.4):.46+.75*nearShop+1.16*parking)-goal.a;
     goal.a+=Math.atan2(sin(angle),cos(angle))*(1-Math.exp(-dt*4.8));
   }
   busy=false;
@@ -192,7 +193,7 @@ function render(now){
     const renderDt=clamp((now-actorFrame)*.001,.001,.12);
     actorFrame=now;fit();weather.visible=false;foundation.visible=false;renderer.setClearColor(0x0c1531,1);
     cover.value.w=0;canopy.visible=fronts.visible=sidewall.visible=true;
-    if(tour)tour.roof.visible=overview||p.vehicle!==tour||pose.e<.39;
+    for(const m of motorPool.all)m.roof.visible=overview||p.vehicle!==m||pose.e<.39;
     glassWings.forEach(m=>m.visible=true);
     renderer.setRenderTarget(reflectRT);renderer.render(scene,mirrorCam);
     foundation.visible=true;renderer.setClearColor(0,0);
@@ -208,6 +209,7 @@ function render(now){
     lightBlur();dirty=false;
   }
   renderer.setRenderTarget(null);renderer.render(film,screenCam);
+  rainAnchor.value.set(p.x,p.ground,p.z,overview?5:1);
   renderer.autoClear=false;weather.visible=true;renderer.render(weather,cam);renderer.autoClear=true;
   const nearby=overview||netGame?.blocked?null:proximity();
   updatePrompt(nearby);touchHUD.update(nearby);

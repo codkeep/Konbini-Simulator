@@ -1,6 +1,6 @@
 const H=.145,half=district.half,curbX=4.12,curbZ=3.05;
 const [west,east,north,south]=district.roads;
-const onPavement=(x,z)=>x<=west||x>=east||z<=north||z>=south;
+const onPavement=(x,z)=>max(abs(x),abs(z))<14&&(x<=west||x>=east||z<=north||z>=south&&(x<2.85||x>6.85));
 const asphalt=tex(2560,2560,(p,w,h)=>{
   p.translate(w*.5,h*.5);p.scale(w/28,h/28);
   rect(p,-14,-14,28,28,'#303e60');
@@ -49,13 +49,37 @@ const noise=tex(512,512,(p,w,h)=>{
   const a=p.createImageData(w,h);for(let i=0;i<a.data.length;i+=4){a.data[i]=rnd(0,255);a.data[i+1]=rnd(0,255);a.data[i+2]=rnd(0,255);a.data[i+3]=255;}p.putImageData(a,0,0);
 });noise.wrapS=noise.wrapT=T.RepeatWrapping;
 const reflectRT=new T.WebGLRenderTarget(900,720,{depthBuffer:true,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
-const cycleBeam={value:Array.from({length:6},()=>new T.Vector4(0,0,0,0))};
+const avenues=tex(3072,3072,(p,w,h)=>{
+  p.translate(w*.5,h*.5);p.scale(w/140,h/140);rect(p,-70,-70,140,140,'#3a4965');
+  const lanes=[-67,-45,-17,17,45,67];
+  for(let i=0;i<2;i++){
+    for(const x of lanes){
+      rect(p,x-3,-70,6,140,'#28344f');
+      for(let k=0;k<lanes.length-1;k++){
+        const a=lanes[k]+3,b=lanes[k+1]-3;
+        for(const sign of [-1,1])rect(p,x+2.7*sign,a,.09,b-a,'#8fa4bf');
+        for(let z=a+2;z<b-2;z+=3)rect(p,x-.064,z,.128,1.45,'#ffca7d');
+        for(const z of [a+.3,b-1.4])for(let j=-4;j<=4;j++)rect(p,x+j*.54-.16,z,.32,1.12,'#b2c6dd');
+      }
+    }
+    p.rotate(PI/2);
+  }
+  for(let i=0;i<1600;i++)disc(p,rnd(-70,70),rnd(-70,70),rnd(.2,2),'#14213823',rnd(.1,.44));
+  for(const x of [-10,-6,-2]){rect(p,x-1.53,14.18,3.06,4.72,'#445e7a');for(const j of [-1,1])rect(p,x+j*1.45,14.25,.08,4.6,'#eddfbe');}
+  for(const x of [-6,6]){
+    disc(p,x,25,4.8,'#243650');disc(p,x,25,4.48,'#e6bd68');disc(p,x,25,4.32,'#30445a');
+    say(p,'H',x,25,5,'#d4e8de',4.8);say(p,x<0?'01   H E L I':'02   A I R',x,30.55,.73,'#ffdb91',6);
+  }
+  for(const x of [-31,31]){const z=x<0?35:8;rect(p,x-5,z-4,10,8,'#536b7b');for(let j=-4;j<=4;j++)rect(p,x+j,z-3.8,.07,7.6,'#8793a9');}
+  for(let k=0;k<3;k++)rect(p,3.08+k*1.1,14,.6,2.3,'#dbedf6');
+});
+const cycleBeam={value:Array.from({length:9},()=>new T.Vector4(0,0,0,0))};
 const streetMat=new T.ShaderMaterial({
-  uniforms:{map:{value:asphalt},grain:{value:noise},ref:{value:reflectRT.texture},texMat:mirrorProj,time:movie,cycleBeam},
+  uniforms:{cityMap:{value:avenues},map:{value:asphalt},grain:{value:noise},ref:{value:reflectRT.texture},texMat:mirrorProj,time:movie,cycleBeam},
   vertexShader:`varying vec3 wp;varying vec2 st;varying vec4 clipCoord;uniform mat4 texMat;
     void main(){st=uv;wp=position;clipCoord=texMat*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec3 wp;varying vec2 st;varying vec4 clipCoord;
-    uniform sampler2D map,grain,ref;uniform float time;uniform vec4 cycleBeam[6];
+    uniform sampler2D map,grain,ref,cityMap;uniform float time;uniform vec4 cycleBeam[9];
     vec3 tex(vec2 p){return texture2D(grain,p).rgb-.5;}
     float wash(vec2 p,vec2 pt,vec2 wh){vec2 q=(p-pt)/wh;return exp(-dot(q,q));}
     void main(){
@@ -66,7 +90,7 @@ const streetMat=new T.ShaderMaterial({
      float pool=smoothstep(.545,.575,wet);
      vec2 wave=(fine.xy+hi.xz*.41+tex(p*vec2(.007,.021)-time*.0003).yz*.63);
      wave*=vec2(.0065,.019)*mix(1.25,.53,pool);
-     vec3 base=texture2D(map,st+wave*.008).rgb;
+     vec3 base=max(abs(p.x),abs(p.y))<14.?texture2D(map,vec2(.5)+p*vec2(1.,-1.)/28.+wave*.008).rgb:texture2D(cityMap,st+wave*.002).rgb;
      vec3 refl=texture2D(ref,q+wave,mix(2.0,.22,pool)).rgb;
      float fres=pow(1.-normalize(cameraPosition-wp).y,2.);
      float lum=dot(refl,vec3(.24,.64,.12));
@@ -84,7 +108,7 @@ const streetMat=new T.ShaderMaterial({
      c+=refl*(.184+.21*fres+.215*pool+.12*lum)*(1.+.39*hi.r)*(1.-.57*paint);
      c+=.019*broad+.018*fine+.024*hi;
      c+=vec3(.135,.18,.241)*(1.-smoothstep(.0,.008,abs(wet-.56)))*smoothstep(-.07,.05,fine.z);
-     for(int i=0;i<6;i++){
+     for(int i=0;i<9;i++){
      vec2 rel=p-cycleBeam[i].xy,dir=cycleBeam[i].zw;
      if(dot(dir,dir)<.5)continue;
      float ahead=dot(rel,dir),crossing=dot(rel,vec2(dir.y,-dir.x));
@@ -96,11 +120,11 @@ const streetMat=new T.ShaderMaterial({
     }`
 });
 assembly=foundation;
-box(0,-.411,0,27.87,.65,27.87,'#293755');
-box(0,-.737,0,27.93,.112,27.93,'#202941');
-slat(0,-.195,0,27.948,.058,27.948,'#508298');
-box(0,-.059,0,28,.115,28,'#435674');
-emit(plane,0,0,0,28,28,1,pale,[-PI/2,0,0],false,streetMat);
+box(0,-1.08,0,139.7,1.86,139.7,'#293755');
+box(0,-2,0,139.91,.32,139.91,'#202941');
+slat(0,-.54,0,139.84,.138,139.84,'#508298');
+box(0,-.192,0,140,.33,140,'#435674');
+emit(plane,0,0,0,140,140,1,pale,[-PI/2,0,0],false,streetMat);
 assembly=island;
 function sidewalk(){
   const floorTex=tex(1536,1152,(p,w,h)=>{

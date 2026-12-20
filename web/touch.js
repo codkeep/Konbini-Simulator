@@ -5,6 +5,14 @@ const touchHUD=(()=>{
   const view=el('view-key'),sound=el('sound-key'),drive=el('drive-actions'),idle=el('idle-hand');
   const icons=new Map([...el('action-icons').children].map(n=>[n.dataset.action,n.firstElementChild]));
   const coarse=matchMedia('(pointer:coarse)');
+  const flight=el('flight-actions');let lift=0,liftId=null;
+  for(const [key,bit] of [['lift-key',32],['lower-key',64]]){
+    const btn=el(key);btn.onpointerdown=e=>{
+      if(liftId!==null||flight.hidden||drive.hidden||netGame.blocked)return;
+      e.preventDefault();liftId=e.pointerId;lift=bit;btn.setPointerCapture(liftId);btn.classList.add('held');netGame.input();
+    };
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(type,release);
+  }
   let enabled=coarse.matches,moveId=null,brakeId=null,stick=null,cx,cy,range,mode='',glyph='';
   function setTouch(active){
     enabled=active;body.classList.toggle('touch',active);
@@ -37,6 +45,9 @@ const touchHUD=(()=>{
   };
   function release(e){
     let changed=false;
+    if(liftId!==null&&(!e||e.pointerId===liftId)){
+      liftId=null;lift=0;changed=true;for(const btn of flight.children)btn.classList.remove('held');
+    }
     if(moveId!==null&&(!e||e.pointerId===moveId)){
       moveId=null;stick=null;changed=true;pad.classList.remove('held');thumb.style.transform='';
     }
@@ -62,7 +73,8 @@ const touchHUD=(()=>{
     const hidden=!enabled||netGame.blocked;
     if(hidden!==root.hidden)root.hidden=hidden;
     if(hidden)return;
-    const driver=p.vehicle===tour&&p.seat===0,passenger=p.vehicle===tour&&!driver;
+    const driver=!!p.vehicle?.spec&&p.seat===0,passenger=!!p.vehicle?.spec&&!driver;
+    flight.hidden=!(driver&&p.vehicle.spec.rotor);
     const next=overview?'overview':passenger?'passenger':driver?'driver':p.riding?'bike':'foot';
     if(next!==mode){
       mode=next;body.dataset.control=mode;
@@ -74,7 +86,7 @@ const touchHUD=(()=>{
     updateSound();
     const hideHand=!!target||overview;
     if(idle.hidden!==hideHand)idle.hidden=hideHand;
-    const action=p.riding?'leave':target===tour&&tour.seats[0]?'sit':target?.id;
+    const action=p.riding?'leave':target?.seats?.[0]?'sit':target?.spec?.rotor?'flight':target?.id;
     if(action&&action!==glyph){
       icons.get(glyph)?.remove();useButton.prepend(icons.get(action));glyph=action;
     }
@@ -88,5 +100,5 @@ const touchHUD=(()=>{
   }
   window.visualViewport?.addEventListener('resize',keyboard);
   window.visualViewport?.addEventListener('scroll',keyboard);
-  return {get stick(){return stick},get braking(){return brakeId!==null},release,update};
+  return {get stick(){return stick},get lift(){return lift},get braking(){return brakeId!==null},release,update};
 })();

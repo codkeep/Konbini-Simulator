@@ -49,6 +49,7 @@ function lightBlur(){
   renderer.setRenderTarget(glowB);renderer.render(postScene,screenCam);
 }
 const roofCut={value:0};
+const rainAnchor={value:new T.Vector4()};
 function rainfield(ripples){
   const total=ripples?2810:5640;
   const g=new T.InstancedBufferGeometry();g.copy(plane);g.instanceCount=total;
@@ -62,12 +63,15 @@ function rainfield(ripples){
   }
   g.setAttribute('source',new T.InstancedBufferAttribute(new Float32Array(a),4));
   const m=new T.ShaderMaterial({
-    uniforms:{time:movie,screen,depth:{value:buffer.depthTexture},roofCut},defines:ripples?{RINGS:1}:{},
+    uniforms:{time:movie,screen,depth:{value:buffer.depthTexture},roofCut,rainAnchor},defines:ripples?{RINGS:1}:{},
     transparent:true,blending:T.AdditiveBlending,depthTest:false,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
-    vertexShader:`attribute vec4 source;uniform float time,roofCut;uniform vec2 screen;
+    vertexShader:`attribute vec4 source;uniform float time,roofCut;uniform vec2 screen;uniform vec4 rainAnchor;
       varying vec2 st;varying float opacity;varying vec3 tint;
       void main(){
        st=uv;vec3 p=source.xyz;float s=source.w;
+       if(rainAnchor.w>1.)p.xz*=5.;else p.xz+=28.*floor((rainAnchor.xz-p.xz)/28.+.5);
+       if(max(abs(p.x),abs(p.z))>70.){gl_Position=vec4(2.,2.,2.,1.);return;}
+       if(max(abs(p.x),abs(p.z))>14.||rainAnchor.w>1.)p.y=.018;
        float shift=fract(s*413.14);
        #ifdef RINGS
         float t=fract(s+time*(.58+.52*shift))*2.36;
@@ -79,11 +83,12 @@ function rainfield(ripples){
        #else
         float t=fract(s-time*(.77+.51*shift));
         float h=t*(8.8-p.y);p+=vec3(h*-.116,h,h*.064);
+        float lift=rainAnchor.w>1.?0.:max(0.,rainAnchor.y-1.);p.y+=lift;
         float l=.11+.207*fract(s*431.);
         p+=position.y*vec3(-.116,1.,.064)*l;
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
         gl_Position.x+=position.x*gl_Position.w*max(1.8,min(screen.x,screen.y)*.00230)/screen.x;
-        opacity=(.15+.44*shift)*(1.-smoothstep(5.6,8.65,p.y))*smoothstep(.002,.14,h);
+        opacity=(.15+.44*shift)*(1.-smoothstep(5.6,8.65,p.y-lift))*smoothstep(.002,.14,h);
        #endif
        float lit=1.-smoothstep(.0,1.9,length(p.xz-vec2(4.68,2.25)));
        tint=mix(vec3(.57,.79,1.),vec3(1.,.84,.52),lit);

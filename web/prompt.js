@@ -3,7 +3,7 @@ const titleText=hint.querySelector('strong'),detailText=hint.querySelector('[rol
 const useButton=hint.querySelector('button'),verbText=useButton.querySelector('span');
 hint.querySelector('img').src=badge.image.toDataURL();
 
-function describe({id,name,owner,seats}){
+function describe({id,name,owner,seats,spec,speed,alt}){
   if(district.targets[id])return neighborhood.describe(id);
   switch(id){
     case 'door':
@@ -21,14 +21,15 @@ function describe({id,name,owner,seats}){
       if(!p.riding)return [name,'车篮上挂着一盏小灯','骑车'];
       return [name,ride.blocked?'这里没有落脚的空地':p.speed<-.05?'正在倒车':abs(p.speed)>.05?'骑行中 · '+(abs(p.speed)*3.6).toFixed(0)+' km/h':'已停稳，前灯亮着','下车'];
     case 'cart':{
-      const n=seats.filter(Boolean).length,title='月见观光车 · '+n+'/4',moving=abs(tour.speed)>.08;
+      const n=seats.filter(Boolean).length,title=spec.name+' · '+n+'/'+seats.length,moving=abs(speed)>.08;
       if(p.riding){
-        if(p.seat===0)return [title,moving?(tour.speed<0?'倒车':'驾驶')+' · '+(abs(tour.speed)*3.6).toFixed(0)+' km/h':'驾驶席 · 已停稳','下车'];
-        return [title,['','前排乘客','后排乘客','后排乘客'][p.seat]+(moving?' · 等待停车':seats[0]?' · 已停稳':' · 等待司机'),'下车',moving];
+        if(spec.rotor)return [title,(p.seat?'乘客':'驾驶席')+' · '+alt.toFixed(1)+' m · '+(abs(speed)*3.6).toFixed(0)+' km/h',alt?'飞行中':'下机',alt>0];
+        if(p.seat===0)return [title,moving?(speed<0?'倒车':'驾驶')+' · '+(abs(speed)*3.6).toFixed(0)+' km/h':'驾驶席 · 已停稳','下车'];
+        return [title,'乘客 '+p.seat+(moving?' · 等待停车':seats[0]?' · 已停稳':' · 等待司机'),'下车',moving];
       }
-      if(n===4)return [title,'四个座位都有人了','满座',true];
+      if(n===seats.length)return [title,'座位都有人了','满座',true];
       if(moving)return [title,'等待车辆停稳','乘坐',true];
-      return [title,seats[0]?'还有 '+(4-n)+' 个空座':'驾驶席空着',seats[0]?'乘坐':'驾驶'];
+      return [title,seats[0]?'还有 '+(seats.length-n)+' 个空座':'驾驶席空着',seats[0]?'乘坐':'驾驶'];
     }
     case 'bin':
       return ['分类回收箱',p.can?'蓝色投口回收汽水罐':'左边收瓶罐，右边收塑料瓶',p.can?'回收':'轻敲'];

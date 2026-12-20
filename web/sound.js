@@ -98,6 +98,9 @@ const foley=(()=>{
       case 'horn':for(const d of [0,.155])for(const f of [394,494])pulse(o,f*.93,f,d?.32:.185,.101,d,'triangle',.021);break;
       case 'chain':rustle(o,3310*r,1410,.067,.052);ringOut(o,890*r,.012,.064);rustle(o,2650,869,.062,.037,.054);break;
       case 'stand':pulse(o,293,94,.152,.094);rustle(o,2130,654,.119,.15);ringOut(o,1203,.025,.19,.065);break;
+      case 'impact':rustle(o,2340,165,.26,.42);pulse(o,148,41,.32,.24,0,'triangle');pulse(o,831,240,.13,.08,.03);break;
+      case 'wheel':case 'cinema':case 'train':case 'beacon':case 'fountain':case 'pins':
+        for(const [i,f] of (kind==='train'?[587,784,880,1175]:kind==='beacon'?[233,311]:[523,659,784,1046]).entries())pulse(o,f,f,.48,.082,i*.146,'triangle');break;
       case 'stop':rustle(o,1570,405,.23,.214);pulse(o,133,71,.143,.074,.012);break;
       case 'vend':pulse(o,890,894,.144,.099);rustle(o,306,180,.616,.14,.074,.82,.136);
         for(const d of [.253,.444,.524]){pulse(o,259,109,.131,.162,d);ringOut(o,723,.074,.212,d);rustle(o,2270,412,.157,.204,d);}
@@ -114,12 +117,17 @@ const foley=(()=>{
     if(!ctx||muted||ctx.state!=='running'||document.hidden)return;
     const t=ctx.currentTime,door=Math.hypot(p.x-entryX,p.z-entryZ);
     const inside=p.inside,under=p.awning||(p.borrowed&&!p.riding);
-    const speed=abs(p.speed)/3.55,wet=p.floor===0;
+    const speed=p.vehicle?.spec?.rotor?0:min(1.6,abs(p.speed)/3.55),wet=p.floor===0;
     if(tour){
-      const dx=tour.x-p.x,dz=tour.z-p.z,v=abs(tour.speed),r=Math.hypot(dx,dz);
-      driveGain.setTargetAtTime(.038*min(1,v)/(.91+.25*r*r),t,.073);
-      driveTone.frequency.setTargetAtTime(91+v*47,t,.09);
-      drivePan.pan.setTargetAtTime(p.vehicle===tour?0:clamp((dx*cos(a)-dz*sin(a))/max(r,1.1),-.84,.84),t,.09);
+      let best=0;
+      for(const m of motorPool.all){
+        if(!m.seats[0]&&!m.speed)continue;
+        const dx=m.x-p.x,dz=m.z-p.z,v=abs(m.speed),r=Math.hypot(dx,dz,m.alt-p.ground),air=m.spec.rotor;
+        const level=(air?.051:min(1,v)*.038)/(.91+.25*r*r);if(level<=best)continue;best=level;
+        driveTone.frequency.setTargetAtTime(air?62+sin(t*54)*13+v*3:91+v*22,t,.04);
+        drivePan.pan.setTargetAtTime(p.vehicle===m?0:clamp((dx*cos(a)-dz*sin(a))/max(r,1.1),-.84,.84),t,.09);
+      }
+      driveGain.setTargetAtTime(best,t,.073);
     }
     tyres.setTargetAtTime(speed*(wet?.142:.078),t,.066);tyreEq.setTargetAtTime((wet?1030:413)+speed*731,t,.08);
     const outside=inside?.094+.465*open/(1+door*.94):under?.561:1;

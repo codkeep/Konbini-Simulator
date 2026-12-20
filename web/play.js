@@ -42,7 +42,7 @@ const targets=[
   {id:'door',x:entryX,z:entryZ,reach:1.52},
   {id:'umbrella',x:-2.79,z:.98,reach:1.08},
   {id:'machine',x:-5.07,z:1.33,reach:1.2},
-  ...bikes,...(tour?[tour]:[]),
+  ...bikes,...motorPool.all,
   {id:'bin',x:-3.886,z:1.021,reach:.939},
   {id:'till',x:-1.453,z:-2.711,reach:1.161,inside:true},
   ...racks.map(s=>({id:'rack',x:s.x,z:s.z,reach:.983,inside:true,rack:s}))
@@ -54,8 +54,9 @@ function proximity(){
     if(it.id!=='door'&&!!it.inside!==p.inside)continue;
     let x=it.x,z=it.z;
     if(it.id==='cart'){
+      if(it.alt>0)continue;
       const s=sin(it.heading),c=cos(it.heading),dx=p.x-x,dz=p.z-z;
-      const side=clamp(dx*c-dz*s,-.69,.69),ahead=clamp(dx*s+dz*c,-1.23,1.23);
+      const side=clamp(dx*c-dz*s,-it.spec.w/2,it.spec.w/2),ahead=clamp(dx*s+dz*c,-it.spec.d/2,it.spec.d/2);
       x+=side*c+ahead*s;z+=ahead*c-side*s;
     }
     if(it.rack){

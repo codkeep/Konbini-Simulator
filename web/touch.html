@@ -10,11 +10,19 @@
     <div class="thumb"><i></i></div>
   </div>
   <div id="drive-actions" hidden>
+    <div id="flight-actions" hidden>
+      <button type="button" id="lift-key" class="disc" title="上升" aria-label="上升">{{ArrowUpFromLine}}</button>
+      <button type="button" id="lower-key" class="disc" title="下降" aria-label="下降">{{ArrowDownToLine}}</button>
+    </div>
     <button type="button" id="bell-key" class="disc" title="车铃" aria-label="车铃">{{BellRing}}{{Megaphone}}</button>
     <button type="button" id="brake-key" class="disc" title="刹车">{{CirclePause}}<span>刹车</span></button>
   </div>
   <div id="idle-hand" class="disc" aria-hidden="true">{{Hand}}<span>互动</span></div>
   <div id="action-icons" hidden>
+    <i data-action="wheel">{{FerrisWheel}}</i><i data-action="train">{{TrainFront}}</i>
+    <i data-action="cinema">{{Film}}</i><i data-action="fountain">{{Waves}}</i>
+    <i data-action="beacon">{{Lightbulb}}</i><i data-action="pins">{{RotateCcw}}</i>
+    <i data-action="flight">{{PlaneTakeoff}}</i>
     <i data-action="claw">{{Rabbit}}</i><i data-action="hoop">{{Target}}</i>
     <i data-action="record">{{Disc3}}</i><i data-action="ramen">{{Soup}}</i>
     <i data-action="feed">{{Fish}}</i><i data-action="wish">{{BellRing}}</i>

@@ -11,7 +11,17 @@ import (
 //
 //go:embed web/district.json
 var districtData []byte
+
+type vehicleSpec struct {
+	Name                     string
+	X, Z, W, D, Speed, Rotor float64
+	Seats                    [][2]float64
+}
+
 var district struct {
+	Fleet           []vehicleSpec
+	Blocks          [][6]float64
+	Groves, Pucks   [][2]float64
 	Half            float64
 	Roads           [4]float64
 	Places, Targets map[string][4]float64
@@ -42,8 +52,20 @@ func init() {
 	}
 	for id, a := range district.Targets {
 		objects[id] = target{a[0], a[1], a[2]}
+		if cityEvents[id] > 0 {
+			add([4]float64{a[0], a[1], .72, .55})
+			duration[id] = cityEvents[id]
+		}
+	}
+	for _, a := range district.Blocks {
+		add([4]float64{a[0], a[1], a[2], a[3]})
+	}
+	for _, a := range district.Groves {
+		poles = append(poles, post{a[0], a[1], .34})
 	}
 }
+
+var cityEvents = map[string]int64{"train": 900, "wheel": 1600, "cinema": 1200, "beacon": 1400, "pins": 150, "fountain": 900}
 
 // Snapshots carry the start tick, not a stream of particle/animation transforms.
 type streetEvent struct {
@@ -61,7 +83,7 @@ func (w *world) playStreet(p *player, m command) string {
 	if p.Lock > 0 {
 		return ""
 	}
-	if w.mount(p.ID) != nil || w.Cart.seat(p.ID) >= 0 {
+	if w.mount(p.ID) != nil || w.car(p.ID) != nil {
 		return "请先下车"
 	}
 	t, ok := w.locate(p, id, nil)
@@ -75,6 +97,9 @@ func (w *world) playStreet(p *player, m command) string {
 		w.Street = make(map[string]streetEvent)
 	}
 	ev := streetEvent{Start: w.Tick, ID: p.ID, Pick: rand.Intn(6)}
+	if id == "pins" && !w.resetPins() {
+		return "请先清空练习场的球桶位置"
+	}
 	if id == "claw" || id == "hoop" {
 		// Allow for a bounded round trip, never accept a client-supplied score.
 		tick := m.Tick

@@ -40,7 +40,7 @@ func TestTouchInput(t *testing.T) {
 	}
 	input(-.25, -.25)
 	tick(50)
-	if w.Cart.Steer < .23 || w.Cart.Speed != 4.35*.25 {
+	if w.Cart.Steer < .23 || math.Abs(w.Cart.Speed-4.35*.25) > .001 {
 		t.Fatal("cart axes", w.Cart)
 	}
 	w.apply(p, command{Type: "input", Keys: brake})

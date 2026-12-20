@@ -64,7 +64,7 @@ func TestDistrictCircuit(t *testing.T) {
 			}
 		}
 	}
-	if clearStreet(point{14, 0}, radius) || clearStreet(point{11.48, 3.55}, radius) || w.cartClear(shuttle{X: 11, Z: 1}) {
+	if clearStreet(point{district.Half, 0}, radius) || clearStreet(point{11.48, 3.55}, radius) || w.cartClear(shuttle{X: 11, Z: 1}) {
 		t.Fatal("outside bounds, pond or pavement")
 	}
 }

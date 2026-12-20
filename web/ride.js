@@ -169,9 +169,10 @@ function posePassenger(rig,s,b,t){
   const mix=b.blend*b.blend*(3-2*b.blend),driver=b.seat===0;
   shoeShade.visible=mix<.05;satchel.visible=sleeved.visible=false;
   if(s.riding){traveler.position.copy(b.step);traveler.rotation.y=b.startYaw;}
-  ridePos.set(b.seat%2?.352:-.352,0,b.seat<2?.295:-.632).applyQuaternion(tour.body.quaternion).add(tour.body.position);
+  const m=b.vehicle,[sx,sz]=m.spec.seats[b.seat];
+  ridePos.set(sx,0,sz).applyQuaternion(m.body.quaternion).add(m.body.position);
   traveler.position.lerp(ridePos,mix);traveler.position.y+=.115*sin(mix*PI);
-  traveler.quaternion.slerp(tour.body.quaternion,mix);
+  traveler.quaternion.slerp(m.body.quaternion,mix);
   hips.position.y+=(.806-hips.position.y)*mix;
   chest.rotation.x=(driver?.064:-.026)*mix;chest.rotation.z=-.014*b.steer*mix;
   head.rotation.y+=mix*(driver?.24*b.steer:.15*sin(t*.76+b.seat));
@@ -179,7 +180,7 @@ function posePassenger(rig,s,b,t){
     bend(j.thigh,j.shin,.277,.285,.307,.275,1,mix);
     j.boot.rotation.x=-(j.thigh.rotation.x+j.shin.rotation.x);
     j.arm.rotation.order='YXZ';j.arm.rotation.z*=1-mix;
-    const a=tour.wheel.rotation.z,dx=j.s*(driver?.16*cos(a)-.191:-.087);
+    const a=m.wheel.rotation.z,dx=j.s*(driver?.16*cos(a)-.191:-.087);
     const dz=driver?.398-j.s*.10*sin(a):.244;
     j.arm.rotation.y=Math.atan2(dx,dz)*mix;
     bend(j.arm,j.fore,.21,.245,Math.hypot(dx,dz),driver?.122-j.s*.13*sin(a):.303,-1,mix);

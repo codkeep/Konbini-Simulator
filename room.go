@@ -34,6 +34,9 @@ type world struct {
 	Players                []*player
 	Bikes                  [4]bicycle
 	Cart                   shuttle
+	Fleet                  []shuttle
+	Props                  []prop
+	physics                *simulation
 	Umbrella               int
 	Open, Ready, Threshold bool
 	Door, Vend, Till       float64
@@ -60,12 +63,17 @@ func (p *player) axes() (float64, float64) {
 }
 
 func fresh() *world {
-	return &world{Bikes: [4]bicycle{
+	w := &world{Bikes: [4]bicycle{
 		{X: 1.225, Z: 1.39, Angle: -.94, Phase: .43},
 		{X: -6.03, Z: 4.83, Angle: .35, Phase: 1.7},
 		{X: -4.84, Z: 4.83, Angle: .35, Phase: 2.3},
 		{X: -3.65, Z: 4.83, Angle: .35, Phase: -.6},
-	}, Cart: shuttle{X: 5.54, Z: -.87}}
+	}, Fleet: make([]shuttle, len(district.Fleet)-1)}
+	for i, s := range district.Fleet {
+		*w.at(i) = shuttle{X: s.X, Z: s.Z, index: i}
+	}
+	w.initPhysics()
+	return w
 }
 func (w *world) sound(k string, x, z float64) { w.Sounds = append(w.Sounds, sound{k, x, z}) }
 func clean(s string, n int) string {
@@ -132,9 +140,22 @@ func (w *world) leave(p *player) {
 	if b := w.mount(p.ID); b != nil {
 		b.release()
 	}
-	if i := w.Cart.seat(p.ID); i >= 0 {
-		w.Cart.vacate(i)
+	if c := w.car(p.ID); c != nil {
+		i := c.seat(p.ID)
+		c.vacate(i)
+		if i == 0 && c.Alt > 0 {
+			for j, id := range c.Seats {
+				if id != 0 {
+					c.Seats[0], c.Seats[j] = id, 0
+					break
+				}
+			}
+			if c.Seats[0] == 0 {
+				w.recoverAircraft(c)
+			}
+		}
 	}
+	w.physics.remove(p)
 	if w.Umbrella == p.ID {
 		w.Umbrella = 0
 	}
@@ -142,7 +163,7 @@ func (w *world) leave(p *player) {
 }
 func (w *world) inDoor() bool {
 	for _, q := range w.Players {
-		if math.Abs(q.X-doorX) < 1.142 && math.Abs(q.Z-doorZ) < .348 {
+		if w.car(q.ID) == nil && math.Abs(q.X-doorX) < 1.142 && math.Abs(q.Z-doorZ) < .348 {
 			return true
 		}
 	}
@@ -186,16 +207,15 @@ func (w *world) step() {
 		p.Reach = math.Max(0, p.Reach-dt)
 		if b := w.mount(p.ID); b != nil {
 			w.ride(p, b)
-		} else if i := w.Cart.seat(p.ID); i == 0 {
-			w.drive(p)
-		} else if i < 0 {
+		} else if w.car(p.ID) == nil {
 			w.walk(p)
 		}
 	}
+	w.simulate()
 	// Place every passenger after the vehicle update, irrespective of join order.
 	for _, p := range w.Players {
-		if i := w.Cart.seat(p.ID); i >= 0 {
-			w.Cart.place(p, i)
+		if c := w.car(p.ID); c != nil {
+			c.place(p, c.seat(p.ID))
 		}
 	}
 	w.Threshold = w.inDoor()
@@ -203,12 +223,13 @@ func (w *world) step() {
 func (w *world) apply(p *player, m command) string {
 	switch m.Type {
 	case "input":
-		if m.Keys < 0 || m.Keys > 31 || math.Abs(m.Yaw) > 1e5 {
+		if m.Keys < 0 || m.Keys > 127 || math.Abs(m.Yaw) > 1e5 {
 			return ""
 		}
 		if m.Keys&brake != 0 && p.keys&brake == 0 {
 			b := w.mount(p.ID)
-			if b != nil && math.Abs(b.Speed) > .85 || w.Cart.Seats[0] == p.ID && math.Abs(w.Cart.Speed) > .85 {
+			c := w.car(p.ID)
+			if b != nil && math.Abs(b.Speed) > .85 || c != nil && c.Seats[0] == p.ID && math.Abs(c.Speed) > .85 {
 				w.sound("stop", p.X, p.Z)
 			}
 		}
@@ -267,10 +288,6 @@ func (w *world) locate(p *player, id string, b *bicycle) (target, bool) {
 	case "bike", "bell":
 		t = target{b.X, b.Z, 1.45}
 		ok = true
-	case "cart", "horn":
-		spot := w.Cart.nearest(p)
-		t = target{spot.x, spot.z, .91}
-		ok = true
 	}
 	return t, ok && math.Hypot(p.X-t.x, p.Z-t.z) <= t.r+.12
 }
@@ -278,17 +295,35 @@ func (w *world) use(p *player, id string) string {
 	return w.useVehicle(p, id, 0)
 }
 func (w *world) useVehicle(p *player, id string, index int) string {
+	if (id == "bike" || id == "bell") && (index < 0 || index >= len(w.Bikes)) {
+		return "无效的车辆"
+	}
+	if p.Lock > 0 && id != "horn" && id != "bell" {
+		return ""
+	}
+	car := w.car(p.ID)
+	if id == "cart" || id == "horn" {
+		if index < 0 || index > len(w.Fleet) {
+			return "无效的车辆"
+		}
+		c := w.at(index)
+		if car != nil && car != c || w.mount(p.ID) != nil {
+			return "请先下车"
+		}
+		q := c.nearest(p)
+		if car == nil && (c.Alt > 0 || p.inside() || math.Hypot(p.X-q.x, p.Z-q.z) > 1.03) {
+			return "再靠近一点"
+		}
+		return w.board(c, p, id == "horn")
+	}
+	if car != nil {
+		return "请先下车"
+	}
 	if index < 0 || index >= len(w.Bikes) {
 		return "无效的车辆"
 	}
 	b := &w.Bikes[index]
-	if p.Lock > 0 && id != "bell" && id != "horn" {
-		return ""
-	}
 	if owned := w.mount(p.ID); owned != nil && (owned != b || id != "bike" && id != "bell") {
-		return "请先下车"
-	}
-	if w.Cart.seat(p.ID) >= 0 && id != "cart" && id != "horn" {
 		return "请先下车"
 	}
 	t, ok := w.locate(p, id, b)
@@ -297,8 +332,6 @@ func (w *world) useVehicle(p *player, id string, index int) string {
 	}
 	play := func(k string) { w.sound(k, t.x, t.z) }
 	switch id {
-	case "cart", "horn":
-		return w.board(p, id == "horn")
 	case "bell", "bike":
 		if b.Owner != 0 && b.Owner != p.ID {
 			return "自行车正在使用中"

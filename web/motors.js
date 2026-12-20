@@ -1,0 +1,104 @@
+const motorPool=(()=>{
+  Object.assign(tour,{index:0,spec:district.fleet[0],alt:0});
+  function create(spec,index){
+    const {x,z,w,d,rotor}=spec,body=group(island,x,0,z),roof=group(body),tyres=[],fans=[];
+    const paint=['','#f35c66','#ffbe36','#58bec7','#f4523d','#e2ebf1'][index];
+    const stripe=['',cream,tea,gold,cream,tea][index],u=w/2,l=d/2;
+    const home={x,z,heading:0,spin:0,steer:0,speed:0,alt:0,lift:0,seats:spec.seats.map(()=>0)};
+    const m={home,...home,id:'cart',name:spec.name,reach:.91,spec,index,body,roof,tyres,fans};
+    function tyre(x,z,front){
+      const g=group(body,x,.31,z);tyres.push({g,front});parts(g,()=>{
+        cyl(0,0,0,.31,.21,ink,20,.31,[0,0,PI/2],true);
+        cyl(0,0,0,.19,.222,silver,12,.19,[0,0,PI/2]);
+        for(let i=0;i<5;i++)slat(0,0,0,.235,.054,.336,dark,[i*PI/5,0,0]);
+        cyl(0,0,0,.084,.245,paint,12,.084,[0,0,PI/2]);
+      });
+    }
+    function fan(x,y,z,r,tail=false){
+      const g=group(body,x,y,z);fans.push({g,tail,dir:x*z>0?-1:1});
+      parts(g,()=>{
+        const blades=r>2?3:4;
+        for(let i=0;i<blades;i++)site(0,0,0,i*TAU/blades,()=>{
+          slat(r*.48,0,0,r*.94,.043,r*.079,ink);slat(r*.926,.003,0,r*.13,.048,r*.081,cream);
+        });
+        cyl(0,0,0,r*.09,.13,paint,10);
+      });
+    }
+    parts(body,()=>{
+      box(0,.38,0,w-.24,.34,d-.33,ink);
+      box(0,.59,0,w-.06,.35,d-.07,paint);
+      for(const sign of [-1,1]){
+        box(sign*(u-.077),.81,0,.135,.37,d-.35,paint);
+        slat(sign*(u-.005),.66,0,.037,.085,d-.44,stripe);
+        box(sign*(u-.29),.65,l-.029,.32,.16,.12,cream);box(sign*(u-.27),.68,-l+.029,.34,.14,.12,'!ff3640');
+        slat(sign*(u-.35),.49,-l+.02,.39,.058,.08,ink);
+      }
+      for(const [sx,sz] of spec.seats){
+        box(sx,.706,sz,.558,.166,.555,'#364055');
+        box(sx,.998,sz-.313,.532,.638,.116,'#42526a',[-.13,0,0]);
+        box(sx,1.334,sz-.361,.38,.202,.128,'#b99065');
+      }
+      const [x0,z0]=spec.seats[0];m.wheel=group(body,x0,1.12,z0+.37);
+      parts(m.wheel,()=>{ring(0,0,0,.169,.029,ink);slat(0,0,0,.34,.05,.047,steel);});
+      box(0,.89,z0+.613,w-.19,.21,.22,dark);
+      if(!rotor){
+        for(const s of [-1,1]){
+          tyre(s*(u-.083),-l+.556,false);if(index!==2)tyre(s*(u-.083),l-.536,true);
+          bar([s*(u-.08),.87,z0+.69],[s*(u-.18),index===1?1.51:2.01,z0+.476],.044,silver);
+          box(s*(u+.046),1.14,z0+.61,.18,.13,.16,paint);
+        }
+        if(index===2){tyre(0,l-.22,true);box(0,.87,l-.32,.71,.43,.51,paint);cyl(0,.91,l-.049,.164,.115,cream,16,.164,[PI/2,0,0]);}
+        if(index===1){
+          box(0,.814,1.076,w-.18,.23,1.043,paint);box(0,.81,-1.239,w-.11,.22,.684,paint);
+          for(const x of [-.14,.14])slat(x,.938,1.071,.162,.018,1.021,pale);
+          slat(0,1.51,z0+.476,w-.31,.066,.09,ink);slat(0,.56,l,.78,.194,.052,ink);
+          slat(0,.461,-l,w-.13,.094,.065,silver);
+        }else{
+          for(const s of [-1,1])for(const k of [-1,1])cyl(s*(u-.075),1.41,k*(l-.34),.054,1.29,paint,8);
+          box(0,.914,-l+.086,w-.07,.42,.16,paint);
+          parts(roof,()=>{
+            box(0,2.093,-.1,w+.095,.189,d-.21,index===2?'#1c777a':pale);
+            box(0,2.194,-.1,w-.17,.092,d-.42,paint);
+            if(index===3){card(0,2.059,l-.186,1.58,.34,label('月見  03  南口','#182238','#ffdb72',512,100,80));box(0,2.32,-.36,1.06,.22,1.12,steel);}
+            else box(0,2.3,0,.49,.16,.25,cream);
+          });
+        }
+      }else{
+        for(const side of [-1,1]){
+          for(const sign of [-1,1])bar([side*.54,.52,sign*.81],[side*.91,.077,sign*.99],.055,silver);
+          bar([side*.91,.078,-l+.27],[side*.91,.078,l-.24],.073,ink);
+          bar([side*.91,.078,l-.24],[side*.91,.23,l],.072,ink);
+          bar([side*(u-.12),.88,l-.12],[side*(u-.34),2.01,l-.55],.061,paint);
+          box(side*(u-.094),1.389,-l+.56,.133,1.124,.82,paint);
+        }
+        box(0,.813,l-.246,w-.18,.261,.42,paint);box(0,1.287,-l+.24,w-.28,1.13,.427,paint);
+        box(0,2.025,-.12,w-.12,.192,d-.62,paint);box(0,2.19,-.37,w*.63,.29,1.32,steel);
+        if(index===4){
+          cyl(0,2.418,0,.096,.48,ink);fan(0,2.68,0,2.91);
+          bar([0,1.05,-.91],[0,1.47,-2.76],.344,paint,10,.098);
+          box(0,1.621,-2.64,.153,.781,.344,paint,[.24,0,0]);fan(.15,1.563,-2.63,.43,true);
+        }else{
+          for(const x of [-1.56,1.56])for(const z of [-1.6,1.6]){
+            bar([x*.36,1.93,z*.54],[x,2.18,z],.121,steel);cyl(x,2.245,z,.18,.236,dark);
+            ring(x,2.39,z,1.09,.064,paint,[PI/2,0,0]);fan(x,2.39,z,1.015);
+            cyl(x,2.412,z,.076,.15,x>0?tea:'!ff5260');
+          }
+        }
+      }
+    });
+    m.shade=group(island,x,.009,z);parts(m.shade,()=>shadow(0,0,0,w*1.56,d*1.4,.9));
+    return m;
+  }
+  const all=[tour,...district.fleet.slice(1).map((s,i)=>create(s,i+1))];bake();
+  function place(m,dt){
+    if(m===tour){positionCart();return;}
+    const {body,x,z,alt,heading,spec,steer,spin,shade}=m;
+    body.position.set(x,alt,z);body.rotation.set(alt?m.speed*.005:0,heading,alt?-steer*.1:0,'YXZ');
+    shade.position.set(x,.012,z);shade.rotation.y=heading;shade.scale.setScalar(1/(1+alt*.044));
+    m.wheel.rotation.z=steer*1.1;
+    for(const {g,front} of m.tyres)g.rotation.set(spin,front?steer*.42:0,0,'YXZ');
+    for(const {g,tail,dir} of m.fans){if(tail)g.rotation.z=PI/2;g.rotation.order='ZXY';g.rotation.y+=dt*dir*(alt?29:m.seats[0]?9:0);}
+    if(!spec.rotor)cycleBeam.value[m.index+5].set(x,z,m.seats[0]?sin(heading):0,m.seats[0]?cos(heading):0);
+  }
+  return {all,place};
+})();

@@ -5,8 +5,27 @@ import "math"
 // Local +Z points forward. Seats are front row first, then the rear row.
 type shuttle struct {
 	X, Z, Angle, Speed, Steer, Spin float64
+	Alt, Lift                       float64 `json:",omitempty"`
+	index                           int
 	Seats                           [4]int
 }
+
+func (w *world) at(i int) *shuttle {
+	if i == 0 {
+		return &w.Cart
+	}
+	return &w.Fleet[i-1]
+}
+func (w *world) car(id int) *shuttle {
+	for i := range district.Fleet {
+		c := w.at(i)
+		if c.seat(id) >= 0 {
+			return c
+		}
+	}
+	return nil
+}
+func (c *shuttle) spec() vehicleSpec { return district.Fleet[c.index] }
 
 func (w *world) mount(id int) *bicycle {
 	for i := range w.Bikes {
@@ -17,7 +36,7 @@ func (w *world) mount(id int) *bicycle {
 	return nil
 }
 func (c *shuttle) seat(id int) int {
-	for i, owner := range c.Seats {
+	for i, owner := range c.Seats[:len(c.spec().Seats)] {
 		if owner == id {
 			return i
 		}
@@ -27,7 +46,7 @@ func (c *shuttle) seat(id int) int {
 func (c *shuttle) vacate(i int) {
 	c.Seats[i] = 0
 	if i == 0 {
-		c.Speed, c.Steer = 0, 0
+		c.Speed, c.Steer, c.Lift = 0, 0, 0
 	}
 }
 func (c *shuttle) at(side, ahead float64) point {
@@ -37,10 +56,12 @@ func (c *shuttle) at(side, ahead float64) point {
 func (c *shuttle) nearest(p *player) point {
 	s, k := math.Sincos(c.Angle)
 	dx, dz := p.X-c.X, p.Z-c.Z
-	return c.at(clamp(dx*k-dz*s, -.69, .69), clamp(dx*s+dz*k, -1.23, 1.23))
+	w, d := c.spec().W/2, c.spec().D/2
+	return c.at(clamp(dx*k-dz*s, -w, w), clamp(dx*s+dz*k, -d, d))
 }
 func (c *shuttle) place(p *player, i int) {
-	q := c.at([2]float64{-.352, .352}[i%2], [2]float64{.295, -.632}[i/2])
+	pos := c.spec().Seats[i]
+	q := c.at(pos[0], pos[1])
 	p.X, p.Z, p.Angle, p.facing = q.x, q.z, c.Angle, c.Angle
 }
 func (w *world) vehicleContact(q *point, r float64, ignore *bicycle, skipCart bool) bool {
@@ -51,14 +72,22 @@ func (w *world) vehicleContact(q *point, r float64, ignore *bicycle, skipCart bo
 			hit = true
 		}
 	}
-	c := &w.Cart
-	if !skipCart {
-		body := box{c.X, c.Z, 1.47, 2.54, c.Angle}
+	for i, s := range district.Fleet {
+		c := w.at(i)
+		if skipCart && i == 0 || c.Alt > 2 {
+			continue
+		}
+		body := box{c.X, c.Z, s.W, s.D, c.Angle}
 		hit = body.push(q, r) || hit
 	}
 	return hit
 }
 func (w *world) landing(q point, rider *player) bool {
+	for _, b := range w.Props {
+		if math.Hypot(q.x-b.X, q.z-b.Z) < radius+.41 {
+			return false
+		}
+	}
 	if !clearStreet(q, radius+.015) || w.vehicleContact(&q, radius+.015, nil, false) {
 		return false
 	}
@@ -69,12 +98,13 @@ func (w *world) landing(q point, rider *player) bool {
 	}
 	return true
 }
-func (w *world) exitCart(p *player, i int) bool {
-	side := [2]float64{-1, 1}[i%2]
-	row := [2]float64{.36, -.58}[i/2]
-	for _, x := range []float64{side * 1.1, -side * 1.1, side * 1.41, -side * 1.41, 0, .57, -.57} {
-		for _, z := range []float64{row, row + .55, row - .55, 0, -1, 1, -1.67, 1.67} {
-			q := w.Cart.at(x, z)
+func (w *world) exitCart(c *shuttle, p *player, i int) bool {
+	s := c.spec()
+	side := math.Copysign(s.W/2+.39, s.Seats[i][0])
+	row := s.Seats[i][1]
+	for _, x := range []float64{side, -side, side * 1.28, -side * 1.28, 0, .57, -.57} {
+		for _, z := range []float64{row, row + .55, row - .55, 0, -1, 1, -s.D/2 - .4, s.D/2 + .4} {
+			q := c.at(x, z)
 			if w.landing(q, p) {
 				p.X, p.Z = q.x, q.z
 				return true
@@ -83,8 +113,7 @@ func (w *world) exitCart(p *player, i int) bool {
 	}
 	return false
 }
-func (w *world) board(p *player, horn bool) string {
-	c := &w.Cart
+func (w *world) board(c *shuttle, p *player, horn bool) string {
 	i := c.seat(p.ID)
 	if horn {
 		if i != 0 {
@@ -97,6 +126,9 @@ func (w *world) board(p *player, horn bool) string {
 		return ""
 	}
 	if i >= 0 {
+		if c.Alt > 0 {
+			return "请降落到空地再下机"
+		}
 		if i > 0 && math.Abs(c.Speed) > .08 {
 			return "请等车停稳再下车"
 		}
@@ -106,7 +138,7 @@ func (w *world) board(p *player, horn bool) string {
 			}
 			c.Speed = 0
 		}
-		if !w.exitCart(p, i) {
+		if !w.exitCart(c, p, i) {
 			return "这里没有落脚的空地"
 		}
 		c.vacate(i)
@@ -117,7 +149,7 @@ func (w *world) board(p *player, horn bool) string {
 		}
 		i = c.seat(0)
 		if i < 0 {
-			return "观光车已满座"
+			return c.spec().Name + "已满座"
 		}
 		c.Seats[i] = p.ID
 		c.place(p, i)
@@ -127,63 +159,34 @@ func (w *world) board(p *player, horn bool) string {
 	return ""
 }
 
-// The four streets wrap around the raised shop island.
+// The southern cut through the pavement opens the old circuit to the city.
 func (w *world) cartClear(c shuttle) bool {
 	road := district.Roads
 	for _, side := range [...]float64{-.365, .365} {
 		for _, z := range [...]float64{-.91, -.303, .303, .91} {
 			q := c.at(side, z)
-			outer := q.x < road[0]+.4 || q.x > road[1]-.4 || q.z < road[2]+.4 || q.z > road[3]-.4
+			outer := math.Max(math.Abs(q.x), math.Abs(q.z)) < 14.4 && (q.x < road[0]+.4 || q.x > road[1]-.4 || q.z < road[2]+.4 || q.z > road[3]-.4 && (q.x < 3.25 || q.x > 6.45))
 			inner := q.x > -7.37 && q.x < 4.49 && q.z > -5.84 && q.z < 3.42
-			if outer || inner || !clearStreet(q, .413) || w.vehicleContact(&q, .413, nil, true) {
+			if outer || inner || !clearStreet(q, .413) {
 				return false
 			}
 		}
 	}
-	return true
-}
-func (w *world) drive(p *player) {
-	c := &w.Cart
-	xAxis, yAxis := p.axes()
-	throttle := -yAxis
-	target, acc := throttle*1.65, 3.8
-	if throttle > 0 {
-		target = throttle * 4.35
-	}
-	if c.Speed*target < 0 {
-		acc = 8
-	}
-	if p.keys&brake != 0 || p.Lock > .18 {
-		target, acc = 0, 14
-	}
-	c.Speed += clamp(target-c.Speed, -acc*dt, acc*dt)
-	c.Steer += (-xAxis - c.Steer) * ease(10)
-	if math.Abs(c.Steer) < .001 {
-		c.Steer = 0
-	}
-	da := c.Steer * (1.34 + .13*math.Abs(c.Speed)) * dt
-	if c.Speed < -.05 {
-		da = -da
-	}
-	next := *c
-	next.Angle = turn(c.Angle + da)
-	if da != 0 && w.cartClear(next) {
-		c.Angle = next.Angle
-	}
-	ds := c.Speed * dt
-	if ds == 0 {
-		return
-	}
-	q := c.at(0, ds)
-	next = *c
-	next.X, next.Z = q.x, q.z
-	if w.cartClear(next) {
-		c.X, c.Z = q.x, q.z
-		c.Spin += ds / .247
-	} else {
-		if math.Abs(c.Speed) > 1.1 {
-			w.sound("stop", c.X, c.Z)
+	// Project each parked bicycle onto the four rectangle axes (Box2D contact slop applies).
+	for _, b := range w.Bikes {
+		separated := false
+		for _, a := range []float64{c.Angle, c.Angle + math.Pi/2, b.Angle, b.Angle + math.Pi/2} {
+			span := func(yaw, width, depth float64) float64 {
+				return .5 * (math.Abs(math.Cos(yaw-a))*width + math.Abs(math.Sin(yaw-a))*depth)
+			}
+			if math.Abs((b.X-c.X)*math.Cos(a)-(b.Z-c.Z)*math.Sin(a)) >= span(c.Angle, c.spec().W, c.spec().D)+span(b.Angle, .39, 1.85)-.015 {
+				separated = true
+				break
+			}
 		}
-		c.Speed = 0
+		if !separated {
+			return false
+		}
 	}
+	return true
 }

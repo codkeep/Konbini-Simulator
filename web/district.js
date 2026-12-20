@@ -32,9 +32,9 @@ const neighborhood=(()=>{
     for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/5,uv.getY(i)*d/5);
     emit(slab,(x0+x1)/2,H,(z0+z1)/2,w,d,1,'#ffffff',[-PI/2,0,0],false,enamel(stoneTex));
   }
-  plaza(-half,half,-half,north);plaza(-half,half,south,half);
-  plaza(-half,west,north,south);plaza(east,half,north,south);
-  for(const z of [north-.096,south+.096])for(let j=0;j<23;j++)slat(west+(j+.5)*.817,.08,z,.81,.16,.19,silver);
+  plaza(-14,14,-14,north);plaza(-14,2.85,south,14);plaza(6.85,14,south,14);
+  plaza(-14,west,north,south);plaza(east,14,north,south);
+  for(const z of [north-.096,south+.096])for(let j=0;j<23;j++){const x=west+(j+.5)*.817;if(z<0||x<2.6||x>7.1)slat(x,.08,z,.81,.16,.19,silver);}
   for(const x of [west-.096,east+.096])for(let j=0;j<22;j++)slat(x,.08,north+(j+.5)*.805,.19,.16,.799,silver);
   function windowPane(x,y,z,w,h,c='!ffca81',n=5){
     box(x,y,z,w,h,.06,ink);slat(x,y,z+.043,w-.12,h-.105,.027,c);
@@ -279,7 +279,7 @@ const neighborhood=(()=>{
     for(const a of [0,PI/2])ring(0,0,0,.173,.008,ink,[0,a,0],21);
     ring(0,0,0,.173,.008,ink,[PI/2,0,0],21);
   });
-  for(const [x,z,a] of [[-1.48,12.96,PI],[6.2,12.96,PI],[-11.54,5.56,PI/2],[11.45,10.57,PI]])site(x,H,z,a,()=>{
+  for(const [x,z,a] of [[-1.48,12.96,PI],[8.45,12.96,PI],[-11.54,5.56,PI/2],[11.45,10.57,PI]])site(x,H,z,a,()=>{
     shadow(0,.001,0,3,1.23);
     for(const s of [-1,1]){box(s*.91,.213,0,.104,.406,.432,ink);box(s*.91,.684,-.221,.071,.635,.073,ink)}
     for(let j=0;j<4;j++)box(0,.442,j*.14-.221,2.25,.069,.128,cedar);
@@ -304,9 +304,9 @@ const neighborhood=(()=>{
     for(const k of [-1,1])for(const s of [-1,1])slat(k*.158,2.254,s*.158,.027,.468,.027,wood);
     glow(0,2.26,.01,1.95,2.11,'#ffac53',.38);
   });
-  for(const [x,z] of [[-1.48,12.96],[6.2,12.96]])cyl(x,1.966,z,.038,3.79,ink);
-  arc([[-1.48,3.8,12.96],[2.36,3.36,12.96],[6.2,3.8,12.96]],.017,ink);
-  for(let j=-5;j<=5;j++)lantern(2.36+j*.643,3.126+.012*j*j,12.96,.146,j%2?'!ff805c':'!ffe796');
+  for(const [x,z] of [[-1.48,12.96],[8.45,12.96]])cyl(x,1.966,z,.038,3.79,ink);
+  arc([[-1.48,3.8,12.96],[3.48,3.36,12.96],[8.45,3.8,12.96]],.017,ink);
+  for(let j=-7;j<=7;j++)lantern(3.48+j*.643,3.126+.009*j*j,12.96,.146,j%2?'!ff805c':'!ffe796');
   site(1.65,H,11.85,0,()=>{
     box(0,.186,0,.686,.367,.686,'#a52e4e');
     for(const a of [0,PI/2,PI,-PI/2])site(0,0,0,a,()=>card(0,.194,.349,.569,.251,label('花 火','#c93a43','#ffef86')));
@@ -326,6 +326,9 @@ const neighborhood=(()=>{
   let clock=0,events={},mine=0,shotView=null;
   // Short, player-local cutaways: don't change the heading used for movement.
   const views={
+    train:[[0,6,-15],[0,3.6,-26],52],wheel:[[20,6,-16],[31,8,-32],54],
+    cinema:[[-30,4,7],[-30,4,-1],56],beacon:[[10,6,69],[0,6,55],50],
+    fountain:[[23,4,11],[31,2,2],49],pins:[[-31,7,42],[-31,0,34],52],
     hoop:[[-5.62,3.47,5.38],[-8.25,1.78,11.23],47],
     claw:[[2.84,2.39,-7.62],[5.19,1.42,-10.11],46],
     fireworks:[[1.65,3.77,21.44],[1.65,3.56,11.7],52],
@@ -341,6 +344,7 @@ const neighborhood=(()=>{
   function update(t,w,id){
     const prev=events;
     clock=t;events=w?.Street||{};mine=id;
+    city.update(t,w);
     if(!events[shotView]||keys.size||contact.size||touchHUD.stick||overview)shotView=null;
     if(!keys.size&&!contact.size&&!touchHUD.stick&&!overview){
       for(const [key,e] of Object.entries(events))if(views[key]&&e.ID===mine&&prev[key]?.Start!==e.Start)shotView=key;
@@ -384,6 +388,7 @@ const neighborhood=(()=>{
   }
   function describe(id){
     const e=events[id],busy=!!e,me=mine===e?.ID,pick=e?.Pick;
+    if(city.actions[id]){const [name,detail,verb,active]=city.actions[id];return [name,busy?active:detail,verb,busy];}
     const toys=['樱花猫','月亮兔','薄荷鲸','葡萄熊','雨滴鸟','牛奶狐'];
     const mineCount=(p.toys||0).toString(2).split('1').length-1;
     const special=busy?(me?'你':'有人')+(pick?'成功了！':'差一点！'):'';

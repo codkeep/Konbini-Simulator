@@ -2,7 +2,7 @@ const netGame=(()=>{
   const $=id=>document.getElementById(id);
   const lobby=$('lobby'),form=$('join'),nick=$('nick'),roll=$('roll'),enter=$('enter'),issue=$('issue');
   const chat=$('chat'),line=$('line'),notice=$('notice'),tags=$('names');
-  const actors=new Map(),anchor=v(),buttons=['KeyW','KeyS','KeyA','KeyD','Space'];
+  const actors=new Map(),anchor=v(),buttons=['KeyW','KeyS','KeyA','KeyD','Space','KeyR','KeyF'];
   let socket=null,me=0,world=null,timeout,tip,receipt=0,lastInput=0,lastKeys=0,lastYaw=0,composing=false;
   const live=()=>!!world,blocked=()=>!world||!chat.hidden;
   const rand=a=>a[Math.floor(Math.random()*a.length)];
@@ -25,7 +25,7 @@ const netGame=(()=>{
   let lastStick=null;
   function input(){
     if(!world)return;
-    const bits=blocked()?0:buttons.reduce((mask,k,i)=>mask|(keys.has(k)?1<<i:0),touchHUD.braking?16:0);
+    const bits=blocked()?0:buttons.reduce((mask,k,i)=>mask|(keys.has(k)?1<<i:0),(touchHUD.braking?16:0)|touchHUD.lift);
     const stick=blocked()?null:touchHUD.stick,now=performance.now(),elapsed=now-lastInput;
     // Deliver releases immediately. Coalesce high-frequency touch moves, not key changes.
     if(bits===lastKeys&&!!stick===!!lastStick&&elapsed<160){
@@ -37,7 +37,7 @@ const netGame=(()=>{
   }
   function use(id,target=proximity()){
     if(blocked()||!target)return;
-    if(id==='bell'&&target===tour){if(!p.riding||p.seat!==0)return;id='horn';}
+    if(id==='bell'&&target.id==='cart'){if(!p.riding||p.seat!==0)return;id='horn';}
     if(id==='bell'&&target.id!=='bike')return;
     input();send({type:'use',target:id,vehicle:target.index||0,tick:neighborhood.tick});
   }
@@ -119,12 +119,12 @@ const netGame=(()=>{
       clearTimeout(timeout);lobby.hidden=true;canvas.focus({preventScroll:true});
       lastInput=lastKeys=0;ride.follow=true;
     }
-    tour.seats=w.Cart.Seats;
+    for(const m of motorPool.all)m.seats=(m===tour?w.Cart:w.Fleet[m.index-1]).Seats.slice(0,m.spec.seats.length);
     for(const m of bikes)m.owner=w.Bikes[m.index].Owner;
     if(first)vehicles(w,1,1);
     for(const [id,a]of actors)if(!w.Players.some(q=>q.ID===id))remove(id,a);
     for(const q of w.Players){
-      const seat=tour.seats.indexOf(q.ID),vehicle=seat>=0?tour:bikes.find(m=>m.owner===q.ID);
+      const car=motorPool.all.find(m=>m.seats.includes(q.ID)),seat=car?car.seats.indexOf(q.ID):-1,vehicle=car||bikes.find(m=>m.owner===q.ID);
       const riding=!!vehicle,a=actors.get(q.ID)||add(q,riding),s=a.state,b=a.b;
       a.q=q;
       if(a.mine)Object.assign(p,{toys:q.Toys,prizes:q.Prizes,baskets:q.Baskets,meal:q.Meal/100});
@@ -154,7 +154,7 @@ const netGame=(()=>{
     Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,inside:false,awning:false,reach:0,riding:false,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
     p.seat=-1;p.vehicle=null;Object.assign(ride,{heading:-.94,blend:0,bank:0,speed:0,steer:0,phase:.43,spin:0,vehicle:null});
     for(const m of bikes){Object.assign(m,m.home);positionBike(1,false,m,m);m.bellTongue.position.x=0;}
-    Object.assign(tour,tour.home);positionCart();
+    for(const m of motorPool.all){Object.assign(m,m.home);motorPool.place(m,0);}
     rigFor(1);shoeShade.visible=rackUmbrella.visible=true;soda.visible=checkout.visible=bikeLight.visible=false;
     doorPosition();overview=false;indoorBlend=0;pose=home();goal=home();dirty=true;
   }
@@ -177,13 +177,13 @@ const netGame=(()=>{
 
   const lerp=(old,to,k)=>old+(to-old)*k;
   const angle=(old,to,k)=>old+Math.atan2(sin(to-old),cos(to-old))*k;
-  const fleet=[...bikes,tour];
+  const fleet=[...bikes,...motorPool.all];
   function vehicles(w,dt,k){
     for(const m of fleet){
-      const src=m===tour?w.Cart:w.Bikes[m.index];
+      const src=m===tour?w.Cart:m.spec?w.Fleet[m.index-1]:w.Bikes[m.index];
       m.x=lerp(m.x,src.X,k);m.z=lerp(m.z,src.Z,k);m.heading=angle(m.heading,src.Angle,k);
       m.speed=lerp(m.speed,src.Speed,k);m.steer=lerp(m.steer,src.Steer,k);m.spin=lerp(m.spin,src.Spin,k);
-      if(m===tour){positionCart();continue;}
+      if(m.spec){m.alt=lerp(m.alt,src.Alt||0,k);if(!src.Alt&&m.alt<.005)m.alt=0;m.lift=src.Lift||0;motorPool.place(m,dt);continue;}
       m.phase=lerp(m.phase,src.Phase,k);m.bank=lerp(m.bank,src.Bank,k);
       m.bellTongue.position.x=src.Bell?.022*src.Bell*sin(src.Bell*45):0;
       positionBike(dt,!!m.owner,m,m);
@@ -201,23 +201,24 @@ const netGame=(()=>{
       const x=s.x,z=s.z;
       s.x=lerp(x,q.X,k);s.z=lerp(z,q.Z,k);s.angle=angle(s.angle,q.Angle,k);
       s.speed=s.vehicle?.speed||0;s.walk=lerp(s.walk,q.Walk,k);s.stride=lerp(s.stride,q.Stride,k);
-      s.floor=floorAt(s.x,s.z);s.ground=lerp(s.ground,s.floor,k);
-      s.inside=s.x> -5.67&&s.x<2.47&&s.z<entryZ&&s.z> -5.231;
-      s.awning=s.vehicle===tour||s.x> -6.102&&s.x<2.88&&s.z<1.41&&s.z> -5.41;
+      const car=s.vehicle?.spec?s.vehicle:null;
+      s.floor=car?car.alt:floorAt(s.x,s.z);s.ground=car?s.floor:lerp(s.ground,s.floor,k);
+      s.inside=!car&&s.x> -5.67&&s.x<2.47&&s.z<entryZ&&s.z> -5.231;
+      s.awning=car?car.index!==1:s.x> -6.102&&s.x<2.88&&s.z<1.41&&s.z> -5.41;
       const ds=Math.hypot(x-s.x,z-s.z);a.steps+=ds;a.water+=ds;
-      if(a.steps>=.609&&s.vehicle!==tour){
+      if(a.steps>=.609&&!car){
         a.steps%=.609;foley.play(s.riding?'chain':s.inside?'tile':s.floor===0?'road':s.floor>.18?'mat':'stone',s.x,s.z);
       }
       const wetStep=s.riding?.28:.609;
       if(a.water>=wetStep){a.water%=wetStep;if(!s.floor){
-        if(s.vehicle!==tour)kickWater(s.x,s.z);
-        else if(s.seat===0)for(const side of [-.63,.63]){ridePos.set(side,0,-.88).applyQuaternion(tour.body.quaternion).add(tour.body.position);kickWater(ridePos.x,ridePos.z);}
+        if(!car)kickWater(s.x,s.z);
+        else if(s.seat===0&&!car.spec.rotor)for(const side of [-.63,.63]){ridePos.set(side,0,-.88).applyQuaternion(car.body.quaternion).add(car.body.position);kickWater(ridePos.x,ridePos.z);}
       }}
       animatePlayer(s,now,dt,rig);
       b.blend=clamp(b.blend+(s.riding?1:-1)*dt*3.45,0,1);
       if(b.blend>0&&b.vehicle){
         const m=b.vehicle;b.heading=m.heading;b.speed=m.speed;b.phase=m.phase;b.steer=m.steer;
-        if(m===tour)posePassenger(rig,s,b,now);else poseRider(rig,s,b,now,m);
+        if(m.spec)posePassenger(rig,s,b,now);else poseRider(rig,s,b,now,m);
       }else {rig.shoeShade.visible=true;b.vehicle=null;}
       if(ds>.0001||s.reach>0||b.blend>0&&b.blend<1)dirty=true;
     }
@@ -227,7 +228,7 @@ const netGame=(()=>{
     if(!world)return;
     const placed=[],visible=[];
     for(const {tag,rig,state:s,bubble} of actors.values()){
-      anchor.copy(rig.traveler.position);anchor.y+=s.vehicle===tour?2.27:s.borrowed&&!s.inside&&!s.awning&&!s.riding?2.2:s.riding?2.08:1.87;
+      anchor.copy(rig.traveler.position);anchor.y+=s.vehicle?.spec?(s.vehicle.spec.rotor?2.85:2.27):s.borrowed&&!s.inside&&!s.awning&&!s.riding?2.2:s.riding?2.08:1.87;
       anchor.project(cam);tag.hidden=abs(anchor.z)>1||abs(anchor.x)>1.04||anchor.y< -1.08||anchor.y>1.4;
       if(!tag.hidden)visible.push({tag,x:(1+anchor.x)*innerWidth*.5,y:(1-anchor.y)*innerHeight*.5,talking:!bubble.hidden});
     }

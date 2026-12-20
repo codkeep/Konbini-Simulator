@@ -53,6 +53,10 @@ body.touch{
 #bell-key svg{width:22px;height:22px}
 #touch-hud #brake-key{color:#fff8ee;background:linear-gradient(145deg,#aa4f47ea,#742f40ed);box-shadow:0 0 0 3px #142c3f94,0 0 0 4px #ffbd938a,inset 0 -3px #5520347a;border:1px solid #ffd6bd}
 #touch-hud #brake-key.held{background:#d94e38}
+#touch-hud #flight-actions button{right:calc(var(--action-x) + var(--main) + 12px);height:51px;width:51px;color:#97fff3}
+#touch-hud #lower-key{bottom:calc(var(--action-y) + 64px)}
+#touch-hud #lift-key{bottom:calc(var(--action-y) + 124px)}
+#touch-hud #flight-actions .held{color:#ffdd88;background:#1b716f}
 .touch:is([data-control=bike],[data-control=driver]) #interaction button{bottom:calc(var(--action-y) + var(--main) + 13px);width:56px;height:56px;right:calc(var(--action-x) + 3px);font-size:12px;gap:1px;color:#fff1c4;background:var(--hud-bg);border:var(--hud-line);box-shadow:var(--hud-shadow)}
 .touch:is([data-control=bike],[data-control=driver]) #interaction button svg{width:19px;height:19px}
 .touch:is([data-control=bike],[data-control=driver],[data-control=passenger]) #interaction [role=status]{top:calc(var(--top) + 58px);left:var(--left);right:auto;bottom:auto;text-align:left;max-width:none}
