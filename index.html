@@ -3516,7 +3516,7 @@ const touchHUD=(()=>{
   }
   function update(target){
     const riding=!!p.riding,flightMode=!!p.vehicle?.spec?.rotor;
-    help.hidden=!riding;
+    help.hidden=coarse.matches||!riding;
     if(riding)helpText.textContent=flightMode?'WASD 飞行 · R 上升 · F 下降 · Space 刹车 · E 下机':'WASD 油门/转向 · Space 刹车 · B 鸣笛 · E 下车';
     const hidden=!enabled||netGame.blocked;
     if(hidden!==root.hidden)root.hidden=hidden;
