@@ -4,12 +4,15 @@
     <button type="button" id="view-key" aria-label="模型全景" title="模型全景">{{Box}}{{Footprints}}</button>
     <button type="button" id="center-key" aria-label="镜头复位" title="镜头复位">{{LocateFixed}}</button>
     <button type="button" id="sound-key" aria-label="静音" title="静音">{{Volume2}}{{VolumeX}}</button>
+    <button type="button" id="fullscreen-key" aria-label="进入全屏" title="进入全屏" aria-pressed="false">{{Maximize}}{{Minimize}}</button>
   </div>
   <div id="move-pad" role="group" aria-label="移动摇杆">
     <div class="dial">{{ChevronUp}}{{ChevronUp}}{{ChevronUp}}{{ChevronUp}}</div>
     <div class="thumb"><i></i></div>
   </div>
   <button id="sprint-key" class="disc" type="button" aria-label="锁定奔跑" aria-pressed="false" hidden>{{Zap}}<span>奔跑</span></button>
+  <button id="crouch-key" class="disc" type="button" aria-label="蹲下" title="蹲下" aria-pressed="false" hidden>{{ChevronsDown}}{{ChevronsUp}}<span>蹲下</span></button>
+  <button id="jump-key" class="disc" type="button" aria-label="跳跃" title="跳跃" hidden>{{ArrowUpFromLine}}<span>跳跃</span></button>
   <div id="drive-actions" hidden>
     <div id="flight-actions" hidden>
       <button type="button" id="lift-key" class="disc" title="上升" aria-label="上升">{{ArrowUpFromLine}}</button>
@@ -42,16 +45,17 @@
   <div class="game-help-head"><strong>游戏说明</strong><div class="game-help-actions"><button id="game-help-toggle" type="button" aria-controls="game-help-body" aria-expanded="true">收起</button><button id="game-help-close" class="game-help-close" type="button" aria-label="关闭游戏说明">×</button></div></div>
   <div id="game-help-body">
     <div class="game-help-line"><span class="game-help-key">W A S D</span><span>移动 / 驾驶转向</span></div>
-    <div class="game-help-line"><span class="game-help-key">Shift</span><span>步行时按住奔跑</span></div>
+    <div class="game-help-line"><span class="game-help-key">Shift · C</span><span>按住奔跑 / 按住蹲下</span></div>
     <div class="game-help-line"><span class="game-help-key">E</span><span>互动 / 上车 / 下车</span></div>
-    <div class="game-help-line"><span class="game-help-key">Q</span><span>挥击 / 发射泡泡弹</span></div>
+    <div class="game-help-line"><span class="game-help-key">左键 · Q</span><span>挥击 / 发射泡泡弹</span></div>
     <div class="game-help-line"><span class="game-help-key">G</span><span>丢下当前武器</span></div>
     <div class="game-help-line"><span class="game-help-key">Enter</span><span>打开聊天</span></div>
-    <div class="game-help-line"><span class="game-help-key">Space</span><span>刹车</span></div>
+    <div class="game-help-line"><span class="game-help-key">Space</span><span>跳跃 / 驾驶时刹车</span></div>
     <div class="game-help-line"><span class="game-help-key">B</span><span>车铃 / 鸣笛</span></div>
     <div class="game-help-line"><span class="game-help-key">V · M</span><span>全景视角 / 静音</span></div>
     <div class="game-help-line"><span class="game-help-key">R · F</span><span>飞行器上升 / 下降</span></div>
-    <div class="game-help-line"><span class="game-help-key">鼠标</span><span>拖拽旋转视角 · 滚轮缩放</span></div>
+    <div class="game-help-line"><span class="game-help-key">鼠标</span><span>移动转向 · 滚轮缩放</span></div>
+    <div class="game-help-line"><span class="game-help-key">Esc</span><span>释放鼠标 · 点击画面锁定</span></div>
     <p class="game-help-note">制作方 QQ 群 289304672</p>
   </div>
 </aside>

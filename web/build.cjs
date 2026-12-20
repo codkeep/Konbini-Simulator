@@ -30,6 +30,13 @@ ${text('prompt.css')}${online?text('lobby.css')+text('touch.css'):''}</style>
 <script type="importmap">${JSON.stringify({imports})}</script></head><body>
 <canvas tabindex="0" aria-label="雨の夜、街角の月見マート"></canvas>
 <div id="target-pin" aria-hidden="true" hidden></div>
+<div id="reticle" aria-hidden="true" hidden>
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0a2034" stroke-width="4" stroke-linecap="round" shape-rendering="geometricPrecision">
+    <path id="reticle-ticks" d="M12 2.5V6M12 18v3.5M2.5 12H6M18 12h3.5"/>
+    <use href="#reticle-ticks" stroke="#f6fffc" stroke-width="1.8"/>
+    <circle cx="12" cy="12" r="1.6" fill="#80ffeb" stroke-width="2.2" paint-order="stroke"/>
+  </svg>
+</div>
 <aside id="interaction" lang="zh-CN" hidden>
   <div class="interaction-main">
     <img alt="" width="38" height="38">

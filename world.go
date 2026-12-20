@@ -13,6 +13,7 @@ const (
 	right   = 8
 	brake   = 16
 	sprint  = 1 << 7
+	crouch  = 1 << 8
 )
 
 const sprintMultiplier = 1.5
@@ -160,6 +161,7 @@ func (p *player) direction() (float64, float64) {
 	return (strafe*c + move*s) / scale, (move*c - strafe*s) / scale
 }
 func (w *world) walk(p *player) {
+	p.stepPosture(w.Tick)
 	dx, dz := p.direction()
 	speed := 2.099
 	if p.inside() {
@@ -167,7 +169,9 @@ func (w *world) walk(p *player) {
 	} else if p.Meal > w.Tick {
 		speed = 3.15
 	}
-	if p.keys&sprint != 0 {
+	if p.Crouching {
+		speed *= crouchMultiplier
+	} else if p.keys&(sprint|crouch) == sprint {
 		speed *= sprintMultiplier
 	}
 	dx, dz = dx*speed, dz*speed
@@ -177,6 +181,12 @@ func (w *world) walk(p *player) {
 		dx, dz, k = 0, 0, ease(10)
 	case p.swing != nil && w.Tick <= p.Attack+p.swing.Windup+p.swing.Active:
 		dx, dz = dx*.35, dz*.35
+	case p.aim != nil && p.Lock <= 0:
+		// Keep the gun on the sightline even when moving sideways.
+		p.facing = *p.aim
+		if dx != 0 || dz != 0 {
+			k = ease(18)
+		}
 	case dx != 0 || dz != 0:
 		k = ease(18)
 		p.facing = math.Atan2(dx, dz)

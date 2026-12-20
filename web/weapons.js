@@ -1,6 +1,13 @@
+const weaponSpecs=new Map(district.weapons.map(s=>[s.id,s]));
+const reticle=document.getElementById('reticle');
+function updateReticle(){
+  const show=netGame?.live&&!netGame.blocked&&!document.hidden&&!overview&&
+    !p.riding&&!p.downUntil&&weaponSpecs.get(p.weapon)?.speed>0;
+  reticle.toggleAttribute('hidden',!show);
+}
+
 // Grip centre is the origin and the striking end is +Z. One baked mesh per tool,
 // shared between the pavement, the player's palm and all remote rigs.
-const weaponSpecs=new Map(district.weapons.map(s=>[s.id,s]));
 function forgeWeapon(kind){
   const brass='#ffbf58',chrome='#e4f5ff',rubber='#23314b',vermilion='#e2503c';
   function turnProfile(points,c){
@@ -206,7 +213,7 @@ function meleeEffects(){
     const hit=s.hit?(now-s.hit*.01)/.19:1;
     burst.visible=hit>=0&&hit<1;
     if(burst.visible){
-      burst.position.set(s.x,s.ground+1,s.z).lerp(cam.position,.055);
+      burst.position.set(s.x,s.ground+1+s.jumpY-.25*s.crouch,s.z).lerp(cam.position,.055);
       burst.scale.setScalar(.67*(1-hit*hit));
     }
     const spec=s.attack&&weaponSpecs.get(s.weapon);

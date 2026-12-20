@@ -32,6 +32,7 @@
 .tag b{display:block;padding:2px 9px;font-size:12px;line-height:18px;max-width:min(182px,75vw);white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#fff;background:#0a293eda;border-radius:5px;border:1px solid #fff6;box-sizing:border-box}
 .tag.mine b{background:#ffdb82;color:#142e41;border-color:#fff4b4}
 .tag.guarded b{border-color:#e8fffc;box-shadow:0 0 0 2px #51e4d9,0 0 9px #69ffe4aa}
+.tag[data-revive]:after{content:attr(data-revive);margin-top:3px;padding:2px 8px;border-radius:5px;background:#221d32db;color:#ffe1ac;border:1px solid #ffc89785;font:600 12px/17px 'Microsoft YaHei UI',sans-serif;font-variant-numeric:tabular-nums}
 .vital{display:block;box-sizing:border-box;position:relative;width:72px;height:8px;margin-top:3px;overflow:hidden;border:1px solid #f5f9ffe0;border-radius:4px;background:#101b2ceb;box-shadow:0 1px 3px #091027ad}
 .vital i,.vital:before,.vital:after{position:absolute;inset:0;content:'';transform-origin:left}
 .vital:before{background:#fff2c2;transform:scaleX(var(--hp));transition:transform .26s ease-out .11s}

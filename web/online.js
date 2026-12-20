@@ -51,22 +51,25 @@ const netGame=(()=>{
     clearTimeout(tip);notice.hidden=false;notice.textContent=text;tip=setTimeout(()=>notice.hidden=true,2050);
   }
   function send(obj){if(socket?.readyState===1&&socket.bufferedAmount<16384)socket.send(JSON.stringify(obj));}
-  const sprintBit=1<<7;
+  const sprintBit=1<<7,crouchBit=1<<8;
   let lastStick=null;
   function input(){
     if(!world)return;
     const inactive=blocked();
-    const sprinting=!overview&&!p.riding&&(sprintHeld()||touchHUD.sprintLocked);
+    const onFoot=!overview&&!p.riding&&!p.downUntil;
+    const sight=onFoot&&!inactive&&weaponSpecs.get(p.weapon);
+    const crouching=onFoot&&(keys.has('KeyC')||touchHUD.crouched);
+    const sprinting=onFoot&&!crouching&&(sprintHeld()||touchHUD.sprintLocked);
     const touchBits=(touchHUD.braking?16:0)|touchHUD.lift;
-    const bits=inactive?0:buttons.reduce((mask,k,i)=>mask|(keys.has(k)?1<<i:0),touchBits|(sprinting?sprintBit:0));
+    const bits=inactive?0:buttons.reduce((mask,k,i)=>mask|(keys.has(k)?1<<i:0),touchBits|(sprinting?sprintBit:0)|(crouching?crouchBit:0));
     const stick=inactive?null:touchHUD.stick,now=performance.now(),elapsed=now-lastInput;
     // Deliver releases immediately. Coalesce high-frequency touch moves, not key changes.
     if(bits===lastKeys&&!!stick===!!lastStick&&elapsed<160){
       const changed=stick&&(lastStick.x!==stick.x||lastStick.y!==stick.y);
-      if(elapsed<34||(!changed&&(!(bits||stick)||p.riding||abs(lastYaw-pose.a)<.005)))return;
+      if(elapsed<34||(!changed&&(!(bits||stick||sight?.speed)||p.riding||abs(lastYaw-pose.a)<.005)))return;
     }
     lastInput=now;lastKeys=bits;lastYaw=pose.a;lastStick=stick;
-    send({type:'input',keys:bits,yaw:pose.a%TAU,stick:stick||undefined});
+    send({type:'input',keys:bits,yaw:pose.a%TAU,stick:stick||undefined,aim:sight?.speed?rangedAim(sight):undefined});
   }
   function use(id,target=proximity()){
     if(blocked()||!target)return;
@@ -74,9 +77,25 @@ const netGame=(()=>{
     if(id==='bell'&&target.id!=='bike')return;
     input();send({type:'use',target:id,vehicle:target.index||0,tick:neighborhood.tick});
   }
+  function jump(){
+    if(blocked()||overview||p.riding||p.downUntil)return;
+    input();send({type:'jump'});
+  }
+  function rangedAim(spec){
+    // Intersect the crosshair ray with the horizontal firing plane. Use a
+    // midrange convergence distance when the camera looks above the horizon.
+    const ray=cam.getWorldDirection(v()),eye=cam.position;
+    const dx=eye.x-p.x,dz=eye.z-p.z,h=Math.hypot(ray.x,ray.z);
+    if(h<.005)return Math.atan2(-sin(pose.a),-cos(pose.a));
+    const x=ray.x/h,z=ray.z/h,offset=dx*z-dz*x;
+    const depth=ray.y<-.001?(p.ground+1.04-eye.y)*h/ray.y+dx*x+dz*z:0;
+    const range=depth>1?min(spec.reach,depth):spec.reach*.55;
+    return Math.atan2(x*range+z*offset,z*range-x*offset);
+  }
   function attack(){
-    if(blocked()||!p.weapon||p.riding||p.downUntil)return;
-    input();send({type:'attack'});
+    if(blocked()||overview||!p.weapon||p.riding||p.downUntil)return;
+    const spec=weaponSpecs.get(p.weapon);
+    input();send({type:'attack',aim:spec?.speed?rangedAim(spec):undefined});
   }
   function drop(){
     if(blocked()||!p.weapon||p.riding||p.downUntil)return;
@@ -84,10 +103,11 @@ const netGame=(()=>{
   }
   function closeChat(){
     line.value='';chat.hidden=true;composing=false;canvas.focus({preventScroll:true});
+    desktopLook.request();
   }
   function openChat(){
     if(blocked())return;
-    clearCommands();chat.hidden=false;line.oninput();line.focus({preventScroll:true});updatePrompt(null);
+    desktopLook.release();clearCommands();chat.hidden=false;line.oninput();line.focus({preventScroll:true});updatePrompt(null);
   }
   $('end-chat').onclick=closeChat;
   $('say-key').onclick=openChat;
@@ -117,7 +137,7 @@ const netGame=(()=>{
   addEventListener('keydown',e=>{
     if(!world||e.isComposing||composing||e.keyCode===229)return;
     if(e.key==='Escape'&&!chat.hidden){e.preventDefault();closeChat();return;}
-    if(e.key!=='Enter'||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('#game-help, #game-help-reopen, #sprint-key'))return;
+    if(e.key!=='Enter'||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('#game-help, #game-help-reopen, #touch-hud'))return;
     e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
     if(!chat.hidden){submit();return;}
     openChat();
@@ -157,7 +177,8 @@ const netGame=(()=>{
     health.setAttribute('role','meter');health.setAttribute('aria-label',q.Name+' 生命值');
     health.setAttribute('aria-valuemin','0');health.setAttribute('aria-valuemax','100');
     health.append(document.createElement('i'));tag.append(bubble,name,health);tags.append(tag);tag.hidden=true;
-    Object.assign(state,{x:q.X,z:q.Z,angle:q.Angle,walk:q.Walk,stride:q.Stride,ground:deckLevels[q.Deck-1]??floorAt(q.X,q.Z),deck:q.Deck||0,riding});
+    Object.assign(state,{x:q.X,z:q.Z,angle:q.Angle,walk:q.Walk,stride:q.Stride,ground:deckLevels[q.Deck-1]??floorAt(q.X,q.Z),deck:q.Deck||0,riding,
+      crouch:q.Crouching?1:0,jumpY:q.JumpY||0,landing:0});
     const b=mine?ride:{step:v()};b.blend=riding?1:0;b.step.set(q.X,state.ground,q.Z);b.startYaw=q.Angle;
     const actor={rig,state,b,tag,bubble,health,mine,steps:0,water:0};actors.set(q.ID,actor);return actor;
   }
@@ -190,9 +211,19 @@ const netGame=(()=>{
     for(const q of w.Players){
       const car=motorPool.all.find(m=>m.seats.includes(q.ID)),seat=car?car.seats.indexOf(q.ID):-1,vehicle=car||bikes.find(m=>m.owner===q.ID);
       const riding=!!vehicle,a=actors.get(q.ID)||add(q,riding),s=a.state,b=a.b;
+      if(a.q&&!riding&&!q.DownUntil&&!!a.q.JumpY!==!!q.JumpY){
+        if(!document.hidden)foley.play(q.JumpY?'jump':'land',q.X,q.Z);
+        if(!q.JumpY){s.landing=.43;if(!q.Deck&&!floorAt(q.X,q.Z))kickWater(q.X,q.Z);}
+      }
       a.q=q;
       if(a.mine)Object.assign(p,{toys:q.Toys,prizes:q.Prizes,baskets:q.Baskets,meal:q.Meal/100});
       updateHealth(a,q.HP??100);
+      const seconds=q.DownUntil?Math.ceil((q.DownUntil-w.Tick)/100):0;
+      if(seconds!==a.seconds){
+        a.seconds=seconds;
+        if(seconds)a.tag.dataset.revive=`${seconds} 秒后复活`;
+        else delete a.tag.dataset.revive;
+      }
       if(s.guardUntil!==(q.GuardUntil||0))a.tag.classList.toggle('guarded',!!q.GuardUntil);
       if(s.riding!==riding||s.vehicle&&vehicle&&s.vehicle!==vehicle){
         if(a.mine)touchHUD.release();
@@ -214,12 +245,13 @@ const netGame=(()=>{
     if(first)p.door=w.Door;
   }
   function resetLobby(msg){
+    desktopLook.release();
     clearTimeout(timeout);const old=socket;socket=null;old?.close();
     for(const [id,a]of actors)remove(id,a);
     me=0;world=null;gameHelp.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
     waiting(false);issue.textContent=msg;composing=false;
     Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,weapon:'',attack:0,hit:0,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
-    p.downUntil=p.guardUntil=0;syncWeapons();drawBubbles();
+    p.downUntil=p.guardUntil=p.crouch=p.jumpY=p.landing=0;syncWeapons();drawBubbles();
     p.seat=-1;p.vehicle=null;Object.assign(ride,{heading:-.94,blend:0,bank:0,speed:0,steer:0,phase:.43,spin:0,vehicle:null});
     for(const m of bikes){Object.assign(m,m.home);positionBike(1,false,m,m);m.bellTongue.position.x=0;}
     for(const m of motorPool.all){Object.assign(m,m.home);motorPool.place(m,0);}
@@ -255,7 +287,7 @@ const netGame=(()=>{
   form.onsubmit=e=>{
     e.preventDefault();if(socket||pendingReload||enter.disabled||composing)return;
     if(!/^https?:$/.test(location.protocol)){issue.textContent='请通过游戏服务器地址进入';return;}
-    saveNickname();foley.enable();issue.textContent='';
+    desktopLook.request();saveNickname();foley.enable();issue.textContent='';
     const ws=socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');waiting(true);
     timeout=setTimeout(()=>{if(socket===ws&&!world)refreshAfterDisconnect('连接超时，正在刷新页面…')},14000);
     ws.onopen=()=>{if(ws===socket)send({type:'join',name:nick.value.trim()})};
@@ -308,9 +340,14 @@ const netGame=(()=>{
       const car=s.vehicle?.spec?s.vehicle:null;
       s.floor=car?car.alt:deckLevels[s.deck-1]??floorAt(s.x,s.z);
       s.ground=car?s.floor:lerp(s.ground,s.floor,k);
+      const crouch=q.Crouching?1:0,jumpY=q.JumpY||0;
+      if(jumpY||s.jumpY||s.crouch!==crouch||s.landing)dirty=true;
+      s.crouch=s.riding||s.downUntil||abs(s.crouch-crouch)<.002?crouch:lerp(s.crouch,crouch,1-Math.exp(-19*dt));
+      s.jumpY=jumpY?lerp(s.jumpY,jumpY,k):0;
       s.inside=!car&&!s.deck&&insideShop(s.x,s.z);
       s.awning=car?car.spec.model!=='convertible':!s.deck&&s.x> -6.102&&s.x<2.88&&s.z<1.41&&s.z> -5.41;
-      const ds=Math.hypot(x-s.x,z-s.z);a.steps+=ds;a.water+=ds;
+      const ds=Math.hypot(x-s.x,z-s.z);
+      if(!jumpY&&!s.landing){a.steps+=ds;a.water+=ds;}
       if(a.steps>=.609&&!car){
         a.steps%=.609;foley.play(s.riding?'chain':s.inside?'tile':s.floor===0?'road':s.floor>.18?'mat':'stone',s.x,s.z);
       }
@@ -320,6 +357,7 @@ const netGame=(()=>{
         else if(s.seat===0&&!car.spec.rotor)for(const side of [-.63,.63]){ridePos.set(side,0,-.88).applyQuaternion(car.body.quaternion).add(car.body.position);kickWater(ridePos.x,ridePos.z);}
       }}
       animatePlayer(s,now,dt,rig);
+      s.landing=max(0,s.landing-3.2*dt);
       if(s.attack||s.hit&&now-s.hit*.01<.2)a.effects??=meleeEffects();
       a.effects?.update(s,rig.handItem,now);
       b.blend=clamp(b.blend+(s.riding?1:-1)*dt*3.45,0,1);
@@ -335,7 +373,7 @@ const netGame=(()=>{
     if(!world)return;
     const placed=[],visible=[];
     for(const {tag,rig,state:s,bubble} of actors.values()){
-      anchor.copy(rig.traveler.position);anchor.y+=s.vehicle?.spec?(s.vehicle.spec.rotor?2.85:2.27):rig.parasol.visible?2.2:s.riding?2.08:1.87+rig.hips.position.y-.666;
+      anchor.copy(rig.traveler.position);anchor.y+=s.vehicle?.spec?(s.vehicle.spec.rotor?2.85:2.27):s.riding?2.08:(rig.parasol.visible?2.2:1.87)+rig.hips.position.y-.666-.61*s.prone;
       anchor.project(cam);tag.hidden=abs(anchor.z)>1||abs(anchor.x)>1.04||anchor.y< -1.08||anchor.y>1.4;
       if(!tag.hidden)visible.push({tag,x:(1+anchor.x)*innerWidth*.5,y:(1-anchor.y)*innerHeight*.5,talking:!bubble.hidden});
     }
@@ -350,5 +388,5 @@ const netGame=(()=>{
       tag.style.zIndex=talking?'2':'1';
     }
   }
-  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},step,labels,use,attack,drop,input};
+  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},step,labels,use,attack,drop,jump,input,toast};
 })();

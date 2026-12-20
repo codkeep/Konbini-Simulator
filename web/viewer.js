@@ -5,7 +5,7 @@ bounds([-half,half],[-.8,.2],[-half,half]);bounds([-13.98,13.94],[5.6],[-13.95,2
 bounds([-13.54,13.35],[3.8],[13.78]);bounds([-10.5],[7.1],[-12.9]);
 bounds([-6.9,-5.25],[5.56],[2.42]);bounds([3.72],[6.98],[-5.72,-4.08]);bounds([-6.5],[6.39],[-6.695,-5.04]);
 bounds([3.78,5.56],[6.24],[2.14]);
-let overview=false,indoorBlend=0;
+let overview=false,indoorBlend=0,aimBlend=0;
 const home=()=>overview?{a:.46,e:.59,z:1,x:0,y:0}:{a:0,e:.182,z:1,x:0,y:0};
 let pose=home(),goal=home(),dirty=true,busy=false,stale=true;
 const contact=new Map();
@@ -13,14 +13,18 @@ const maxSkyPitch=PI/2-.002;
 function fit(){
   if(!overview){
     const k=indoorBlend,a=pose.a,riding=ride.blend,car=ride.vehicle?.spec?ride.vehicle:null,aboard=car?riding:0,air=car?.spec.rotor?aboard:0;
-    const framing=.426*k+.265*riding-.13*aboard+.21*air;
-    const pitch=clamp(pose.e+framing*clamp(1+3*pose.e,0,1),-maxSkyPitch,1.56);
+    const framing=.426*k*(1-aimBlend)+.265*riding-.13*aboard+.21*air;
+    const pitch=clamp(pose.e+framing*clamp(1+3*pose.e,0,1)-.135*aimBlend,-maxSkyPitch,1.56);
     const orbitElevation=max(.04,pitch);
     const portrait=clamp(1.28-cam.aspect,0,.94);
     const distance=clamp((5.29+.15*portrait-1.84*k+(.43+.98*portrait)*riding+(.94+1.53*portrait)*aboard+(4.8+6*portrait)*air)/pose.z,2.37,24);
-    const focus=traveler.position.clone();focus.y+=1.177-.252*k+.039*riding;
-    focus.x+=.205*cos(a)*(1-riding)+.285*sin(ride.heading)*riding;
-    focus.z-=.205*sin(a)*(1-riding)-.285*cos(ride.heading)*riding;
+    // Clear the centre sightline while leaving room for the avatar on narrow screens.
+    const shoulder=.205+aimBlend*clamp(.36*distance*cam.aspect-.48,0,.415);
+    const focus=traveler.position.clone();
+    focus.y+=1.177-.252*k*(1-aimBlend)+.039*riding+.15*aimBlend-.65*(p.jumpY||0)-.14*(p.crouch||0);
+    focus.y-=.48*p.prone;
+    focus.x+=shoulder*cos(a)*(1-riding)+.285*sin(ride.heading)*riding;
+    focus.z-=shoulder*sin(a)*(1-riding)-.285*cos(ride.heading)*riding;
     if(aboard){focus.x+=(car.x-focus.x)*aboard;focus.z+=(car.z-focus.z)*aboard;focus.y-=.114*aboard;}
     if(netGame&&!netGame.live){
       if(cam.aspect<=1||(innerWidth<=680&&innerHeight>=510))focus.y-=.68;
@@ -75,23 +79,75 @@ function zoom(s,x,y){
 }
 function limitPan(){goal.x=clamp(goal.x,-.77*goal.z,.77*goal.z);goal.y=clamp(goal.y,-.77*goal.z,.77*goal.z);}
 function pan(dx,dy){if(!overview)return;goal.x+=dx*2/innerWidth;goal.y-=dy*2/innerHeight;limitPan();}
+function turnView(dx,dy){
+  if(p.riding&&!overview)ride.follow=false;
+  if(document.pointerLockElement===canvas){
+    goal.a-=dx*.0028;goal.e=clamp(goal.e+dy*.0024,-maxSkyPitch,1.56);return;
+  }
+  const scale=(overview?1.016:1.394)/max(370,min(innerHeight,innerWidth));
+  goal.a-=dx*scale*3.96;goal.e=clamp(goal.e+dy*scale*2.01,overview ? .095 : -maxSkyPitch,1.56);
+}
 let tap=0,press=0,dist=0;
-canvas.addEventListener('pointerdown',e=>{
-  neighborhood.cancel();
-  foley.enable();canvas.focus({preventScroll:true});
-  contact.set(e.pointerId,{x:e.clientX,y:e.clientY,pan:e.button!==0||e.shiftKey});
-  canvas.setPointerCapture(e.pointerId);press=performance.now();dist=contact.size>1?99:0;
-});
+const desktopLook=(()=>{
+  let mouse=!matchMedia('(pointer:coarse)').matches,mouseId=null,intent=null;
+  const fingers=new Set(),locked=()=>document.pointerLockElement===canvas;
+  const available=()=>mouse&&!fingers.size&&!overview&&!document.hidden&&!(netGame?.live&&netGame.blocked);
+  function release(){
+    intent=null;contact.delete(mouseId);
+    if(locked())document.exitPointerLock();
+  }
+  function request(){
+    // Use the submit gesture now, but ignore input until the first world arrives.
+    if(!available()||intent?.pending||document.pointerLockElement||!canvas.requestPointerLock)return;
+    const attempt=intent={pending:true};
+    try{canvas.requestPointerLock()?.catch(()=>{if(intent===attempt)intent=null});}
+    catch{intent=null;} // Drag remains available even if the browser denies lock.
+  }
+  document.addEventListener('pointerlockerror',()=>{if(!locked())intent=null});
+  document.addEventListener('pointerlockchange',()=>{
+    // An earlier exit event may arrive while a new click is requesting lock.
+    if(!locked()){if(!intent?.pending)intent=null;return;}
+    contact.delete(mouseId);
+    if(!intent||!available())release(); // Late grant after cancellation.
+    else intent.pending=false;
+  });
+  document.addEventListener('mousemove',e=>{
+    if(!locked()||!intent||netGame?.blocked||overview||!(e.movementX||e.movementY))return;
+    neighborhood.cancel();turnView(e.movementX,e.movementY);
+  });
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&intent)release()});
+  function suspend(){fingers.clear();release();}
+  addEventListener('blur',suspend);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
+  // On hybrids the actual gesture takes precedence over the primary pointer type.
+  addEventListener('pointerdown',e=>{
+    mouse=e.pointerType==='mouse';
+    if(!mouse){fingers.add(e.pointerId);release();}
+  },true);
+  for(const type of ['pointerup','pointercancel'])addEventListener(type,e=>fingers.delete(e.pointerId),true);
+  // Capture before online.js closes chat, so its dismissal cannot also fire a shot.
+  canvas.addEventListener('pointerdown',e=>{
+    if(netGame?.blocked||mouse&&fingers.size)return;
+    neighborhood.cancel();foley.enable();canvas.focus({preventScroll:true});
+    if(mouse&&locked()){
+      if(intent&&!overview&&e.button===0)netGame?.attack();
+      return;
+    }
+    if(mouse)mouseId=e.pointerId;
+    contact.set(e.pointerId,{x:e.clientX,y:e.clientY,pan:e.button!==0||e.shiftKey});
+    if(!locked())canvas.setPointerCapture(e.pointerId);
+    press=performance.now();dist=contact.size>1?99:0;
+    if(mouse&&e.button===0)request();
+  },true);
+  return {request,release};
+})();
 canvas.addEventListener('pointermove',e=>{
+  if(netGame?.blocked||e.pointerType==='mouse'&&document.pointerLockElement===canvas)return;
   let old=contact.get(e.pointerId);if(!old)return;
   const x=e.clientX,y=e.clientY,dx=x-old.x,dy=y-old.y;dist+=abs(dx)+abs(dy);
   if(contact.size===1){
     if(overview&&(old.pan||e.shiftKey))pan(dx,dy);
-    else{
-      if(p.riding&&!overview)ride.follow=false;
-      const scale=(overview?1.016:1.394)/max(370,min(innerHeight,innerWidth));
-      goal.a-=dx*scale*3.96;goal.e=clamp(goal.e+dy*scale*2.01,overview ? .095 : -maxSkyPitch,1.56);
-    }
+    else turnView(dx,dy);
   }else if(contact.size===2){
     let pt=[...contact.values()].find(p=>p!==old);
     let last=Math.hypot(pt.x-old.x,pt.y-old.y),now=Math.hypot(x-pt.x,y-pt.y);
@@ -109,15 +165,18 @@ function release(e){
   contact.delete(e.pointerId);
 }
 for(const k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(k,release);
-canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode===1?.041:.00136),-.51,.51)),e.clientX,e.clientY);},{passive:false});
+canvas.addEventListener('wheel',e=>{if(netGame?.blocked)return;e.preventDefault();zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode===1?.041:.00136),-.51,.51)),e.clientX,e.clientY);},{passive:false});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 function reset(){neighborhood.cancel();goal=home();ride.follow=true;pose.a=goal.a+Math.atan2(sin(pose.a-goal.a),cos(pose.a-goal.a));}
-function toggleOverview(){clearCommands();overview=!overview;pose=home();goal=home();dirty=true;}
-canvas.addEventListener('dblclick',reset);
-const commands=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyE','KeyB','KeyG','KeyQ','KeyR','KeyF','Space','KeyV','KeyM','Home','Digit0']);
+function toggleOverview(){
+  clearCommands();overview=!overview;pose=home();goal=home();dirty=true;
+  if(overview)desktopLook.release();else desktopLook.request();
+}
+canvas.addEventListener('dblclick',()=>{if(!netGame?.blocked&&document.pointerLockElement!==canvas)reset()});
+const commands=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyC','KeyE','KeyB','KeyG','KeyQ','KeyR','KeyF','Space','KeyV','KeyM','Home','Digit0']);
 addEventListener('keydown',e=>{
   if(netGame?.blocked)return;
-  if(e.code==='Space'&&e.target.closest?.('#game-help, #game-help-reopen'))return;
+  if(e.code==='Space'&&e.target.closest?.('#game-help, #game-help-reopen, #touch-hud'))return;
   if(!commands.has(e.code)||e.metaKey||e.altKey||e.ctrlKey)return;
   e.preventDefault();if(e.repeat)return;
   foley.enable();
@@ -129,6 +188,7 @@ addEventListener('keydown',e=>{
   else if(e.code==='KeyQ')netGame?.attack();
   else if(e.code==='Space'&&e.target===useButton&&!p.riding)interact();
   else if(e.code==='Space'&&p.riding){if(!netGame&&abs(ride.speed)>.85)foley.play('stop');keys.add(e.code);}
+  else if(e.code==='Space')netGame?.jump();
   else if(e.code==='Home'||e.code==='Digit0')reset();
   else keys.add(e.code);
   netGame?.input();
@@ -162,7 +222,7 @@ for(const r of racks){
   }
 }
 function revealAisle(dt){
-  lookRay.origin.set(p.x,p.ground+.27,p.z);
+  lookRay.origin.set(p.x,p.ground+.27+(p.jumpY||0),p.z);
   const distance=cam.position.distanceTo(lookRay.origin);
   lookRay.direction.subVectors(cam.position,lookRay.origin).normalize();
   for(const r of racks){
@@ -196,6 +256,9 @@ function render(now){
   stepGame(now*.001,dt,pose.a);
   const enter=p.riding?0:p.inside?1:abs(p.x-entryX)<1.54&&p.z>entryZ?clamp((1.25-p.z)/.92,0,.73)*p.door:0;
   indoorBlend+=(enter-indoorBlend)*(1-Math.exp(-dt*8.8));
+  const aiming=Number(!p.riding&&!p.downUntil&&weaponSpecs.get(p.weapon)?.speed>0);
+  aimBlend+=(aiming-aimBlend)*(1-Math.exp(-dt*12));
+  if(abs(aiming-aimBlend)>.0004)dirty=true;
   dirty=dirty||p.riding||ride.blend>0||p.walk>.002||p.reach>0||p.vend>0||p.bell>0||p.till>0||now-actorFrame>83||abs(enter-indoorBlend)>.0004||p.door!==Number(p.open);
   if(dirty){
     const renderDt=clamp((now-actorFrame)*.001,.001,.12);
@@ -211,7 +274,7 @@ function render(now){
     sidewall.visible=!(p.inside&&!overview&&cam.position.x>2.354);
     glassWings.forEach(m=>m.visible=fronts.visible);
     revealAisle(renderDt);
-    cover.value.set(p.x,p.ground+.942,p.z,overview?0:1);
+    cover.value.set(p.x,p.ground+.942+(p.jumpY||0)-.27*(p.crouch||0)-.65*p.prone,p.z,overview?0:1);
     roofCut.value=cut?1:0;
     renderer.setRenderTarget(buffer);renderer.render(scene,cam);
     lightBlur();dirty=false;
@@ -220,7 +283,7 @@ function render(now){
   rainAnchor.value.set(p.x,p.ground,p.z,overview?5:1);
   renderer.autoClear=false;weather.visible=true;renderer.render(weather,cam);renderer.autoClear=true;
   const nearby=overview||netGame?.blocked?null:proximity();
-  updatePrompt(nearby);touchHUD.update(nearby);
+  updatePrompt(nearby);touchHUD.update(nearby);updateReticle();
   netGame?.labels();
   if(stale){canvas.dataset.ready='1';stale=false;}
 }

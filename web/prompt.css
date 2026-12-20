@@ -1,4 +1,6 @@
-#interaction,#target-pin{position:fixed;pointer-events:none}
+#interaction,#target-pin,#reticle{position:fixed;pointer-events:none}
+#reticle{left:50%;top:50%;transform:translate(-50%,-50%);width:24px;height:24px;z-index:3}
+#reticle svg{display:block}
 #timing{position:relative;margin:8px 3px 5px;height:6px;min-width:132px;border-radius:4px;background:linear-gradient(to right,#7797b5 34%,#58f3b0 34% 66%,#7797b5 66%)}
 #timing:before{content:'';position:absolute;left:var(--cursor);top:-4px;width:4px;margin-left:-2px;height:14px;border-radius:2px;background:#fff2aa;box-shadow:0 0 0 1px #11283d}
 #interaction:not([hidden]){

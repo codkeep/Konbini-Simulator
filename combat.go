@@ -6,6 +6,7 @@ import (
 )
 
 const maxHP = 100
+const respawnSeconds = 10
 
 // One roll per room. Each kind gets a slot, then distinct melee duplicates
 // fill the remaining zones. Ownership belongs to the slot rather than the kind.
@@ -49,7 +50,7 @@ func (w *world) ownedWeapon(p *player) *groundWeapon {
 }
 
 func (w *world) releaseWeapon(p *player) {
-	p.swing, p.Attack = nil, 0
+	p.swing, p.Attack, p.aim = nil, 0, nil
 	if weapon := w.ownedWeapon(p); weapon != nil {
 		weapon.Owner = 0
 	}
@@ -117,7 +118,7 @@ func (w *world) dropWeapon(p *player) string {
 		return "这里放不下武器"
 	}
 	weapon.X, weapon.Z, weapon.Deck, weapon.Owner = spot.x, spot.z, p.Deck, 0
-	p.swing, p.Attack, p.Weapon = nil, 0, ""
+	p.swing, p.Attack, p.Weapon, p.aim = nil, 0, "", nil
 	w.sound("drop", spot.x, spot.z)
 	return ""
 }
@@ -150,6 +151,12 @@ func (w *world) takeWeapon(p *player, index int) string {
 }
 
 func (w *world) attack(p *player) string {
+	return w.attackAimed(p, nil)
+}
+
+// A ranged aim is a world yaw from atan2(dx, dz). A missing aim keeps the
+// movement-based controls and aim assist used by older clients.
+func (w *world) attackAimed(p *player, aim *float64) string {
 	if p.HP == 0 || p.Lock > 0 || w.Tick < p.attackAfter || w.Tick < p.stunUntil || p.swing != nil {
 		return ""
 	}
@@ -164,18 +171,25 @@ func (w *world) attack(p *player) string {
 			continue
 		}
 		spec := w.Weapons[i].spec
+		if spec.Speed > 0 && aim != nil {
+			if math.IsNaN(*aim) || math.Abs(*aim) > math.Pi {
+				return ""
+			}
+			p.facing = *aim
+		} else {
+			p.facing = p.Angle
+			if x, z := p.direction(); x != 0 || z != 0 {
+				p.facing = math.Atan2(x, z)
+			}
+			if spec.Speed > 0 {
+				p.facing = w.aimBubble(p, spec.Reach)
+			}
+		}
 		p.swing, p.struck = spec, false
 		p.Attack = w.Tick + 1
 		p.attackAfter = w.Tick + spec.Cooldown
 		p.GuardUntil, p.Reach = 0, 0
 		p.healAt = w.Tick + 600
-		p.facing = p.Angle
-		if x, z := p.direction(); x != 0 || z != 0 {
-			p.facing = math.Atan2(x, z)
-		}
-		if spec.Speed > 0 {
-			p.facing = w.aimBubble(p, spec.Reach)
-		}
 		p.Angle = p.facing
 		return ""
 	}
@@ -280,7 +294,7 @@ func (w *world) strike(q *player, dir float64, spec *weaponSpec) {
 	w.sound("hit-"+spec.Kind, q.X, q.Z)
 	q.HP -= spec.Damage
 	if q.HP <= 0 {
-		q.HP, q.DownUntil, q.Lock = 0, w.Tick+250, 2.5
+		q.HP, q.DownUntil, q.Lock = 0, w.Tick+respawnSeconds/dt, respawnSeconds
 		w.releaseWeapon(q)
 	}
 }

@@ -108,6 +108,8 @@ const foley=(()=>{
       case 'take':rustle(o,1222,782,.163,.193);ringOut(o,1417,.072,.246,.052);break;
       case 'pickup':rustle(o,980,2140,.18,.19);ringOut(o,1220,.06,.28,.08);break;
       case 'drop':rustle(o,2160,480,.12,.23);pulse(o,176,61,.2,.14,0,'triangle');ringOut(o,684,.045,.2,.018);break;
+      case 'jump':rustle(o,680,2250,.17,.13,0,.72,.018);pulse(o,121,210,.09,.045);break;
+      case 'land':pulse(o,118*r,55,.16,.13,0,'triangle');rustle(o,1520,310,.17,.21);rustle(o,1670,527,.09,.105,.048);break;
       case 'fire-bubble':
         pulse(o,385*r,1120,.14,.17);rustle(o,3300,540,.22,.28);pulse(o,620,165,.12,.1,.055);break;
       case 'pop-bubble':case 'hit-bubble':

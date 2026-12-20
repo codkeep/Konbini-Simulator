@@ -4,7 +4,8 @@ const touchHUD=(()=>{
   const pad=el('move-pad'),thumb=pad.querySelector('.thumb'),brake=el('brake-key'),bell=el('bell-key');
   const view=el('view-key'),sound=el('sound-key'),drive=el('drive-actions'),idle=el('idle-hand'),attack=el('attack-key'),drop=el('drop-key');
   const sprint=el('sprint-key'),sprintLabel=sprint.querySelector('span');
-  let sprintLocked=false;
+  const crouch=el('crouch-key'),jump=el('jump-key');
+  let sprintLocked=false,crouched=false;
   const icons=new Map([...el('action-icons').children].map(n=>[n.dataset.action,n.firstElementChild]));
   const coarse=matchMedia('(pointer:coarse)');
   const flight=el('flight-actions');let lift=0,liftId=null;
@@ -47,6 +48,7 @@ const touchHUD=(()=>{
   };
   function release(e){
     let changed=false;
+    if(!e&&crouched){setCrouched(false);changed=true;}
     if(liftId!==null&&(!e||e.pointerId===liftId)){
       liftId=null;lift=0;changed=true;for(const btn of flight.children)btn.classList.remove('held');
     }
@@ -66,12 +68,44 @@ const touchHUD=(()=>{
   root.addEventListener('pointerdown',()=>foley.enable());
   view.onclick=toggleOverview;el('center-key').onclick=reset;
   bell.onclick=ringBike;sound.onclick=()=>{foley.toggle();updateSound()};
+  const fullscreen=el('fullscreen-key'),screenRoot=document.documentElement;
+  const inFullscreen=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+  function syncFullscreen(){
+    const active=inFullscreen();
+    fullscreen.setAttribute('aria-pressed',String(active));
+    iconButton(fullscreen,active,active?'退出全屏':'进入全屏');
+  }
+  fullscreen.onclick=async()=>{
+    try{
+      if(inFullscreen())await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+      else if(screenRoot.requestFullscreen)await screenRoot.requestFullscreen({navigationUI:'hide'});
+      else if(screenRoot.webkitRequestFullscreen)screenRoot.webkitRequestFullscreen();
+      else netGame.toast('当前浏览器不支持网页全屏');
+    }catch{netGame.toast('浏览器未允许切换全屏')}
+  };
+  document.addEventListener('fullscreenchange',syncFullscreen);
+  document.addEventListener('webkitfullscreenchange',syncFullscreen);
+  syncFullscreen();
   function strike(){foley.enable();netGame.attack()}
   attack.onpointerdown=e=>{if(e.button===0)strike()};
   attack.onclick=e=>{if(e.detail===0)strike()};
   function discard(){foley.enable();netGame.drop()}
   drop.onpointerdown=e=>{if(e.button===0)discard()};
   drop.onclick=e=>{if(e.detail===0)discard()};
+  function setCrouched(value){
+    crouched=value;
+    crouch.setAttribute('aria-pressed',String(value));
+    iconButton(crouch,value,value?'站起':'蹲下');
+    crouch.querySelector('span').textContent=crouch.title;
+    if(value)setSprintLocked(false);
+  }
+  function toggleCrouch(){
+    if(!enabled||crouch.hidden||netGame.blocked)return;
+    setCrouched(!crouched);netGame.input();
+  }
+  function leap(){foley.enable();netGame.jump()}
+  jump.onpointerdown=e=>{if(e.button===0)leap()};
+  jump.onclick=e=>{if(e.detail===0)leap()};
   function setSprintLocked(locked){
     sprintLocked=locked;
     sprint.setAttribute('aria-pressed',String(locked));
@@ -79,24 +113,25 @@ const touchHUD=(()=>{
   }
   function toggleSprint(){
     if(!enabled||sprint.hidden||netGame.blocked||overview||p.riding)return;
+    if(crouched)setCrouched(false);
     setSprintLocked(!sprintLocked);
     netGame.input();
   }
   // Handle the tap even when the primary finger is holding the joystick.
-  let sprintPointer=null;
-  sprint.onpointerdown=e=>{
-    if(e.button!==0||sprintPointer!==null)return;
-    sprintPointer=e.pointerId;
-    sprint.setPointerCapture(e.pointerId);
-  };
-  sprint.onpointerup=e=>{
-    if(e.pointerId!==sprintPointer)return;
-    sprintPointer=null;
-    if(sprint.contains(document.elementFromPoint(e.clientX,e.clientY)))toggleSprint();
-  };
-  sprint.onlostpointercapture=e=>{if(e.pointerId===sprintPointer)sprintPointer=null};
-  sprint.onclick=e=>{if(e.detail===0)toggleSprint()};
-  sprint.onkeydown=e=>{if(e.code==='Space')e.stopPropagation()};
+  for(const [button,toggle] of [[sprint,toggleSprint],[crouch,toggleCrouch]]){
+    let pointer=null;
+    button.onpointerdown=e=>{
+      if(e.button!==0||pointer!==null)return;
+      pointer=e.pointerId;button.setPointerCapture(pointer);
+    };
+    button.onpointerup=e=>{
+      if(e.pointerId!==pointer)return;
+      pointer=null;
+      if(button.contains(document.elementFromPoint(e.clientX,e.clientY)))toggle();
+    };
+    button.onlostpointercapture=e=>{if(e.pointerId===pointer)pointer=null};
+    button.onclick=e=>{if(e.detail===0)toggle()};
+  }
   function updateSound(){iconButton(sound,foley.muted,foley.muted?'恢复声音':'静音')}
   function iconButton(button,on,label){
     if(button.title===label)return;
@@ -111,13 +146,15 @@ const touchHUD=(()=>{
     const next=overview?'overview':passenger?'passenger':driver?'driver':p.riding?'bike':'foot';
     if(next!==mode){
       mode=next;body.dataset.control=mode;
-      sprint.hidden=mode!=='foot';
       pad.hidden=overview||passenger;drive.hidden=overview||!p.riding||passenger;
       pad.setAttribute('aria-label',p.riding?'方向与油门':'移动摇杆');
       iconButton(bell,driver,driver?'鸣笛':'车铃');
       iconButton(view,overview,overview?'返回角色':'模型全景');
     }
     updateSound();
+    const onFoot=mode==='foot'&&!p.downUntil;
+    if(!onFoot&&crouched)setCrouched(false);
+    sprint.hidden=crouch.hidden=jump.hidden=!onFoot;
     const hideHand=!!target||overview;
     if(idle.hidden!==hideHand)idle.hidden=hideHand;
     drop.hidden=attack.hidden=overview||!p.weapon||p.riding;
@@ -141,5 +178,5 @@ const touchHUD=(()=>{
   window.visualViewport?.addEventListener('resize',keyboard);
   window.visualViewport?.addEventListener('scroll',keyboard);
   return {get stick(){return stick},get lift(){return lift},get braking(){return brakeId!==null},
-    get sprintLocked(){return enabled&&sprintLocked},setSprintLocked,release,update};
+    get crouched(){return enabled&&crouched},get sprintLocked(){return enabled&&sprintLocked},setSprintLocked,release,update};
 })();

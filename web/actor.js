@@ -274,53 +274,87 @@ function poseWeapon(rig,spec,age,amount,stride,reach){
   gripRotation.copy(chest.quaternion).multiply(arm.quaternion).multiply(fore.quaternion).multiply(palm.quaternion).invert();
   handItem.quaternion.setFromEuler(gripAim).premultiply(gripRotation);
 }
+function knockdownPose(rig,age,remaining){
+  const {hips,chest,head,gait}=rig;
+  const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
+  const fall=smooth((age-.06)/.43),rise=smooth(remaining/.52),down=fall*rise;
+  const brace=sin(PI*down),bounce=sin(PI*clamp((age-.49)/.17,0,1));
+  // Rotate around the pelvis, then solve each heel in ground space as the knees buckle.
+  hips.rotation.x=-PI*.5*down;
+  hips.position.y=.666-.451*down-.117*brace+.037*bounce;
+  hips.position.z=-.15*brace+.1*down;
+  chest.rotation.x+=.123*down+.24*brace+.08*bounce;
+  chest.rotation.z+=.1*brace;
+  head.rotation.y+=.28*down;
+  head.rotation.x+=.15*down+.22*brace;
+  for(const j of gait){
+    const side=j.s;
+    j.thigh.position.x+=side*.048*down;
+    bend(j.thigh,j.shin,.277,.285,(side>0?.53:.39)*down+.11*brace,hips.position.y-.106,1,1);
+    j.thigh.rotation.x-=hips.rotation.x;
+    j.boot.rotation.x=-hips.rotation.x-j.thigh.rotation.x-j.shin.rotation.x-1.36*down;
+    j.arm.rotation.z+=side*((side>0?.57:.35)*down+.74*brace);
+    j.arm.rotation.x+=.46*down-.33*brace;
+    j.fore.rotation.x+=.07*down-.45*brace;
+  }
+  return down;
+}
 function animatePlayer(p,t,dt,rig=localRig){
   const {traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,handItem,gait,tresses,shoeShade}=rig;
-  const stride=p.stride,amount=p.walk,reach=sin(clamp(p.reach/.49,0,1)*PI),breath=sin(2.75*t);
-  traveler.position.set(p.x,p.ground,p.z);traveler.rotation.set(0,p.angle,0);
-  hips.position.y=.666-.031*amount*Math.abs(cos(stride));
+  const height=p.jumpY||0,air=clamp(height*3.2,0,1),crouch=(p.crouch||0)*(1-air);
+  const squat=max(crouch,p.landing||0),stride=p.stride,amount=p.walk*(1-air),reach=sin(clamp(p.reach/.49,0,1)*PI),breath=sin(2.75*t);
+  traveler.position.set(p.x,p.ground+height,p.z);traveler.rotation.set(0,p.angle,0);
+  hips.position.y=.666-.031*amount*Math.abs(cos(stride))-.273*squat;
+  hips.position.z=-.073*squat;
+  hips.rotation.x=0;
   chest.rotation.y=.087*sin(stride)*amount-.108*reach;
   chest.rotation.z=.025*amount*cos(stride)+.009*breath;
-  chest.rotation.x=.055*amount+.062*reach;
+  chest.rotation.x=.055*amount+.062*reach+.36*squat+.105*air;
   const hitAge=p.hit?t-p.hit*.01:99,flinch=hitAge>=0?max(0,1-hitAge/.27):0;
-  const down=p.downUntil?clamp(min(hitAge/.23,(p.downUntil*.01-t)/.32),0,1):0;
-  chest.rotation.x+=.58*down-.29*flinch;chest.rotation.z+=.14*flinch;
-  hips.position.y-=.32*down;
+  chest.rotation.x-=.29*flinch;chest.rotation.z+=.14*flinch;
   satchel.visible=true;satchel.rotation.x=.048*amount*sin(2*stride);
   head.rotation.y=.084*sin(1.07*t)*(1-amount)-.045*amount*sin(stride);
   head.rotation.z=-.027*sin(1.31*t)*(1-amount);
-  head.rotation.x=-.076+.024*breath-.047*amount+.23*down-.15*flinch;
+  head.rotation.x=-.076+.024*breath-.047*amount-.15*flinch-.3*squat-.09*air;
   head.position.y=.718+.005*breath+.007*amount*cos(stride*2);
   facePrint.uniforms.decal.value=eyeMaps[+(t%3.79<.116||t%9.3>9.208)];
   for(const node of tresses)node.rotation.x=.062*sin(3.08*t)+.086*amount*sin(stride);
   const spec=!p.riding&&weaponSpecs.get(p.weapon);
   const opened=p.borrowed&&!p.inside&&!p.awning&&!p.riding&&!spec&&!p.downUntil;
   for(const j of gait){
-    j.thigh.position.x=j.s*.095;j.arm.rotation.y=0;
+    j.thigh.position.x=j.s*(.095+.04*squat);j.arm.rotation.y=0;
     const walk=cos(stride)*j.s*amount,lift=max(0,sin(stride)*j.s)*amount;
-    j.thigh.rotation.x=-.414*walk-.366*lift-down*(j.s>0?1.68:.52);
-    j.shin.rotation.x=.727*lift+.044*amount+down*(j.s>0?1.68:2.08);
-    j.boot.rotation.x=-j.thigh.rotation.x-j.shin.rotation.x+.18*lift;
-    j.arm.rotation.z=j.s*(.155+.058*amount+.051*reach);
-    j.arm.rotation.x=.35*walk+.04*sin(2.75*t)+.038;
-    j.fore.rotation.x=-.215-.226*amount;
+    j.thigh.rotation.x=-.414*walk-.366*lift;
+    j.shin.rotation.x=.727*lift+.044*amount;
+    // Solve the bent legs against the floor, keeping the supporting boot planted.
+    if(squat>.001)bend(j.thigh,j.shin,.277,.285,.073*squat+.138*walk+.034*j.s*squat,hips.position.y-.104-.08*lift,1,min(1,squat*4));
+    if(air>0){
+      j.thigh.rotation.x+=air*((j.s>0?-1.04:-.22)-j.thigh.rotation.x);
+      j.shin.rotation.x+=air*((j.s>0?1.24:1.03)-j.shin.rotation.x);
+    }
+    j.boot.rotation.x=-j.thigh.rotation.x-j.shin.rotation.x+.18*lift+.26*air;
+    j.arm.rotation.z=j.s*(.155+.058*amount+.051*reach+.105*squat+.58*air);
+    j.arm.rotation.x=.35*walk+.04*sin(2.75*t)+.038-.34*squat+j.s*.33*air;
+    j.fore.rotation.x=-.215-.226*amount-.66*squat-.23*air;
     if(j.s>0){
       j.arm.rotation.x-=1.245*reach;j.fore.rotation.x-=.298*reach;
       if(opened){j.arm.rotation.x=-.208;j.fore.rotation.x=-1.642;}
     }else if(p.can||p.basket){j.arm.rotation.x=.032;j.fore.rotation.x=-1.38;}
-    j.arm.rotation.z+=j.s*.49*flinch;j.arm.rotation.x-=.88*down;
+    j.arm.rotation.z+=j.s*.49*flinch;
   }
-  parcel.visible=p.basket&&!p.riding;bottle.visible=p.can&&!p.basket&&!p.riding;
+  p.prone=p.downUntil?knockdownPose(rig,hitAge,p.downUntil*.01-t):0;
+  parcel.visible=p.basket&&!p.riding&&!p.downUntil;bottle.visible=p.can&&!p.basket&&!p.riding&&!p.downUntil;
   handItem.visible=!!spec;
   if(spec){
     for(const model of handItem.children)model.visible=model.name===p.weapon;
     poseWeapon(rig,spec,p.attack?t*100-p.attack:0,amount,stride,reach);
   }
-  parasol.visible=opened;sleeved.visible=p.borrowed&&!opened;
+  parasol.visible=opened;sleeved.visible=p.borrowed&&!opened&&!p.downUntil;
   if(opened){
     parasol.position.set(.267,.916,.241);parasol.rotation.set(-.157,.1,.159);
     parasol.position.y+=.019*amount*cos(stride*2);
   }
-  shoeShade.position.set(p.x,p.floor+.012,p.z);shoeShade.material.opacity=p.inside?.52:.73;
+  shoeShade.position.set(p.x,p.floor+.012,p.z);shoeShade.material.opacity=(p.inside?.52:.73)/(1+height*2.5);
+  shoeShade.rotation.z=p.angle;shoeShade.scale.y=.607+1.55*p.prone;
   if(rig===localRig)for(const m of splashes)if(m.visible){const t=(m.userData.age+=dt)/.47;m.scale.setScalar(.066+.221*t);m.material.opacity=.49*max(0,1-t);if(t>=1)m.visible=false;}
 }

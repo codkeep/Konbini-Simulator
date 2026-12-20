@@ -11,6 +11,8 @@ type player struct {
 	ID                                     int
 	Name                                   string
 	X, Z, Angle, Walk, Stride, Reach, Lock float64
+	Crouching                              bool    `json:",omitempty"`
+	JumpY                                  float64 `json:",omitempty"`
 	Can, Basket, Paid                      bool
 	Deck                                   int    `json:",omitempty"`
 	Chat                                   string `json:",omitempty"`
@@ -25,8 +27,10 @@ type player struct {
 	DownUntil, GuardUntil                  int64 `json:",omitempty"`
 	keys                                   int
 	stick                                  *stickInput
+	aim                                    *float64
 	facing, yaw, vx, vz                    float64
 	lastInput, chatAfter, bellAfter        int64
+	jumpLandTick                           int64
 	attackAfter, stunUntil, healAt         int64
 	swing                                  *weaponSpec
 	struck                                 bool
@@ -61,12 +65,13 @@ type world struct {
 	nextID                 int
 }
 
-const inputMask = forward | back | left | right | brake | ascend | descend | sprint
+const inputMask = forward | back | left | right | brake | ascend | descend | sprint | crouch
 
 type command struct {
 	Type, Name, Text, Target string
 	Keys, Vehicle            int
 	Yaw                      float64
+	Aim                      *float64    `json:",omitempty"`
 	Stick                    *stickInput `json:",omitempty"`
 	Tick                     int64
 }
@@ -245,6 +250,7 @@ func (w *world) step() {
 		if w.Tick-p.lastInput > 65 {
 			p.keys = 0
 			p.stick = nil
+			p.aim = nil
 		}
 		if p.Until != 0 && w.Tick >= p.Until {
 			p.Chat = ""
@@ -253,15 +259,21 @@ func (w *world) step() {
 		p.Lock = math.Max(0, p.Lock-dt)
 		p.Reach = math.Max(0, p.Reach-dt)
 		if b := w.mount(p.ID); b != nil {
+			p.resetPosture()
 			w.ride(p, b)
 		} else if w.car(p.ID) == nil {
 			w.walk(p)
+		} else {
+			p.resetPosture()
 		}
 	}
 	w.simulate()
 	w.stepCombat()
 	// Place every passenger after the vehicle update, irrespective of join order.
 	for _, p := range w.Players {
+		if p.HP == 0 {
+			p.resetPosture()
+		}
 		if c := w.car(p.ID); c != nil {
 			c.place(p, c.seat(p.ID))
 		}
@@ -285,8 +297,16 @@ func (w *world) apply(p *player, m command) string {
 			return ""
 		}
 		p.keys, p.stick = m.Keys, m.Stick
+		p.aim = nil
+		if m.Aim != nil && math.Abs(*m.Aim) <= math.Pi {
+			if weapon := w.ownedWeapon(p); weapon != nil && weapon.spec.Speed > 0 {
+				p.aim = m.Aim
+			}
+		}
 		p.yaw = m.Yaw
 		p.lastInput = w.Tick
+	case "jump":
+		w.jump(p)
 	case "chat":
 		text := clean(m.Text, 80)
 		if text == "" {
@@ -299,7 +319,7 @@ func (w *world) apply(p *player, m command) string {
 		p.Until = w.Tick + 650
 		p.chatAfter = w.Tick + 55
 	case "attack":
-		return w.attack(p)
+		return w.attackAimed(p, m.Aim)
 	case "drop":
 		return w.dropWeapon(p)
 	case "use":
@@ -353,6 +373,9 @@ func (w *world) use(p *player, id string) string {
 	return w.useVehicle(p, id, 0)
 }
 func (w *world) useVehicle(p *player, id string, index int) string {
+	if (id == "bike" || id == "cart") && w.Tick < p.jumpLandTick {
+		return ""
+	}
 	if id == "weapon" {
 		return w.takeWeapon(p, index)
 	}
