@@ -78,7 +78,10 @@ func (w *world) initPhysics() {
 		s.body(box{sign * (h + .5), 0, 1, 2 * h, 0}, 0)
 		s.body(box{0, sign * (h + .5), 2 * h, 1, 0}, 0)
 	}
-	for _, q := range []box{{-1.44, -1.21, 11.12, 8.52, 0}, {0, -11.8, 28, 4.4, 0}, {-12.275, -.75, 3.45, 17.7, 0}, {11.125, -.75, 5.75, 17.7, 0}, {-5.575, 11.05, 16.85, 5.9, 0}, {10.425, 11.05, 7.15, 5.9, 0}} {
+	// The shop forecourt is a shallow, traversable platform. Its visual slab
+	// belongs to the ground and must not become a full-height 2D wall for cars.
+	// The remaining boxes are building/water boundaries and stay solid.
+	for _, q := range []box{{0, -11.8, 28, 4.4, 0}, {-12.275, -.75, 3.45, 17.7, 0}, {11.125, -.75, 5.75, 17.7, 0}, {-5.575, 11.05, 16.85, 5.9, 0}, {10.425, 11.05, 7.15, 5.9, 0}} {
 		s.body(q, 0)
 	}
 	for i, m := range district.Fleet {
