@@ -1,10 +1,11 @@
 const corners=[];
 function bounds(xs,ys,zs){for(const x of xs)for(const y of ys)for(const z of zs)corners.push(v(x,y,z));}
-bounds([-7,7],[-.579,.2],[-7,7]);bounds([-6.15,2.96],[4.24],[-5.48,1.48]);
+bounds([-half,half],[-.8,.2],[-half,half]);bounds([-13.98,13.94],[5.6],[-13.95,2.8]);
+bounds([-13.54,13.35],[3.8],[13.78]);bounds([-10.5],[7.1],[-12.9]);
 bounds([-6.9,-5.25],[5.56],[2.42]);bounds([3.72],[6.98],[-5.72,-4.08]);bounds([-6.5],[6.39],[-6.695,-5.04]);
 bounds([3.78,5.56],[6.24],[2.14]);
 let overview=false,indoorBlend=0;
-const home=()=>overview?{a:.546,e:.443,z:1,x:0,y:0}:{a:0,e:.182,z:1,x:0,y:0};
+const home=()=>overview?{a:.46,e:.59,z:1,x:0,y:0}:{a:0,e:.182,z:1,x:0,y:0};
 let pose=home(),goal=home(),dirty=true,busy=false,stale=true;
 const contact=new Map();
 function fit(){
@@ -22,12 +23,13 @@ function fit(){
       else focus.x+=min(1.38,.66*cam.aspect);
     }
     cam.position.copy(focus).add(v(sin(a)*cos(e),sin(e),cos(a)*cos(e)).multiplyScalar(distance));
-    cam.lookAt(focus);cam.updateMatrixWorld();
     cam.fov=max(46+8.3*portrait+4*k,2*Math.atan(1.16/distance)*180/PI);
+    neighborhood.focus(cam,focus);
+    cam.lookAt(focus);cam.updateMatrixWorld();
     cam.updateProjectionMatrix();
     mirrored(focus);return;
   }
-  const {a,e,z}=pose,focus=v(0,1.62,0),r=36.5;
+  const {a,e,z}=pose,focus=v(0,1.62,0),r=67;
   cam.position.copy(focus).add(v(sin(a)*cos(e),sin(e),cos(a)*cos(e)).multiplyScalar(r));
   cam.lookAt(focus);cam.updateMatrixWorld();
   let left=Infinity,right=-Infinity,top=-Infinity,bottom=Infinity;
@@ -58,6 +60,7 @@ function resize(){
   dirty=true;
 }
 function zoom(s,x,y){
+  neighborhood.cancel();
   if(!overview){goal.z=clamp(goal.z*s,.388,1.85);return;}
   const z=clamp(goal.z*s,.61,5.7),t=z/goal.z;
   goal.x=(goal.x-(2*x/innerWidth-1))*t+2*x/innerWidth-1;
@@ -68,6 +71,7 @@ function limitPan(){goal.x=clamp(goal.x,-.77*goal.z,.77*goal.z);goal.y=clamp(goa
 function pan(dx,dy){if(!overview)return;goal.x+=dx*2/innerWidth;goal.y-=dy*2/innerHeight;limitPan();}
 let tap=0,press=0,dist=0;
 canvas.addEventListener('pointerdown',e=>{
+  neighborhood.cancel();
   foley.enable();canvas.focus({preventScroll:true});
   contact.set(e.pointerId,{x:e.clientX,y:e.clientY,pan:e.button!==0||e.shiftKey});
   canvas.setPointerCapture(e.pointerId);press=performance.now();dist=contact.size>1?99:0;
@@ -101,7 +105,7 @@ function release(e){
 for(const k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(k,release);
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode===1?.041:.00136),-.51,.51)),e.clientX,e.clientY);},{passive:false});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-function reset(){goal=home();ride.follow=true;pose.a=goal.a+Math.atan2(sin(pose.a-goal.a),cos(pose.a-goal.a));}
+function reset(){neighborhood.cancel();goal=home();ride.follow=true;pose.a=goal.a+Math.atan2(sin(pose.a-goal.a),cos(pose.a-goal.a));}
 function toggleOverview(){clearCommands();overview=!overview;pose=home();goal=home();dirty=true;}
 canvas.addEventListener('dblclick',reset);
 const commands=new Set(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyB','Space','KeyV','KeyM','Home','Digit0']);

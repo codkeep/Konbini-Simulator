@@ -4,6 +4,7 @@ const useButton=hint.querySelector('button'),verbText=useButton.querySelector('s
 hint.querySelector('img').src=badge.image.toDataURL();
 
 function describe({id,name,owner,seats}){
+  if(district.targets[id])return neighborhood.describe(id);
   switch(id){
     case 'door':
       if(p.open&&(inThreshold()||netGame?.threshold))return ['玻璃自动门','门口有人，暂时无法关门','关门',true];
@@ -50,6 +51,8 @@ const hotspots={
   cart:[[0,0,0],[0,0,0]],
   till:[[-1.03,1.38,-2.86],[-1.93,1.32,-2.76]]
 };
+for(const [id,[x,z,,y]] of Object.entries(district.targets))hotspots[id]=[[x,y,z],[x+.29,y,z]];
+const meter=document.createElement('div');meter.id='timing';meter.hidden=true;detailText.after(meter);
 for(const rack of racks){
   rack.pins=[-.36,.36,0].map(s=>[rack.x+s*rack.width*cos(rack.rot),rack.bounds.max.y+.06,rack.z-s*rack.width*sin(rack.rot)]);
 }
@@ -85,6 +88,8 @@ function updatePrompt(target){
     return;
   }
   const [name,detail,verb,disabled=false]=describe(target);
+  meter.hidden=disabled||!['claw','hoop'].includes(target.id);
+  if(!meter.hidden)meter.style.setProperty('--cursor',(50+neighborhood.marker*50)+'%');
   if(hint.dataset.target!==target.id)hint.dataset.target=target.id;
   if(titleText.textContent!==name)titleText.textContent=name;
   if(detailText.textContent!==detail)detailText.textContent=detail;

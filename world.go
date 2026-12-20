@@ -99,7 +99,7 @@ func blocked(p *point, r float64, stop bool) bool {
 	return hit
 }
 func clearStreet(p point, r float64) bool {
-	if math.Max(math.Abs(p.x), math.Abs(p.z))+r > 6.965 {
+	if math.Max(math.Abs(p.x), math.Abs(p.z))+r > district.Half-.035 {
 		return false
 	}
 	if p.x > -5.77-r && p.x < 2.57+r && p.z > -5.37-r && p.z < .47+r {
@@ -153,6 +153,8 @@ func (w *world) walk(p *player) {
 	speed := 2.099
 	if p.inside() {
 		speed = 1.64
+	} else if p.Meal > w.Tick {
+		speed = 3.15
 	}
 	speed /= math.Max(1, math.Hypot(strafe, move))
 	s, c := math.Sincos(p.yaw)
@@ -166,9 +168,10 @@ func (w *world) walk(p *player) {
 	p.vx += (dx - p.vx) * k
 	p.vz += (dz - p.vz) * k
 	q := point{p.X + p.vx*dt, p.Z + p.vz*dt}
+	limit := district.Half - radius - .026
 	for i := 0; i < 3; i++ {
-		q.x = clamp(q.x, -6.737, 6.737)
-		q.z = clamp(q.z, -6.737, 6.737)
+		q.x = clamp(q.x, -limit, limit)
+		q.z = clamp(q.z, -limit, limit)
 		hit := blocked(&q, radius, false)
 		for _, side := range [...]float64{-1, 1} {
 			panel := box{doorX + side*(.491+.952*w.Door), doorZ, .99, .114, 0}

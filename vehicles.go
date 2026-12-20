@@ -127,12 +127,15 @@ func (w *world) board(p *player, horn bool) string {
 	return ""
 }
 
-// Sweep both wheel tracks and the overhang. Keep the cart on the two roads.
+// The four streets wrap around the raised shop island.
 func (w *world) cartClear(c shuttle) bool {
+	road := district.Roads
 	for _, side := range [...]float64{-.365, .365} {
 		for _, z := range [...]float64{-.91, -.303, .303, .91} {
 			q := c.at(side, z)
-			if q.x < 4.49 && q.z < 3.42 || !clearStreet(q, .413) || w.vehicleContact(&q, .413, nil, true) {
+			outer := q.x < road[0]+.4 || q.x > road[1]-.4 || q.z < road[2]+.4 || q.z > road[3]-.4
+			inner := q.x > -7.37 && q.x < 4.49 && q.z > -5.84 && q.z < 3.42
+			if outer || inner || !clearStreet(q, .413) || w.vehicleContact(&q, .413, nil, true) {
 				return false
 			}
 		}

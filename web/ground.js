@@ -1,20 +1,30 @@
-const H=.145,half=7,curbX=4.12,curbZ=3.05;
-const asphalt=tex(2048,2048,(p,w,h)=>{
-  p.translate(w*.5,h*.5);p.scale(w/14,h/14);
-  rect(p,-7,-7,14,14,'#303e60');
-  for(let j=0;j<1100;j++){
-    const x=rnd(-7,7),z=rnd(-7,7);disc(p,x,z,rnd(.05,.82),pick(['#b6ccff09','#0c132f0b']),rnd(.01,.21));
+const H=.145,half=district.half,curbX=4.12,curbZ=3.05;
+const [west,east,north,south]=district.roads;
+const onPavement=(x,z)=>x<=west||x>=east||z<=north||z>=south;
+const asphalt=tex(2560,2560,(p,w,h)=>{
+  p.translate(w*.5,h*.5);p.scale(w/28,h/28);
+  rect(p,-14,-14,28,28,'#303e60');
+  for(let j=0;j<3200;j++){
+    const x=rnd(-14,14),z=rnd(-14,14);disc(p,x,z,rnd(.05,.82),pick(['#b6ccff09','#0c132f0b']),rnd(.01,.21));
   }
   const white='#cedded';
   rect(p,-7,3.48,6.86,.076,'#8aaccb');rect(p,4.52,-7,.072,8.32,'#8ba1bc');
-  rect(p,4.55,2.87,2.45,.145,white);
-  for(let i=0;i<6;i++)rect(p,.32,3.41+i*.635,2.45,.33,white);
-  rect(p,-.38,3.86,.14,3.14,white);
+  rect(p,4.55,2.87,3.36,.145,white);
+  for(let i=0;i<7;i++)rect(p,.32,3.41+i*.635,2.45,.33,white);
+  rect(p,-.38,3.86,.14,3.93,white);
+  p.strokeStyle='#94adc9';p.lineWidth=.064;p.beginPath();p.roundRect(west+.32,north+.32,east-west-.64,south-north-.64,1.86);p.stroke();
+  for(let i=0;i<6;i++)rect(p,4.37+i*.626,-5.12,.328,1.96,white);
+  for(let i=0;i<5;i++)rect(p,-10.22+i*.635,.66,.32,1.97,white);
+  for(let i=0;i<6;i++)rect(p,-3.9,-9.25+i*.64,1.86,.32,white);
+  for(let i=0;i<5;i++)rect(p,-8.84,-6.45+i*1.29,.06,.6,'#e9a76a');
+  for(let i=0;i<7;i++)rect(p,-6.69+i*1.61,-7.74,.84,.063,'#ccc2a1');
+  for(const [x,z,a] of [[6.9,1,0],[-8.77,-3,PI],[-.5,-8.38,PI/2],[4.76,6.76,-PI/2]]){
+    p.save();p.translate(x,z);p.rotate(-a);poly(p,[[-.27,0],[0,.55],[.27,0],[.064,.18],[.064,-.48],[-.064,-.48],[-.064,.18]],'#acbad4');p.restore();
+  }
   rect(p,-6.62,3.89,4.24,.074,white);rect(p,-6.62,5.94,4.24,.074,white);
   for(const x of [-6.62,-2.47])for(const z of [3.9,5.52])rect(p,x,z,.09,.48,white);
   rect(p,-5.23,4.28,1.29,1.28,'#2464a4',.065);say(p,'P',-4.59,4.99,1.17,white,1.18);
   for(let i=0;i<4;i++)rect(p,-6.9+i*1.69,6.58,.89,.067,'#d18e62');
-  for(let i=0;i<4;i++)rect(p,6.7,-6.86+i*2.45,.07,1.12,'#9ba7c2');
   p.save();p.translate(5.61,-.32);
   for(const [j,t] of [...'止まれ'].entries())say(p,t,0,-1.24+j*1.35,1.05,'#b7cde0',1.11,900,'"Yu Gothic"');p.restore();
   for(let i=0;i<180;i++){
@@ -63,7 +73,12 @@ const streetMat=new T.ShaderMaterial({
      vec3 light=wash(p,vec2(-1.,2.97),vec2(3.7,1.92))*vec3(.18,.095,.03)
        +wash(p,vec2(4.,3.63),vec2(1.66,2.3))*vec3(.35,.16,.052)
        +wash(p,vec2(-6.32,3.46),vec2(1.7,1.95))*vec3(.025,.19,.27)
-       +wash(p,vec2(4.32,-.69),vec2(1.47,1.95))*vec3(.1,.079,.045);
+       +wash(p,vec2(4.32,-.69),vec2(1.47,1.95))*vec3(.1,.079,.045)
+       +wash(p,vec2(4.9,-9.5),vec2(3.3,2.4))*vec3(.37,.055,.33)
+       +wash(p,vec2(-2.,-9.6),vec2(3.5,2.4))*vec3(.48,.16,.034)
+       +wash(p,vec2(-10.4,0.),vec2(2.2,3.4))*vec3(.16,.26,.22)
+       +wash(p,vec2(8.6,-2.9),vec2(1.6,2.7))*vec3(.38,.105,.05)
+       +wash(p,vec2(2.,8.5),vec2(3.6,1.8))*vec3(.24,.14,.09);
      float paint=smoothstep(.47,.65,base.g);
      vec3 c=base*(vec3(.62,.68,.81)+light*(1.-.72*paint))*(1.-.27*pool)+light*.53;
      c+=refl*(.184+.21*fres+.215*pool+.12*lum)*(1.+.39*hi.r)*(1.-.57*paint);
@@ -81,11 +96,11 @@ const streetMat=new T.ShaderMaterial({
     }`
 });
 assembly=foundation;
-box(0,-.327,0,13.87,.48,13.87,'#293755');
-box(0,-.522,0,13.93,.09,13.93,'#202941');
-slat(0,-.16,0,13.948,.043,13.948,'#508298');
-box(0,-.059,0,14,.115,14,'#435674');
-emit(plane,0,0,0,14,14,1,pale,[-PI/2,0,0],false,streetMat);
+box(0,-.411,0,27.87,.65,27.87,'#293755');
+box(0,-.737,0,27.93,.112,27.93,'#202941');
+slat(0,-.195,0,27.948,.058,27.948,'#508298');
+box(0,-.059,0,28,.115,28,'#435674');
+emit(plane,0,0,0,28,28,1,pale,[-PI/2,0,0],false,streetMat);
 assembly=island;
 function sidewalk(){
   const floorTex=tex(1536,1152,(p,w,h)=>{

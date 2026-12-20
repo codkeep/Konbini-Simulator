@@ -1,4 +1,6 @@
 #interaction,#target-pin{position:fixed;pointer-events:none}
+#timing{position:relative;margin:8px 3px 5px;height:6px;min-width:132px;border-radius:4px;background:linear-gradient(to right,#7797b5 34%,#58f3b0 34% 66%,#7797b5 66%)}
+#timing:before{content:'';position:absolute;left:var(--cursor);top:-4px;width:4px;margin-left:-2px;height:14px;border-radius:2px;background:#fff2aa;box-shadow:0 0 0 1px #11283d}
 #interaction:not([hidden]){
   display:flex;align-items:center;box-sizing:border-box;
   left:50%;transform:translateX(-50%);bottom:max(5.6vh,14px + env(safe-area-inset-bottom));

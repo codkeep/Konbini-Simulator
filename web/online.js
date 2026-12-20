@@ -39,7 +39,7 @@ const netGame=(()=>{
     if(blocked()||!target)return;
     if(id==='bell'&&target===tour){if(!p.riding||p.seat!==0)return;id='horn';}
     if(id==='bell'&&target.id!=='bike')return;
-    input();send({type:'use',target:id,vehicle:target.index||0});
+    input();send({type:'use',target:id,vehicle:target.index||0,tick:neighborhood.tick});
   }
   function closeChat(){
     line.value='';chat.hidden=true;composing=false;canvas.focus({preventScroll:true});
@@ -127,6 +127,7 @@ const netGame=(()=>{
       const seat=tour.seats.indexOf(q.ID),vehicle=seat>=0?tour:bikes.find(m=>m.owner===q.ID);
       const riding=!!vehicle,a=actors.get(q.ID)||add(q,riding),s=a.state,b=a.b;
       a.q=q;
+      if(a.mine)Object.assign(p,{toys:q.Toys,prizes:q.Prizes,baskets:q.Baskets,meal:q.Meal/100});
       if(s.riding!==riding||s.vehicle&&vehicle&&s.vehicle!==vehicle){
         if(a.mine)touchHUD.release();
         b.step.set(s.x,s.ground,s.z);b.startYaw=s.angle;b.follow=true;s.riding=riding;
@@ -189,9 +190,10 @@ const netGame=(()=>{
     }
   }
   function step(t,dt,yaw){
-    if(!world){animatePlayer(p,t,dt);foley.update(p,yaw,p.door);return;}
+    if(!world){neighborhood.update(t,null,0);animatePlayer(p,t,dt);foley.update(p,yaw,p.door);return;}
     input();
     const w=world,k=1-Math.exp(-dt*33),now=w.Tick*.01+clamp((performance.now()-receipt)/1000,0,.08);
+    neighborhood.update(now,w,me);
     p.door=lerp(p.door,w.Door,k);if(abs(p.door-w.Door)<.001)p.door=w.Door;doorPosition();
     vehicles(w,dt,k);
     for(const a of actors.values()){

@@ -16,6 +16,10 @@ type player struct {
 	Can, Basket, Paid                      bool
 	Chat                                   string `json:",omitempty"`
 	Until                                  int64  `json:",omitempty"`
+	Prizes                                 int    `json:",omitempty"`
+	Baskets                                int    `json:",omitempty"`
+	Toys                                   int    `json:",omitempty"`
+	Meal                                   int64  `json:",omitempty"`
 	keys                                   int
 	stick                                  *stickInput
 	facing, yaw, vx, vz                    float64
@@ -33,7 +37,8 @@ type world struct {
 	Umbrella               int
 	Open, Ready, Threshold bool
 	Door, Vend, Till       float64
-	Sounds                 []sound `json:",omitempty"`
+	Sounds                 []sound                `json:",omitempty"`
+	Street                 map[string]streetEvent `json:",omitempty"`
 	nextID                 int
 }
 type command struct {
@@ -41,6 +46,7 @@ type command struct {
 	Keys, Vehicle            int
 	Yaw                      float64
 	Stick                    *stickInput `json:",omitempty"`
+	Tick                     int64
 }
 
 // Screen-relative axes, positive right and down. Never trust client magnitude.
@@ -144,6 +150,7 @@ func (w *world) inDoor() bool {
 }
 func (w *world) step() {
 	w.Tick++
+	w.stepStreet()
 	if !w.Open && w.Door > 0 && w.inDoor() {
 		w.Open = true
 		w.sound("jam", doorX, doorZ)
@@ -223,6 +230,9 @@ func (w *world) apply(p *player, m command) string {
 		p.Until = w.Tick + 650
 		p.chatAfter = w.Tick + 55
 	case "use":
+		if _, ok := district.Targets[m.Target]; ok {
+			return w.playStreet(p, m)
+		}
 		return w.useVehicle(p, m.Target, m.Vehicle)
 	}
 	return ""

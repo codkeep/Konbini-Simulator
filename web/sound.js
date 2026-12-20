@@ -59,7 +59,21 @@ const foley=(()=>{
   function play(kind,x=listenerX,z=listenerZ){
     if(!ctx||muted)return;
     const o=field(x,z),r=.91+.16*Math.random();
+    if(kind.startsWith('note')||kind==='record'){
+      const hz=[392,494,587,740,659,494,440,330][Number(kind.slice(4))||0];
+      ringOut(o,hz,.134,.75);pulse(o,hz/2,hz/2,.46,.069,.06,'triangle');return;
+    }
     switch(kind){
+      case 'hoop':pulse(o,209,57,.26,.19);rustle(o,1030,470,.19,.15);break;
+      case 'win':for(const [i,f] of [659,830,988,1318].entries())ringOut(o,f,.109,.43,i*.085);break;
+      case 'miss':pulse(o,319,142,.33,.148,0,'triangle');pulse(o,181,58,.22,.111,.29);break;
+      case 'claw':pulse(o,275,491,.62,.062,0,'triangle');pulse(o,492,272,.58,.062,.69,'triangle');break;
+      case 'capsule':for(let i=0;i<5;i++)pulse(o,400+i*25,107,.088,.14,.067*i);ringOut(o,1047,.081,.5,.48);break;
+      case 'feed':for(let i=0;i<6;i++)rustle(o,3260,640,.21,.155,.153*i);break;
+      case 'wish':ringOut(o,1014,.22,2.3);ringOut(o,1328,.135,2,.277);break;
+      case 'ramen':rustle(o,1550,430,.658,.19);ringOut(o,986,.08,.48,.607);break;
+      case 'fireworks':pulse(o,390,1422,.85,.074);break;
+      case 'boom':pulse(o,138,38,.82,.31);rustle(o,1646,104,1.22,.56);break;
       case 'road':case 'mat':case 'tile':case 'stone':{
         let wet=kind==='road',hard=kind==='tile',soft=kind==='mat';
         pulse(o,(hard?236:153)*r,61,.121,soft?.056:.118);

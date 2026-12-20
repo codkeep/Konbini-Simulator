@@ -20,6 +20,10 @@ for(const [x,z,w,d,a]of [
 for(const r of racks)obstacle(r.x,r.z,r.width,.442,r.rot);
 for(const args of [[-6.281,1.044,.323],[-6.636,.376,.21],[2.782,1.093,.373],[2.981,.421,.255],[3.827,2.066,.19],[3.846,-2.028,.098],
   [3.92,-3.73,.118],[3.72,-4.893,.171],[-6.482,-5.855,.173],[3.14,-4.121,.179],[-5.45,2.488,.179]])post(...args);
+for(const item of [...Object.values(district.places),...district.fixtures])obstacle(...item);
+for(const [x,z,r] of district.trees)post(x,z,.57*r);
+for(const [x,z] of district.lanterns)post(x,z,.15);
+for(const [x,z] of district.gate)post(x,z,.22);
 const collisionTree=new Octree().fromGraphNode(worldGeometry);
 const doorBoxes=[new T.Box3(),new T.Box3()],nearest=v();
 function doorPosition(){
@@ -34,6 +38,7 @@ doorPosition();
 const keys=new Set();
 const bikeTarget=bikes[0];
 const targets=[
+  ...Object.entries(district.targets).map(([id,[x,z,reach]])=>({id,x,z,reach})),
   {id:'door',x:entryX,z:entryZ,reach:1.52},
   {id:'umbrella',x:-2.79,z:.98,reach:1.08},
   {id:'machine',x:-5.07,z:1.33,reach:1.2},
@@ -94,7 +99,8 @@ function interact(){
   }
 }
 function floorAt(x,z){
-  if(x>=curbX||z>=curbZ||z< -5.47)return 0;
+  if(onPavement(x,z))return z>8.68&&z<13.91&&x< -3.975&&x> -12.525?.168:H+.012;
+  if(x< -7||x>=curbX||z>=curbZ||z< -5.47)return 0;
   if(x>-5.73&&x<2.538&&z>=-5.272&&z<.404)return .202;
   if(abs(x-entryX)<1.018&&z<.56&&z>=.403)return .217;
   if(abs(x-entryX)<.947&&z>.548&&z<1.423)return .185;

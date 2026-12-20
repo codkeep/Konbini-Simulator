@@ -50,13 +50,13 @@ function lightBlur(){
 }
 const roofCut={value:0};
 function rainfield(ripples){
-  const total=ripples?830:1650;
+  const total=ripples?2810:5640;
   const g=new T.InstancedBufferGeometry();g.copy(plane);g.instanceCount=total;
   const a=[];
   for(let i=0;i<total;i++){
-    const x=rnd(-6.94,6.94),z=rnd(-6.94,6.94);
-    let y=.018;
-    if(x<4.12&&z<3.05&&z>-5.47)y=.166;
+    const x=rnd(-13.92,13.92),z=rnd(-13.92,13.92);
+    let y=onPavement(x,z)||x>=-7&&x<4.12&&z<3.05&&z>-5.47?.166:.018;
+    if(x>9.87&&x<13.09&&z>1.2&&z<5.9)y=.268;
     if(x>-6.091&&x<2.915&&z<1.38&&z>-5.427)y=4.017;
     a.push(x,y,z,rnd());
   }

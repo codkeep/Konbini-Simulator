@@ -2,6 +2,7 @@ FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 COPY vendor/ vendor/
+COPY web/district.json web/
 COPY *.go index.html ./
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off
 RUN go test -mod=vendor -count=1 ./...

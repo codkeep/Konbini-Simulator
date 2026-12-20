@@ -56,7 +56,7 @@ const aperture=`uniform vec4 cover;
   if(k>.976)return;
   vec3 e=pt-cameraPosition-ray*k;
   float d=length(vec3(e.x,e.y*.53,e.z));
-  float r=(.39+.38*clamp(k,0.,1.))*cover.w;
+  float r=(.39+.38*clamp(k,0.,1.)+.85*(1.-smoothstep(.04,.28,k)))*cover.w;
   if(d>r)return;
   float h=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   if(h>smoothstep(r*.78,r,d))discard;
@@ -89,6 +89,11 @@ void main(){
  float blue=spot(vec3(-6.,2.,2.6),vec3(.58,.55,.65));
  vec3 lampC=vec3(.67,.31,.08)*lamp+vec3(.4,.21,.045)*back+vec3(.08,.31,.41)*blue;
  vec3 wash=vec3(.45,.227,.078)*awning+vec3(.31,.164,.044)*side+vec3(.087,.192,.28)*vending;
+ wash+=spot(vec3(5.15,1.6,-10.31),vec3(.302,.46,.59))*vec3(.54,.19,.46)
+     +spot(vec3(-2.,1.87,-10.6),vec3(.32,.45,.54))*vec3(.71,.36,.11)
+     +spot(vec3(-11.6,1.58,0.),vec3(.65,.49,.32))*vec3(.31,.43,.31)
+     +spot(vec3(11.,1.7,-4.1),vec3(.45,.37,.41))*vec3(.49,.22,.076)
+     +spot(vec3(1.65,2.,11.6),vec3(.21,.52,.44))*vec3(.35,.26,.135);
  float indoor=step(-5.13,wp.z)*step(wp.z,.31)*step(-5.649,wp.x)*step(wp.x,2.411)*step(wp.y,3.01);
  vec3 cLit=c.rgb*(sky+wash+lampC)+.037*(wash+lampC);
  vec3 warm=c.rgb*vec3(.94,.842,.70)*(.855+.16*n.y+.078*n.z+.068*n.x)+vec3(.059,.036,.017);

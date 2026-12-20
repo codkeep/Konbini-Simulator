@@ -12,7 +12,8 @@ const imports = {
 };
 const online=true;
 const modules=['scene','print','ground','shop','street',...(online?['fleet']:[]),'garden','weather','actor','sound','play','ride','prompt',...(online?['online','touch']:[]),'viewer'];
-const app = (online?'':'const netGame=null;\n')+modules.map(s=>text(s+'.js')).join('\n');
+modules.splice(modules.indexOf('weather'),0,'district');
+const app = 'const district='+JSON.stringify(JSON.parse(text('district.json')))+';\n'+modules.map(s=>text(s+'.js')).join('\n');
 let lobby='';
 if(online){
   const dir=path.resolve('node_modules/lucide');
