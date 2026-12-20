@@ -13,13 +13,28 @@ const scene=new T.Scene(), island=new T.Group(), foundation=new T.Group(), weath
 scene.add(island,foundation,weather);
 const movie={value:0},summer={value:0};
 const sunlight={value:v(.74,.31,.62).normalize()};
-const daylightUniforms={sunlight,summer,solarTime:movie};
+// Weather (summer) stays local to the coast. Lighting follows room time everywhere.
+const sunPower={value:0},twilight={value:0},lampsOn={value:1},lampSprites=[];
+const daylightUniforms={sunlight,summer,solarTime:movie,sunPower,twilight,lampsOn};
+function updateDaylight(seconds){
+  // Two days per 15-minute wave. Midnight is halfway through its 120-second window.
+  const period=450,angle=TAU*((seconds-60)%period)/period,arcHeight=-cos(angle);
+  const sun=sunlight.value.set(sin(angle),.12+.68*arcHeight,-.73*arcHeight).normalize();
+  const smooth=T.MathUtils.smoothstep;
+  sunPower.value=smooth(sun.y,-.19,.27);
+  twilight.value=smooth(sun.y,-.26,.015)*(1-smooth(sun.y,.015,.38));
+  const lights=1-smooth(sun.y,-.11,.14);
+  if(lights!==lampsOn.value){
+    lampsOn.value=lights;
+    for(const {material,power} of lampSprites)material.opacity=power*(.16+.84*lights);
+  }
+}
 // The same moving breaks in the clouds light the town, shore and water.
 const daylightShader=`
  uniform vec3 sunlight;
- uniform float summer,solarTime;
+ uniform float summer,solarTime,sunPower,twilight,lampsOn;
  float cloudLight(vec3 p){
-   vec2 q=(p.xz-p.y*sunlight.xz/sunlight.y)*.078+solarTime*vec2(.049,-.025);
+   vec2 q=(p.xz-p.y*sunlight.xz/max(.22,sunlight.y))*.078+solarTime*vec2(.049,-.025);
    float field=sin(q.x+sin(q.y*.78))+.68*cos(q.y*1.63-.37*q.x)+.27*sin(q.x*2.48+q.y);
    return smoothstep(-1.36,.74,field);
  }
@@ -31,7 +46,9 @@ const daylightShader=`
    float air=mist*(1.-smoothstep(46.,216.,abs(cameraPosition.y)));
    float sunward=pow(max(0.,dot(ray/range,sunlight)),6.);
    vec3 haze=mix(vec3(.63,.789,.97),vec3(.81,.878,.956),low);
-   return mix(color,mix(haze,vec3(1.,.828,.725),sunward*.81),air*.8*summer);
+   haze=mix(vec3(.119,.181,.324),haze,sunPower);
+   haze=mix(haze,vec3(.92,.49,.426),twilight*(.33+.52*sunward));
+   return mix(color,mix(haze,vec3(1.,.828,.725),sunward*.81*sunPower),air*(.49+.31*sunPower));
  }
  vec3 summerPaint(vec3 base,vec3 pt,vec3 n,vec3 eye){
    float light=dot(n,sunlight),clear=cloudLight(pt);
@@ -46,7 +63,7 @@ const daylightShader=`
    vec3 edge=mix(vec3(.05,.103,.154),vec3(.40,.292,.143),facing);
    c+=edge*rim*(.68+.32*clear)*smoothstep(-.78,.05,n.y);
    c+=vec3(.16,.122,.075)*glancing*(.46+.54*clear);
-   return c;
+   return c*mix(vec3(1.),vec3(1.14,.82,.72),twilight);
  }`;
 const flashLights={value:[new T.Vector4(),new T.Vector4()]};
 const flashShader=`uniform vec4 flashLights[2];
@@ -160,9 +177,10 @@ void main(){
    cLit+=vec3(.12,.19,.208)*spot(vec3(-1.3,.15,1.96),vec3(1.51,1.,2.17));
    cLit+=vec3(.31,.133,.028)*spot(vec3(3.8,.15,1.96),vec3(1.18,1.,1.1));
  }
- if(summer>.001)cLit=mix(cLit,summerPaint(c.rgb,wp,n,eye)+.18*(wash+lampC),summer);
- vec3 color=mix(cLit,c.rgb,paint.w);
- if(summer>.001)color=skyWash(color,wp);
+ float direct=sunPower*mix(.79,1.,summer)*(1.-indoor);
+ if(direct>.001)cLit=mix(cLit,summerPaint(c.rgb,wp,n,eye)+.18*(wash+lampC),direct);
+ vec3 color=mix(cLit,c.rgb*mix(.83,1.,max(lampsOn,indoor)),paint.w);
+ color=skyWash(color,wp);
  gl_FragColor=vec4(color+flashAt(wp,n),c.a);
 }`;
 function enamel(map,alpha=1){
@@ -245,5 +263,6 @@ const shadow=(x,y,z,w,d,a=.62,rot=0)=>tile(x,y+.004,z,w,d,aoTex,rot,a);
 const hazeTex=softInk('255,255,255',[[0,.95],[.09,.64],[.28,.30],[.56,.095],[.8,.026],[1,0]]);
 function glow(x,y,z,w,h,color,power=.35){
   const obj=new T.Sprite(new T.SpriteMaterial({map:hazeTex,blending:T.AdditiveBlending,color:new T.Color(color).convertLinearToSRGB(),opacity:power,transparent:true,depthWrite:false}));
+  lampSprites.push({material:obj.material,power});
   obj.position.copy(gp(x,y,z));obj.scale.set(w,h,1);obj.renderOrder=4;assembly.add(obj);
 }

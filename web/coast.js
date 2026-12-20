@@ -100,16 +100,24 @@ const seaside=(()=>{
   capes.premultiplyAlpha=true;
   const horizon=new T.Mesh(plane,new T.ShaderMaterial({
     depthWrite:false,depthTest:false,
-    uniforms:{clouds:{value:clouds},capes:{value:capes},grain:{value:noise},time:movie,summer,sunlight},
+    uniforms:{clouds:{value:clouds},capes:{value:capes},grain:{value:noise},time:movie,summer,sunlight,sunPower,twilight,moonLight},
     vertexShader:`varying vec3 ray;
       void main(){vec2 p=position.xy*2.;gl_Position=vec4(p,1.,1.);
         ray=vec3((p+projectionMatrix[2].xy)/vec2(projectionMatrix[0].x,projectionMatrix[1].y),-1.)*mat3(viewMatrix);}`,
-    fragmentShader:`varying vec3 ray;uniform sampler2D clouds,capes,grain;uniform float time,summer;uniform vec3 sunlight;
+    fragmentShader:`varying vec3 ray;uniform sampler2D clouds,capes,grain;uniform float time,summer,sunPower,twilight,moonLight;uniform vec3 sunlight;
       // Across atan's wrap, use the short angular distance for mip selection.
       vec4 panorama(sampler2D image,vec2 uv){
         vec2 dx=dFdx(uv),dy=dFdy(uv);
         dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
         return textureGrad(image,uv,dx,dy);
+      }
+      // Project onto a disc so stars do not drift with clouds or split at the panorama seam.
+      float stars(vec3 d){
+        vec2 cell=d.xz*(81./(1.+max(0.,d.y)));
+        vec3 seed=textureLod(grain,(floor(cell)+.5)/512.,0.).rgb;
+        float r=length(fract(cell)-(.17+.66*seed.xy));
+        float aa=max(.012,fwidth(r));
+        return smoothstep(.936,1.,seed.z)*(1.-smoothstep(.013,.033+aa,r))*min(1.,.069/aa);
       }
       void main(){
         vec3 d=normalize(ray);float u=atan(d.x,d.z)*.15915494+.5;
@@ -118,6 +126,12 @@ const seaside=(()=>{
         uv+=n*vec2(.00062,.0024);
         vec3 c=panorama(clouds,uv).rgb;
         c=mix(c,vec3(.135,.36,.69),smoothstep(1.05,1.48,y));
+        float cloud=smoothstep(.37,.97,c.r),height=smoothstep(-.06,.74,d.y);
+        vec3 night=mix(vec3(.167,.243,.406),vec3(.027,.049,.143),height);
+        night+=cloud*vec3(.091,.107,.155)*(.32+.68*height);
+        night=mix(night,night*vec3(1.36,.48,.54)+vec3(.105,.012,.024),moonLight);
+        night+=vec3(.71,.84,1.)*stars(d)*smoothstep(.05,.28,d.y)*(1.-cloud)*(.42+.58*summer);
+        night+=vec3(.14,.21,.31)*pow(max(0.,dot(d,-sunlight)),28.)*(1.-moonLight);
         float sun=clamp(dot(d,sunlight),0.,1.);
         float facing=dot(vec2(d.z,-d.x),sunlight.xz);
         vec3 sunward=panorama(clouds,uv+vec2(.0014*facing,.0045*(sunlight.y-d.y))).rgb;
@@ -128,13 +142,20 @@ const seaside=(()=>{
         float radius=length(d-sunlight);
         float core=1.-smoothstep(.030,.031+fwidth(radius),radius);
         c+=vec3(.157,.097,.045)*exp(-radius*11.);
-        c=mix(c,vec3(1.,.991,.876),core);
+        c=mix(vec3(.52,.63,.76)+c*.25,c,.36+.64*summer);
+        c=mix(night,c,sunPower);
+        float amber=twilight*(.36+.64*pow(sun,3.));
+        vec3 dusk=mix(vec3(1.,.50,.31),vec3(.38,.31,.61),height);
+        c=mix(c,dusk+cloud*vec3(.18,.145,.13),amber*(1.-.72*height));
+        c=mix(c,vec3(1.,.991,.876),core*smoothstep(-.035,.055,sunlight.y)*(.41+.59*summer));
         float elevation=y+cameraPosition.y/760.;
         vec4 coast=panorama(capes,vec2(u,clamp(elevation*2.95,0.,1.)));
         vec3 veiled=mix(coast.rgb/max(coast.a,.001),vec3(.816,.845,.967),.09+.28*exp(-max(0.,elevation)*28.));
         veiled=mix(veiled,vec3(1.,.756,.678),.28*pow(sun,9.));
+        veiled*=mix(vec3(.15,.22,.36),vec3(1.),sunPower);
+        veiled+=amber*vec3(.16,.054,.019);
         c=mix(c,veiled,coast.a*step(0.,elevation)*(1.-smoothstep(45.,140.,abs(cameraPosition.y))));
-        gl_FragColor=vec4(c*summer,summer);
+        gl_FragColor=vec4(c,1.);
       }`
   }));
   horizon.frustumCulled=false;horizon.renderOrder=-100;scene.add(horizon);
@@ -156,14 +177,14 @@ const seaside=(()=>{
   const sea=new T.Mesh(plane,new T.ShaderMaterial({
     uniforms:{grain:{value:noise},time:movie,ref:{value:reflectRT.texture},texMat:mirrorProj,
       span:{value:new T.Vector4(center.x,center.y,axis.x,axis.y)},bend:{value:bend},
-      ...daylightUniforms,edges:{value:edges},extent:{value:half}},
+      ...daylightUniforms,moonLight,edges:{value:edges},extent:{value:half}},
     vertexShader:`varying vec3 wp;varying vec4 clipCoord;uniform mat4 texMat;
       void main(){
         vec4 world=modelMatrix*vec4(position,1.);wp=world.xyz;clipCoord=texMat*world;
         gl_Position=projectionMatrix*viewMatrix*world;
       }`,
     fragmentShader:`varying vec4 clipCoord;varying vec3 wp;
-      uniform sampler2D grain,ref;uniform float time,extent,bend;uniform vec4 span;
+      uniform sampler2D grain,ref;uniform float time,extent,bend,moonLight;uniform vec4 span;
       ${daylightShader}
       uniform vec4 edges[${edges.length}];
       vec3 brush(vec2 p){return texture2D(grain,p/512.).rgb-.5;}
@@ -211,7 +232,10 @@ const seaside=(()=>{
         float nearBay=(1.-outer)*smoothstep(0.,3.6,d);
         float refl=(.105+.18*fresnel+.36*nearBay)*smoothstep(-.24,1.3,d);
         vec3 water=mix(depth,reflection,refl);
-        float sun=pow(max(0.,dot(view.xz/max(.001,length(view.xz)),normalize(sunlight.xz))),21.);
+        vec2 sight=view.xz/max(.001,length(view.xz));
+        float bearing=dot(sight,normalize(sunlight.xz));
+        float sun=pow(max(0.,bearing),21.)*sunPower;
+        float moon=pow(max(0.,-bearing),32.)*smoothstep(.015,.18,-sunlight.y);
         float exposure=cloudLight(wp);
         // The water underneath the viaduct holds its cool shadow even in full sun.
         float bridgeU=dot(p-span.xy,vec2(span.w,-span.z));
@@ -243,7 +267,14 @@ const seaside=(()=>{
         float horizon=smoothstep(100.,930.,dist);
         color=mix(color,mix(vec3(.413,.687,.861),vec3(.937,.773,.728),sun*.45),horizon*.8);
         color=mix(color,vec3(.86,.855,.837),smoothstep(1120.,2290.,dist));
-        gl_FragColor=vec4(mix(color*vec3(.18,.27,.43),color,summer),1.);
+        // Let the moon trace a cool, broken path over the waves without dimming reflected windows.
+        vec3 night=color*vec3(.17,.263,.44)+reflection*refl*.49;
+        float silver=moon*exp(-3.6*abs(view.y-sunlight.y))*(1.-shelter);
+        vec3 moonTint=mix(vec3(.46,.68,.94),vec3(1.,.42,.23),moonLight);
+        night+=moonTint*silver*(.13+.87*glint)*smoothstep(0.,3.,d);
+        color=mix(night,color,sunPower);
+        color+=vec3(.42,.134,.035)*twilight*(.22+sun)*(.24+.65*fresnel+glint);
+        gl_FragColor=vec4(color,1.);
       }`
   }));
   sea.rotation.x=-PI/2;sea.position.y=waterLevel;sea.scale.set(6300,6300,1);sea.renderOrder=.5;foundation.add(sea);
@@ -288,7 +319,7 @@ const seaside=(()=>{
     const was=summer.value;
     summer.value=overview||abs(was-target)<.001?target:was+(target-was)*(1-Math.exp(-dt*4));
     if(was!==summer.value)dirty=true;
-    horizon.visible=summer.value>.001;
+    horizon.visible=netGame.live||summer.value>.001;
     let dist=Infinity;
     for(const {x,y:z,z:dx,w:dz} of edges){
       const f=clamp(((p.x-x)*dx+(p.z-z)*dz)/(dx*dx+dz*dz),0,1);

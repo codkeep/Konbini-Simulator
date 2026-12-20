@@ -4,13 +4,13 @@ const hordeView=(()=>{
   const moonMap=tex(512,512,(ctx,w,h)=>{
     ctx.translate(w/2,h/2);
     const corona=ctx.createRadialGradient(0,0,123,0,0,254);
-    corona.addColorStop(0,'#ff724f9c');corona.addColorStop(.42,'#ff665433');corona.addColorStop(1,'#eb583800');
+    corona.addColorStop(0,'#fff8ef9c');corona.addColorStop(.42,'#f4f7ff33');corona.addColorStop(1,'#e7eeff00');
     ctx.fillStyle=corona;ctx.fillRect(-256,-256,512,512);
-    disc(ctx,0,0,125,'#ffe4b8');disc(ctx,-3,2,122,'#ffb181');
-    for(const [x,y,r] of [[35,-47,47],[67,-8,27],[-27,60,42],[-65,33,19],[-59,-46,23],[19,85,12],[32,11,14]])disc(ctx,x,y,r,'#d0695940');
+    disc(ctx,0,0,125,'#ffffff');disc(ctx,-3,2,122,'#fbf6eb');
+    for(const [x,y,r] of [[35,-47,47],[67,-8,27],[-27,60,42],[-65,33,19],[-59,-46,23],[19,85,12],[32,11,14]])disc(ctx,x,y,r,'#6a789840');
   });
   const moon=new T.Sprite(new T.SpriteMaterial({map:moonMap,transparent:true,depthWrite:false,fog:false}));
-  moon.visible=false;moon.scale.setScalar(178);scene.add(moon);
+  moon.visible=false;scene.add(moon);
   const actors=new Map(),rigs=new Map(),draws=[];
   let nextGroan=0;
   const hud=document.createElement('div');hud.id='moon-status';hud.hidden=true;
@@ -46,7 +46,8 @@ const hordeView=(()=>{
             color*=mix(shade,vec3(1.),paint.a);
           #endif
           color+=rim*mix(vec3(.086,.17,.19),vec3(.43,.09,.075),moonLight)*max(.0,norm.y+.45);
-          if(summer>.001)color=skyWash(mix(color,summerPaint(color,wp,norm,view),summer*.63),wp);
+          if(sunPower>.001)color=mix(color,summerPaint(color,wp,norm,view),sunPower*mix(.42,.63,summer));
+          color=skyWash(color,wp);
           color*=mix(vec3(1.),vec3(1.23,.82,.85),moonLight);
           gl_FragColor=vec4(mix(color,vec3(1.,.84,.72),hit*.76),1.);
         }`
@@ -124,6 +125,7 @@ const hordeView=(()=>{
     }
   }
   function clear(){
+    updateDaylight(0);
     for(const mesh of draws){mesh.count=0;mesh.visible=false;}
     nextGroan=0;
     actors.clear();hud.hidden=true;moon.visible=false;moonLight.value=0;document.body.classList.remove('full-moon');
@@ -134,8 +136,14 @@ const hordeView=(()=>{
     const blend=1-Math.exp(-18*Math.max(0,Math.min(dt||.016,.1))),seen=new Set();
     let caller=null,nearest=17**2;
     moonLight.value+=(Number(!!w.FullMoon)-moonLight.value)*(1-Math.exp(-dt*1.6));
-    moon.visible=!overview&&moonLight.value>.002;
-    moon.material.opacity=moonLight.value;moon.position.set(p.x+132,152,p.z-530);
+    // `time` is the same interpolated server Tick used by the train and actors.
+    updateDaylight(time);
+    const blood=moonLight.value;
+    moon.material.opacity=T.MathUtils.smoothstep(-sunlight.value.y,.025,.19);
+    moon.visible=!overview&&moon.material.opacity>.002;
+    moon.material.color.setRGB(.88+.12*blood,.96-.25*blood,1-.49*blood);
+    moon.scale.setScalar(88+90*blood);
+    moon.position.set(p.x,p.ground+1.5,p.z).addScaledVector(sunlight.value,-560);
     for(const mesh of draws)mesh.count=0;
     for(const q of w.Zombies||[]){
       if(!q||!Number.isFinite(q.X)||!Number.isFinite(q.Z))continue;

@@ -43,7 +43,7 @@ function blossomLight(motion){
         vec3 pink=mix(vec3(.73,.56,.83),vec3(1.15,1.04,.98),high);
         float edge=1.-smoothstep(.0,.52,abs(dot(normalize(cameraPosition-wp),facing.xyz)));
         pink+=vec3(.21,.19,.086)*edge*smoothstep(-.46,.48,sun);
-        tint=skyWash(pink*mix(vec3(.48,.46,.71),vec3(.88+.12*light),summer),wp);
+        tint=skyWash(pink*mix(vec3(.48,.46,.71),vec3(.88+.12*light),sunPower*mix(.72,1.,summer)),wp);
         gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
       }`,
     fragmentShader:`uniform sampler2D flowers;varying vec2 st;varying vec3 wp,tint;${aperture}
@@ -89,10 +89,10 @@ const seaBreeze=(()=>{
   const seaAir={value:0},cabin={value:0},motion={value:1};
   blossomLight(motion);
   const mat=new T.ShaderMaterial({
-    uniforms:{summer,solarTime:movie,sunlight,seaAir,cabin,motion,screen},
+    uniforms:{summer,solarTime:movie,sunlight,sunPower,seaAir,cabin,motion,screen},
     transparent:true,depthWrite:false,forceSinglePass:true,side:T.DoubleSide,
     vertexShader:`attribute vec4 origin,params;
-      uniform float solarTime,summer,seaAir,cabin,motion;uniform vec3 sunlight;uniform vec2 screen;
+      uniform float solarTime,summer,sunPower,seaAir,cabin,motion;uniform vec3 sunlight;uniform vec2 screen;
       varying vec2 coord;varying vec3 tint;varying float family,alpha;
       void main(){
         vec3 p=origin.xyz;float kind=origin.w;
@@ -151,6 +151,7 @@ const seaBreeze=(()=>{
         }
         eye.xy+=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*(q*extent*size);
         gl_Position=projectionMatrix*eye;
+        tint*=mix(vec3(.56,.69,.92),vec3(1.),sunPower);
         coord=q;family=kind;alpha=opacity*motion;
       }`,
     fragmentShader:`varying vec2 coord;varying vec3 tint;varying float family,alpha;

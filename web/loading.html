@@ -1,0 +1,96 @@
+<div id="journey" lang="zh-CN" data-phase="boot">
+  <svg class="journey-coast" aria-hidden="true" viewBox="0 0 1440 900" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="j-sky" x2="0" y2="1">
+        <stop stop-color="#13335b"/><stop offset=".42" stop-color="#427dab"/><stop offset=".68" stop-color="#a1afcb"/>
+        <stop offset=".87" stop-color="#ffb398"/><stop offset="1" stop-color="#ffe29d"/>
+      </linearGradient>
+      <linearGradient id="j-sea" x2="0" y2="1">
+        <stop stop-color="#e9ac9d"/><stop offset=".09" stop-color="#849fbb"/><stop offset=".32" stop-color="#367992"/>
+        <stop offset=".62" stop-color="#134660"/><stop offset="1" stop-color="#081f37"/>
+      </linearGradient>
+      <linearGradient id="j-cloud" x2="0" y2="1">
+        <stop stop-color="#ffe6c6"/><stop offset=".25" stop-color="#ffbdaf"/><stop offset="1" stop-color="#9d94bb"/>
+      </linearGradient>
+      <radialGradient id="j-halo">
+        <stop stop-color="#fff3b6"/><stop offset=".4" stop-color="#ffd19b" stop-opacity=".72"/><stop offset="1" stop-color="#ffbd93" stop-opacity="0"/>
+      </radialGradient>
+      <g id="j-star" fill="#fff9d4"><path d="M0-7 1-1 6 0 1 1 0 7-1 1-6 0-1-1Z"/></g>
+      <path id="j-cloudbank" d="M0 0Q12-19 34-16Q38-51 79-49C85-91 129-100 154-87C173-161 270-158 280-96Q322-93 324-60Q370-63 382-33Q406-45 420-21Q449-23 462-4Z"/>
+      <pattern id="j-bridge" patternUnits="userSpaceOnUse" width="124" height="164" y="464">
+        <path d="M20 73H45L42 122H24Z" fill="#334461"/><path d="M39 73H45L42 122H38Z" fill="#bc827f"/>
+        <path d="M16 74H49V81L44 84H21L16 81Z" fill="#263551"/>
+        <path d="M23 122H43L46 130H35L43 134H20L27 130H18ZM22 138H46L23 140ZM16 144H33L42 147H20Z" fill="#304566" opacity=".55"/>
+        <path d="M32 70V12M26 16H47M32 28L46 16" fill="none" stroke="#263652" stroke-width="2"/>
+        <path d="M-1 25Q16 24 32 20Q76 31 125 25M-1 31H125M32 19V32M94 27V31" fill="none" stroke="#354461" stroke-width="1.2"/>
+      </pattern>
+      <pattern id="j-town" patternUnits="userSpaceOnUse" width="89" height="55">
+        <path fill="#3a5476" d="M0 55V28H17V19H34V7H42V4H47V7H51V36H58V24H68V30H89V55Z"/>
+        <path stroke="#ffe0a2" stroke-width="2" stroke-dasharray="3 4 2 3 4 5" d="M2 35H25M36 11H49M38 18H47M21 24H31M74 39H89M60 30H67"/>
+      </pattern>
+      <g id="j-car">
+        <rect x="2" y="2" width="119" height="25" rx="4" fill="#14334a"/>
+        <path d="M6 3L10 0H112L117 3M14 0V-3H33V0M87 0V-3H103V0" fill="#47586a"/>
+        <rect x="4" y="4" width="115" height="18" rx="2" fill="#ffdda0"/>
+        <path d="M4 16H119V23H4Z" fill="#12736a"/>
+        <path d="M5 11H118" stroke="#435564" stroke-width="8" stroke-dasharray="6 3 8 2 8 2"/>
+        <path d="M6 10H118" stroke="#fff7bd" stroke-width="5" stroke-dasharray="5 4 7 3 7 3"/>
+        <path d="M12 5V23H20V5ZM99 5V23H107V5Z" fill="#245462" stroke="#bdb493"/>
+        <path d="M14 11H18M101 11H105" stroke="#ffd885" stroke-width="6"/>
+        <path d="M0 22H124M14 27H32M88 27H106" stroke="#182b44" stroke-width="3"/>
+      </g>
+      <g id="j-pole" fill="#112b43" stroke="#112b43">
+        <path d="M-5 0H5L9 532H-9Z"/><path d="M-49 32H50M-34 57H36M-41 16V31M-19 16V31M29 16V31M44 16V31" stroke-width="5"/>
+        <path d="M-43 33L0 60 43 33M-30 58L0 81 32 58" stroke-width="3" fill="none"/>
+        <rect x="8" y="82" width="23" height="44" rx="4"/>
+      </g>
+    </defs>
+    <path fill="url(#j-sky)" d="M0 0H1440V585H0Z"/>
+    <g fill="#fffce7">
+      <use href="#j-star" x="280" y="172"/><use href="#j-star" x="1002" y="100"/><use href="#j-star" x="553" y="284"/><use href="#j-star" x="903" y="243"/>
+      <path stroke="#fff" stroke-width="2" stroke-linecap="round" d="M103 88h.1M370 245h.1M512 165h.1M1093 172h.1M1202 287h.1M770 88h.1M615 102h.1M862 128h.1M657 319h.1"/>
+      <path d="M1080 130L895 216 901 211Z" opacity=".6"/>
+    </g>
+    <ellipse cx="779" cy="489" rx="427" ry="226" fill="url(#j-halo)"/>
+    <circle cx="779" cy="481" r="60" fill="#fffad1"/>
+    <g fill="url(#j-cloud)">
+      <use href="#j-cloudbank" transform="translate(-64 419) scale(1.34 1.44)"/>
+      <use href="#j-cloudbank" transform="translate(214 458) scale(.82 .56)"/>
+      <use href="#j-cloudbank" transform="translate(1555 451) scale(-1.51 1.16)"/>
+      <use href="#j-cloudbank" transform="translate(919 400) scale(.34 .22)"/>
+      <use href="#j-cloudbank" transform="translate(434 358) scale(.41 .19)"/>
+    </g>
+    <path fill="#ffdeaf" d="M420 414L662 406 583 413ZM675 434L623 440 765 435ZM805 444L1150 432 1021 445ZM882 376L1104 358 1013 370ZM324 374L473 373 365 379Z"/>
+    <path fill="#867f9f" d="M0 420L260 475 365 453 532 511 586 503 676 543 807 568 912 524 947 527 1021 490 1085 503 1263 417 1440 434V585H0Z"/>
+    <path fill="#526586" d="M0 450L185 486 229 483 451 556 634 574 727 585H0ZM839 585L1053 549 1192 487 1241 501 1440 455V585Z"/>
+    <path fill="url(#j-town)" d="M0 496H334V540H460V553H589V585H0ZM971 551H1119V514H1440V585H971Z"/>
+    <path fill="url(#j-sea)" d="M0 584H1440V900H0Z"/>
+    <path fill="#ffdfa5" d="M625 584H916L811 590 865 592 717 596 805 598 753 602 664 599 723 594 651 593 731 590ZM675 607L852 603 787 609 717 610ZM742 617L835 613 824 617ZM648 622L762 621 703 625ZM775 630L890 629 796 633ZM712 648L808 644 770 649Z"/>
+    <g stroke="#c2dbea" stroke-width="2" opacity=".52">
+      <path d="M0 601h164m60 12h78m155-10h109m18 39h110m47 20h136m37-57h140m127 25h55m-215 14h106m-449 25h74m-276-31h85m-188 34h92m41 12h33m533 1h124m-64-15h38m97-8h143M281 720h142m-331-4h89m1018 17h114M556 705h61m-99 54h44m356-53h59m-87 45h32"/>
+    </g>
+    <path d="M0 464H1440V628H0Z" fill="url(#j-bridge)"/>
+    <g class="journey-train">
+      <use href="#j-car" x="469" y="501"/><use href="#j-car" x="593" y="501"/><use href="#j-car" x="717" y="501"/><use href="#j-car" x="841" y="501"/>
+      <path stroke="#28354a" fill="none" stroke-width="1.5" d="M638 501l10-6h15l-10 6M760 501l10-6h15l-10 6"/>
+      <path fill="#fff8af" d="M958 518H965V522H958Z"/><path fill="#fc6962" d="M471 518H476V522H471Z"/>
+    </g>
+    <path fill="#172c46" d="M0 529H1440V540H0Z"/><path stroke="#eb9583" stroke-width="2" d="M0 533H1440"/>
+    <path fill="#132d49" d="M0 481L126 514 209 536 321 590 492 635 163 626 0 658ZM1440 455L1391 487 1307 513 1245 554 1105 594 1440 603Z"/>
+    <g fill="none" stroke="#112b43" stroke-width="2.5">
+      <path d="M-8 125Q85 198 174 209Q387 184 553-5M-8 169Q87 228 186 245Q475 200 602-6M-8 178Q97 247 212 245Q497 203 617-6"/>
+    </g>
+    <use href="#j-pole" x="183" y="188"/>
+    <path fill="#0b2239" d="M0 558L165 620 215 658 304 674 411 738 557 777 307 891 0 900ZM1440 616L1358 667 1297 680 1185 755 994 786 1085 900H1440Z"/>
+  </svg>
+  <div class="journey-brand">
+    <strong>月见便利店</strong>
+    <span>TSUKIMI MART</span>
+  </div>
+  <div class="journey-progress">
+    <div class="journey-line" aria-hidden="true"><i></i></div>
+    <div class="journey-label"><span id="journey-status" role="status" aria-live="polite">正在载入游戏资源</span><span id="journey-count">01 / 05</span>
+      <button id="journey-retry" type="button" hidden>{{RefreshCw}}重新加载</button>
+    </div>
+  </div>
+</div>

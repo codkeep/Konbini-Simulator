@@ -19,22 +19,32 @@ modules.splice(modules.indexOf('online'),0,'suburbs','coast','breeze','commuter'
 const district=JSON.parse(text('district.json'));
 district.line=require('./railpath.cjs')(district);
 fs.writeFileSync('line.json',JSON.stringify(district.line)+'\n');
-const app = 'const district='+JSON.stringify(district)+';\n'+modules.map(s=>text(s+'.js')).join('\n');
-let lobby='';
+const stages={scene:'正在搭建便利店',district:'正在铺设街区',suburbs:'正在铺设海岸铁路',online:'正在绘制画面'};
+let step=1;
+const app = 'const district='+JSON.stringify(district)+';\n'+modules.map(s=>{
+  const stage=stages[s]?`await gameLoading.stage(${++step},'${stages[s]}');\n`:'';
+  return stage+text(s+'.js');
+}).join('\n');
+let lobby='',loading=text('loading.html');
 if(online){
   const dir=path.resolve('node_modules/lucide');
   const icons=require(dir);
   const lobbySource=(text('lobby.html')+text('touch.html')).replaceAll('__GAME_VERSION__',gameVersion);
-  lobby=lobbySource.replace(/\{\{(\w+)\}\}/g,(_,key)=>`<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icons[key].map(([tag,props])=>`<${tag} ${Object.entries(props).map(([k,v])=>`${k}="${v}"`).join(' ')}/>`).join('')}</svg>`);
+  const withIcons=source=>source.replace(/\{\{(\w+)\}\}/g,(_,key)=>`<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icons[key].map(([tag,props])=>`<${tag} ${Object.entries(props).map(([k,v])=>`${k}="${v}"`).join(' ')}/>`).join('')}</svg>`);
+  lobby=withIcons(lobbySource);
+  loading=withIcons(loading);
   lobby+=`<!-- ${text(dir+'/LICENSE')} -->`;
 }
 const html = `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>${online?'月见便利店 · 雨夜街角':'月見マート ・ 雨の帰り道'}</title><link rel="icon" href="data:,">
 <style>*{margin:0;padding:0}html,body,canvas{width:100%;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none;user-select:none}body{background:#101630}canvas{display:block;cursor:grab;outline:0}canvas:active{cursor:grabbing}
-${text('prompt.css')}${online?text('lobby.css')+text('touch.css')+text('moon.css'):''}</style>
+${text('loading.css')}</style></head><body>
+${loading}
+<script>${text('loading.js')}</script>
+<style>${text('prompt.css')}${online?text('lobby.css')+text('touch.css')+text('moon.css'):''}</style>
 <!-- ${text(three+'LICENSE')} -->
-<script type="importmap">${JSON.stringify({imports})}</script></head><body>
+<script type="importmap">${JSON.stringify({imports})}</script>
 <canvas tabindex="0" aria-label="雨の夜、街角の月見マート"></canvas>
 <div id="target-pin" aria-hidden="true" hidden></div>
 <div id="reticle" aria-hidden="true" hidden>

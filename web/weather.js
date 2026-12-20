@@ -54,7 +54,7 @@ const shafts=pass(`varying vec2 st;uniform sampler2D glow;uniform vec4 sunFrame;
  }`,{glow:{value:glowB.texture},sunFrame,screen});
 shaftScene.add(shafts);
 const moonLight={value:0};
-const grade=pass(`varying vec2 st;uniform sampler2D feed,bloom,shafts,depth;uniform vec4 sunFrame;uniform vec2 screen;uniform float moonLight,summer;
+const grade=pass(`varying vec2 st;uniform sampler2D feed,bloom,shafts,depth;uniform vec4 sunFrame;uniform vec2 screen;uniform float moonLight,summer,sunPower,twilight,lampsOn;
  void main(){
   vec4 scene=texture2D(feed,st);
   vec2 q=st-.5;q.x*=screen.x/screen.y;
@@ -66,7 +66,7 @@ const grade=pass(`varying vec2 st;uniform sampler2D feed,bloom,shafts,depth;unif
   vec3 c=scene.rgb+bg*(1.-scene.a);
   c+=moonLight*vec3(.095,-.013,.012)*(.32+.68*scene.rgb);
   vec3 halo=texture2D(bloom,st).rgb;
-  c+=halo*.213*(1.-summer);
+  c+=halo*mix(.074,.213,lampsOn)*(1.-summer);
   if(summer>.001){
     float lum=dot(c,vec3(.23,.68,.09));
     float shadow=1.-smoothstep(.04,.63,lum),light=smoothstep(.53,.99,lum);
@@ -74,7 +74,7 @@ const grade=pass(`varying vec2 st;uniform sampler2D feed,bloom,shafts,depth;unif
     pale+=vec3(.035,.009,-.018)*light;
     pale=mix(pale,vec3(lum),.043*light*light);
     // Keep the narrow halo, but gently roll the highlights off on white clouds.
-    pale+=halo*vec3(.177,.153,.139)*(1.-.85*light);
+    pale+=halo*vec3(.177,.153,.139)*(1.-.85*light)*(1.+.45*lampsOn);
     if(sunFrame.z>.001){
       vec2 beam=texture2D(shafts,st).rg;
       float z=texture2D(depth,st).r;
@@ -87,6 +87,9 @@ const grade=pass(`varying vec2 st;uniform sampler2D feed,bloom,shafts,depth;unif
     c=mix(c,pale,summer);
   }
   float l=dot(c,vec3(.213,.706,.081));
+  // Tint the middle values, leaving bright shop signs and gun flashes legible.
+  float tone=smoothstep(.03,.33,l)*(1.-smoothstep(.62,.96,l));
+  c+=tone*(vec3(-.023,-.009,.029)*(1.-sunPower)+vec3(.067,.012,-.024)*twilight);
   c=mix(vec3(l),c,mix(1.135,1.062,summer));
   c=(c-.38)*mix(1.052,1.029,summer)+.38;
   vec3 over=max(vec3(0.),c-.795);
@@ -95,7 +98,7 @@ const grade=pass(`varying vec2 st;uniform sampler2D feed,bloom,shafts,depth;unif
   float n=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   c+=(n-.5)*.010;
   gl_FragColor=vec4(c,1.);
- }`,{feed:{value:buffer.texture},bloom:{value:glowB.texture},shafts:{value:sunMist.texture},depth:{value:buffer.depthTexture},sunFrame,screen,moonLight,summer});
+ }`,{feed:{value:buffer.texture},bloom:{value:glowB.texture},shafts:{value:sunMist.texture},depth:{value:buffer.depthTexture},sunFrame,screen,moonLight,summer,sunPower,twilight,lampsOn});
 const film=new T.Scene();film.add(grade);postScene.add(bloom);
 function lightBlur(){
   const u=bloom.material.uniforms;
@@ -104,11 +107,12 @@ function lightBlur(){
   u.feed.value=glowA.texture;u.threshold.value=0;u.delta.value.set(0,1.05/glowA.height);
   renderer.setRenderTarget(glowB);renderer.render(postScene,screenCam);
   const sun=sunFrame.value;sun.z=0;
-  if(overview||summer.value<.002)return;
+  const strength=T.MathUtils.smoothstep(sunlight.value.y,0,.17)*sunPower.value;
+  if(overview||summer.value<.002||strength<.001)return;
   sunEye.copy(sunlight.value).transformDirection(cam.matrixWorldInverse);
   if(sunEye.z>=-.1)return;
   sunEye.applyMatrix4(cam.projectionMatrix);
-  sun.set(.5+.5*sunEye.x,.5+.5*sunEye.y,clamp((1.39-max(abs(sunEye.x),abs(sunEye.y)))/.39,0,1),cam.near);
+  sun.set(.5+.5*sunEye.x,.5+.5*sunEye.y,strength*clamp((1.39-max(abs(sunEye.x),abs(sunEye.y)))/.39,0,1),cam.near);
   if(sun.z>.001){renderer.setRenderTarget(sunMist);renderer.render(shaftScene,screenCam);}
 }
 const roofCut={value:0};

@@ -433,6 +433,7 @@ function render(now){
   const nearby=overview||netGame?.blocked?null:proximity();
   updatePrompt(nearby);touchHUD.update(nearby);updateReticle();
   netGame?.labels();
-  if(stale){canvas.dataset.ready='1';stale=false;}
+  if(stale){canvas.dataset.ready='1';stale=false;netGame?.ready();}
+  gameLoading.presented();
 }
 resize();requestAnimationFrame(render);

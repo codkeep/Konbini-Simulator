@@ -194,12 +194,12 @@ parts(brollyCanopy,()=>{
   }
 });
 bake();
-const toonOutline=new T.ShaderMaterial({side:T.BackSide,uniforms:{edge:{value:.0039},sunlight,summer},
+const toonOutline=new T.ShaderMaterial({side:T.BackSide,uniforms:{edge:{value:.0039},sunlight,summer,sunPower},
   vertexShader:`uniform float edge;uniform vec3 sunlight;varying float lit;
     void main(){lit=dot(normalize(mat3(modelMatrix)*normal),sunlight);
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position+edge*normalize(normal),1.);}`,
-  fragmentShader:`varying float lit;uniform float summer;
-    void main(){gl_FragColor=vec4(mix(vec3(.087,.079,.157),vec3(1.,.81,.54),summer*smoothstep(.21,.78,lit)),1.);}`});
+  fragmentShader:`varying float lit;uniform float summer,sunPower;
+    void main(){gl_FragColor=vec4(mix(vec3(.087,.079,.157),vec3(1.,.81,.54),sunPower*mix(.35,1.,summer)*smoothstep(.21,.78,lit)),1.);}`});
 const heroShade=`
  varying vec4 paint;varying vec3 wn,wp;varying vec2 st;uniform sampler2D decal;
  ${daylightShader}
@@ -220,11 +220,11 @@ const heroShade=`
   #ifdef PRINT
     outC=c*(.93+.077*smoothstep(-.58,.24,lit));
   #endif
-  if(summer>.001){
+  if(sunPower>.001){
     vec3 daylight=summerPaint(c,wp,n,normalize(cameraPosition-wp));
-    outC=skyWash(mix(outC,daylight,summer*.86),wp);
+    outC=mix(outC,daylight,sunPower*mix(.62,.86,summer)*(1.-inside));
   }
-  gl_FragColor=vec4(outC,1.);
+  gl_FragColor=vec4(skyWash(outC,wp),1.);
  }`;
 const painted=new Map();
 traveler.traverse(obj=>{

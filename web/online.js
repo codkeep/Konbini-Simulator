@@ -168,7 +168,10 @@ const netGame=(()=>{
   };
   const savedName=savedNickname();
   if(savedName){nick.value=savedName;validate();}else reroll();
-  if(!matchMedia('(pointer:coarse)').matches){nick.focus();nick.select();}
+  function ready(){
+    lobby.inert=false;
+    if(!matchMedia('(pointer:coarse)').matches){nick.focus();nick.select();}
+  }
   line.oncompositionstart=nick.oncompositionstart=()=>composing=true;
   line.oncompositionend=()=>composing=false;
   nick.oncompositionend=()=>{composing=false;saveNickname();};
@@ -332,9 +335,10 @@ const netGame=(()=>{
     p.open=w.Open;p.ready=w.Ready;p.vend=w.Vend;p.bell=0;p.till=w.Till;
     soda.visible=p.ready||p.vend>0&&p.vend<.22;soda.position.y=.002+.182*min(1,p.vend/.22)**2;
     checkout.visible=p.till>0;
-    if(first)p.door=w.Door;
+    if(first){p.door=w.Door;gameLoading.frame();}
   }
   function resetLobby(msg){
+    gameLoading.cancel();
     endAttack();
     desktopLook.release();
     clearTimeout(timeout);const old=socket;socket=null;old?.close();
@@ -381,13 +385,13 @@ const netGame=(()=>{
     e.preventDefault();if(socket||pendingReload||enter.disabled||composing)return;
     if(!/^https?:$/.test(location.protocol)){issue.textContent='请通过游戏服务器地址进入';return;}
     desktopLook.request();saveNickname();foley.enable();issue.textContent='';
-    const ws=socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');waiting(true);
+    const ws=socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');waiting(true);gameLoading.join();
     timeout=setTimeout(()=>{if(socket===ws&&!world)refreshAfterDisconnect('连接超时，正在刷新页面…')},14000);
-    ws.onopen=()=>{if(ws===socket)send({type:'join',name:nick.value.trim()})};
+    ws.onopen=()=>{if(ws===socket){gameLoading.connected();send({type:'join',name:nick.value.trim()});}};
     ws.onmessage=e=>{
       if(socket!==ws)return;const data=JSON.parse(e.data);
       if(data.Error){if(!world)resetLobby(data.Error);else toast(data.Error);return;}
-      if(data.You)me=data.You;else if(data.Players)receive(data);
+      if(data.You){me=data.You;gameLoading.sync();}else if(data.Players)receive(data);
     };
     ws.onclose=()=>{if(ws===socket)refreshAfterDisconnect(world?'连接中断，正在刷新页面…':'连接失败，正在刷新页面…')};
   };
@@ -541,5 +545,5 @@ const netGame=(()=>{
       tag.style.zIndex=talking?'2':'1';
     }
   }
-  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},step,drawShots,labels,use,attack,beginAttack,endAttack,weaponAim,drop,jump,input,toast};
+  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},ready,step,drawShots,labels,use,attack,beginAttack,endAttack,weaponAim,drop,jump,input,toast};
 })();

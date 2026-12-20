@@ -19,11 +19,11 @@ const buildRoadCoach=(()=>{
       ${flashShader}
       void main(){
         vec3 n=normalize(N),eye=normalize(cameraPosition-P);
-        vec3 key=normalize(mix(vec3(-.52,.78,.37),sunlight,summer*.72));
+        vec3 key=normalize(mix(vec3(-.52,.78,.37),sunlight,sunPower*mix(.5,.72,summer)));
         float sun=dot(n,key),f=abs(dot(n,eye));
         float lit=.12*smoothstep(-.45,-.34,sun)+.135*smoothstep(.04,.15,sun)+.08*smoothstep(.62,.68,sun);
         vec3 shade=vec3(.70,.728,.80)+lit*vec3(1.,.92,.70)+.062*n.y;
-        shade*=mix(vec3(.76,.80,.95),vec3(1.),summer);
+        shade*=mix(vec3(.64,.71,.89),vec3(1.),sunPower);
         vec3 paint=pigment.rgb*shade;
         float gloss=dot(reflect(-key,n),eye);
         paint+=vec3(.088,.077,.051)*smoothstep(.958,.978,gloss);
@@ -34,7 +34,7 @@ const buildRoadCoach=(()=>{
         paint+=(speck-.5)*.032*(1.-smoothstep(.002,.012,length(fwidth(p))));
         paint*=.73+.27*smoothstep(.02,.59,P.y);
         paint=mix(vec3(.105,.111,.16),paint,smoothstep(.026,.139,f));
-        paint=mix(paint,pigment.rgb,pigment.w);
+        paint=mix(paint,pigment.rgb*mix(.83,1.,lampsOn),pigment.w);
         gl_FragColor=vec4(skyWash(paint,P)+flashAt(P,n),1.);
       }`
   });

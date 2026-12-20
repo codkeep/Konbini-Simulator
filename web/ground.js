@@ -207,25 +207,29 @@ const streetMat=new T.ShaderMaterial({
        +wash(p,vec2(-10.4,0.),vec2(2.2,3.4))*vec3(.16,.26,.22)
        +wash(p,vec2(8.6,-2.9),vec2(1.6,2.7))*vec3(.38,.105,.05)
        +wash(p,vec2(2.,8.5),vec2(3.6,1.8))*vec3(.24,.14,.09);
+     light*=mix(.19,1.,lampsOn);
      float paint=smoothstep(.47,.65,base.g);
      vec3 c=base*(vec3(.62,.68,.81)+light*(1.-.72*paint))*(1.-.27*pool)+light*.53;
      c+=refl*(.184+.21*fres+.215*pool+.12*lum)*(1.+.39*hi.r)*(1.-.57*paint);
      c+=.019*broad+.018*fine+.024*hi;
      c+=vec3(.135,.18,.241)*(1.-smoothstep(.0,.008,abs(wet-.56)))*smoothstep(-.07,.05,fine.z);
+     float headlights=0.;
      for(int i=0;i<${beamCount};i++){
      vec2 rel=p-cycleBeam[i].xy,dir=cycleBeam[i].zw;
      if(dot(dir,dir)<.5)continue;
      float ahead=dot(rel,dir),crossing=dot(rel,vec2(dir.y,-dir.x));
      float beam=wash(vec2(ahead,crossing),vec2(1.75,0.),vec2(.88,.17+.117*max(0.,ahead)));
-     c+=vec3(.32,.248,.134)*beam*smoothstep(.85,1.4,ahead)*(.86+pool*.23+hi.x*.13);
+     headlights+=beam*smoothstep(.85,1.4,ahead)*(.86+pool*.23+hi.x*.13);
      }
      c*=.62+.38*smoothstep(0.,.36,max(max(p.x-4.12,p.y-3.05),-5.47-p.y));
      vec3 dry=base*vec3(.96,.93,.91)+vec3(.193,.193,.167)+broad*.047+hi*.027+fine*.024;
-     if(summer>.001){
-       float exposure=cloudLight(wp);
-       dry*=mix(vec3(.779,.839,.978),vec3(1.06,1.026,.985),exposure);
-       c=skyWash(mix(c,dry,summer),wp);
-     }
+     dry*=mix(vec3(.779,.839,.978),vec3(1.06,1.026,.985),cloudLight(wp));
+     dry*=mix(vec3(.32,.40,.58),vec3(1.),sunPower);
+     dry*=mix(vec3(1.),vec3(1.09,.84,.76),twilight);
+     // Keep the city wet even in daylight and carry moving headlights onto dry roads.
+     c=mix(c,dry,summer+(1.-summer)*.55*sunPower);
+     c+=vec3(.32,.248,.134)*headlights*mix(.14,1.,lampsOn);
+     c=skyWash(c,wp);
      gl_FragColor=vec4(c+flashAt(wp,vec3(0.,1.,0.)),1.);
     }`
 });
