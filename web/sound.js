@@ -106,6 +106,9 @@ const foley=(()=>{
         for(const d of [.253,.444,.524]){pulse(o,259,109,.131,.162,d);ringOut(o,723,.074,.212,d);rustle(o,2270,412,.157,.204,d);}
         break;
       case 'take':rustle(o,1222,782,.163,.193);ringOut(o,1417,.072,.246,.052);break;
+      case 'pickup':rustle(o,980,2140,.18,.19);ringOut(o,1220,.06,.28,.08);break;
+      case 'swing':rustle(o,380,2400,.22,.25);pulse(o,182,87,.16,.08,.03,'triangle');break;
+      case 'hit':pulse(o,118,54,.23,.24,0,'triangle');rustle(o,820,160,.18,.28,.02);break;
       case 'wrap':for(let i=0;i<5;i++)rustle(o,5900,1193,.12,.087,i*.04);break;
       case 'umbrella':rustle(o,740,3720,.48,.229,0,.72,.086);pulse(o,290,93,.158,.105,.145);ringOut(o,778,.047,.247,.15);break;
       case 'till':pulse(o,1675,1675,.096,.087);ringOut(o,784,.077,.4,.135);ringOut(o,1174,.063,.48,.245);rustle(o,930,2073,.35,.072,.35);break;

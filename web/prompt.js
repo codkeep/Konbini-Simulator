@@ -16,6 +16,9 @@ function describe({id,name,owner,seats,spec,speed,alt,airborne,deck}){
       if(p.vend>0)return ['自动贩卖机','汽水正滚向取货口','出货中',true];
       if(p.ready)return ['自动贩卖机','取货口有一罐冰汽水','取出'];
       return ['自动贩卖机',p.can?'刚买的月见汽水还冰着':'冰镇月见汽水有货','投币'];
+    case 'weapon':
+      if(owner)return [name,'这件武器已被其他玩家拿走','暂不可用',true];
+      return [name,spec.description||'近战武器 · 只能攻击玩家单位','拾取'];
     case 'bike':
       if(!p.riding&&owner)return [name,'有人正在骑行','使用中',true];
       if(!p.riding)return [name,'车篮上挂着一盏小灯','骑车'];
@@ -54,7 +57,8 @@ const hotspots={
   bin:[[-4.22,1.14,.83],[-3.54,1.14,.83]],
   bike:[[0,0,0],[0,0,0]],
   cart:[[0,0,0],[0,0,0]],
-  till:[[-1.03,1.38,-2.86],[-1.93,1.32,-2.76]]
+  till:[[-1.03,1.38,-2.86],[-1.93,1.32,-2.76]],
+  weapon:[[0,0,0]]
 };
 for(const [id,[x,z,,y]] of Object.entries(district.targets))hotspots[id]=[[x,y,z],[x+.29,y,z]];
 const meter=document.createElement('div');meter.id='timing';meter.hidden=true;detailText.after(meter);
@@ -62,8 +66,12 @@ for(const rack of racks){
   rack.pins=[-.36,.36,0].map(s=>[rack.x+s*rack.width*cos(rack.rot),rack.bounds.max.y+.06,rack.z-s*rack.width*sin(rack.rot)]);
 }
 const screenPoint=v(),headPoint=v(),footPoint=v();
-function markTarget({id,rack,cycleFrame,body}){
+function markTarget({id,rack,cycleFrame,body,root}){
   if(p.riding)return false;
+  if(id==='weapon'&&root){
+    root.updateMatrixWorld();
+    screenPoint.set(0,.28,0).applyMatrix4(root.matrixWorld).toArray(hotspots.weapon[0]);
+  }
   if(id==='cart')for(const [i,z] of [1.19,-1.19].entries())screenPoint.set(0,2.33,z).applyQuaternion(body.quaternion).add(body.position).toArray(hotspots.cart[i]);
   if(id==='bike'){
     for(const [i,offset] of [.64,-.27].entries()){

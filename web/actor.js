@@ -157,6 +157,17 @@ function limbs(){
 }
 buildHead();clothes();limbs();
 const parcel=group(gait[0].palm),sleeved=group(satchel),bottle=group(gait[0].palm);
+const heldBat=group(handItem),heldPipe=group(handItem),heldWrench=group(handItem);
+parts(heldBat,()=>{
+  box(0,-.08,.2,.095,.095,.86,'#a9603d');box(0,-.08,.62,.12,.11,.15,'#d88b51');
+});
+parts(heldPipe,()=>{
+  cyl(0,-.08,.2,.052,.86,'#8aa2b5',12,.052,[PI/2,0,0]);ring(0,-.08,.62,.061,.013,'#d6e4e9',[PI/2,0,0],12);
+});
+parts(heldWrench,()=>{
+  box(0,-.08,.2,.086,.1,.68,'#718ca1');box(0,-.08,.55,.25,.09,.1,'#9cb5c3');
+});
+handItem.visible=false;
 parts(parcel,()=>{
   box(0,-.084,.035,.128,.184,.097,'#ffd378');card(0,-.079,.085,.114,.158,poster[2]);
 });
@@ -236,15 +247,17 @@ const splashes=Array.from({length:6},()=>{
 function kickWater(x,z){
   const m=splashes.find(s=>!s.visible)||splashes[0];m.position.set(x,.017,z);m.visible=true;m.userData.age=0;
 }
-const localRig={traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,gait,tresses,shoeShade};
+const localRig={traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,handItem,heldBat,heldPipe,heldWrench,gait,tresses,shoeShade};
 function animatePlayer(p,t,dt,rig=localRig){
-  const {traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,gait,tresses,shoeShade}=rig;
+  const {traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,handItem,heldBat,heldPipe,heldWrench,gait,tresses,shoeShade}=rig;
   const stride=p.stride,amount=p.walk,reach=sin(clamp(p.reach/.49,0,1)*PI),breath=sin(2.75*t);
   traveler.position.set(p.x,p.ground,p.z);traveler.rotation.set(0,p.angle,0);
   hips.position.y=.666-.031*amount*Math.abs(cos(stride));
   chest.rotation.y=.087*sin(stride)*amount-.108*reach;
   chest.rotation.z=.025*amount*cos(stride)+.009*breath;
   chest.rotation.x=.055*amount+.062*reach;
+  const hitAge=p.hit?t-p.hit*.01:99;
+  if(hitAge>=0&&hitAge<.24)chest.rotation.z+=.09*(1-hitAge/.24);
   satchel.visible=true;satchel.rotation.x=.048*amount*sin(2*stride);
   head.rotation.y=.084*sin(1.07*t)*(1-amount)-.045*amount*sin(stride);
   head.rotation.z=-.027*sin(1.31*t)*(1-amount);
@@ -268,6 +281,10 @@ function animatePlayer(p,t,dt,rig=localRig){
     }else if(p.can||p.basket){j.arm.rotation.x=.032;j.fore.rotation.x=-1.38;}
   }
   parcel.visible=p.basket&&!p.riding;bottle.visible=p.can&&!p.basket&&!p.riding;
+  const weapon=p.weapon||'',attackAge=p.attack?t-p.attack*.01:99,swing=weapon&&attackAge>=0&&attackAge<.38?sin(clamp(attackAge/.38,0,1)*PI):0;
+  handItem.visible=!!weapon&&!p.riding;
+  heldBat.visible=weapon==='bat';heldPipe.visible=weapon==='pipe';heldWrench.visible=weapon==='wrench';
+  handItem.position.set(.27,.35,.09);handItem.rotation.set(-.42*swing,0,-.62*swing);
   parasol.visible=opened;sleeved.visible=p.borrowed&&!opened;
   if(opened){
     parasol.position.set(.267,.916,.241);parasol.rotation.set(-.157,.1,.159);

@@ -1,4 +1,4 @@
-const p={x:entryX,z:4.18,angle:.35,facing:.35,ground:0,floor:0,walk:0,stride:0,dist:.273,inside:false,awning:false,reach:0,
+const p={x:entryX,z:4.18,angle:.35,facing:.35,ground:0,floor:0,walk:0,stride:0,dist:.273,inside:false,awning:false,reach:0,weapon:'',attack:0,hit:0,
   borrowed:false,basket:false,can:false,vx:0,vz:0,door:0,open:false,vend:0,ready:false,bell:0,till:0,paid:false,lock:0};
 const radius=.237,bodyCapsule=new Capsule(v(),v(),radius),worldGeometry=new T.Group();
 function obstacle(x,z,w,d,rot=0){
@@ -42,7 +42,7 @@ const targets=[
   {id:'door',x:entryX,z:entryZ,reach:1.52},
   {id:'umbrella',x:-2.79,z:.98,reach:1.08},
   {id:'machine',x:-5.07,z:1.33,reach:1.2},
-  ...bikes,...motorPool.all,
+  ...bikes,...motorPool.all,...weaponModels,
   {id:'bin',x:-3.886,z:1.021,reach:.939},
   {id:'till',x:-1.453,z:-2.711,reach:1.161,inside:true},
   ...racks.map(s=>({id:'rack',x:s.x,z:s.z,reach:.983,inside:true,rack:s}))
@@ -52,6 +52,7 @@ function proximity(){
   let winner=null,score=Infinity;
   for(const it of targets){
     if(it.id!=='door'&&!!it.inside!==p.inside)continue;
+    if(it.id==='weapon'&&it.owner)continue;
     if(p.deck&&it.id!=='cart')continue;
     let x=it.x,z=it.z;
     if(it.id==='cart'){
@@ -71,7 +72,7 @@ function proximity(){
     if(it.id==='door'&&abs(p.x-entryX)<.767)rank-=.43;
     if(it.id==='till'&&abs(p.x-it.x)<.677)rank-=.335;
     if(it.owner||it.seats?.every(Boolean))rank+=.32;
-    if(rank<score){score=rank;winner=it.id==='bike'||it.id==='cart'?it:{id:it.id,x,z,rack:it.rack};}
+    if(rank<score){score=rank;winner=it.id==='bike'||it.id==='cart'||it.id==='weapon'?it:{id:it.id,x,z,rack:it.rack};}
   }
   return winner;
 }

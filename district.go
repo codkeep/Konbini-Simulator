@@ -18,8 +18,14 @@ type vehicleSpec struct {
 	Seats                    [][2]float64
 }
 
+type weaponSpec struct {
+	ID, Name, Kind, Description string
+	X, Z, Reach, Cooldown       float64
+}
+
 var district struct {
 	Fleet                   []vehicleSpec
+	Weapons                 []weaponSpec
 	Blocks                  [][6]float64
 	Groves, Pucks, Helipads [][2]float64
 	Half                    float64

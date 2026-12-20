@@ -114,7 +114,7 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
 function reset(){neighborhood.cancel();goal=home();ride.follow=true;pose.a=goal.a+Math.atan2(sin(pose.a-goal.a),cos(pose.a-goal.a));}
 function toggleOverview(){clearCommands();overview=!overview;pose=home();goal=home();dirty=true;}
 canvas.addEventListener('dblclick',reset);
-const commands=new Set(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyB','KeyR','KeyF','Space','KeyV','KeyM','Home','Digit0']);
+const commands=new Set(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyB','KeyQ','KeyR','KeyF','Space','KeyV','KeyM','Home','Digit0']);
 addEventListener('keydown',e=>{
   if(netGame?.blocked)return;
   if(e.code==='Space'&&e.target.closest?.('#game-help, #game-help-reopen'))return;
@@ -125,6 +125,7 @@ addEventListener('keydown',e=>{
   else if(e.code==='KeyM')foley.toggle();
   else if(e.code==='KeyE')interact();
   else if(e.code==='KeyB')ringBike();
+  else if(e.code==='KeyQ')netGame?.attack();
   else if(e.code==='Space'&&e.target===useButton&&!p.riding)interact();
   else if(e.code==='Space'&&p.riding){if(!netGame&&abs(ride.speed)>.85)foley.play('stop');keys.add(e.code);}
   else if(e.code==='Home'||e.code==='Digit0')reset();

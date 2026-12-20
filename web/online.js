@@ -55,6 +55,10 @@ const netGame=(()=>{
     if(id==='bell'&&target.id!=='bike')return;
     input();send({type:'use',target:id,vehicle:target.index||0,tick:neighborhood.tick});
   }
+  function attack(){
+    if(blocked()||!p.weapon||p.riding)return;
+    input();send({type:'attack'});
+  }
   function closeChat(){
     line.value='';chat.hidden=true;composing=false;canvas.focus({preventScroll:true});
   }
@@ -120,6 +124,7 @@ const netGame=(()=>{
     tag.append(bubble,name);tags.append(tag);tag.hidden=true;
     Object.assign(state,{x:q.X,z:q.Z,angle:q.Angle,walk:q.Walk,stride:q.Stride,ground:deckLevels[q.Deck-1]??floorAt(q.X,q.Z),deck:q.Deck||0,riding});
     const b=mine?ride:{step:v()};b.blend=riding?1:0;b.step.set(q.X,state.ground,q.Z);b.startYaw=q.Angle;
+    Object.assign(state,{weapon:q.Weapon||'',attack:q.Attack||0,hit:q.Hit||0});
     const actor={rig,state,b,tag,bubble,mine,steps:0,water:0};actors.set(q.ID,actor);return actor;
   }
   function remove(id,a){
@@ -133,6 +138,7 @@ const netGame=(()=>{
       gameHelp.enter();clearTimeout(timeout);lobby.hidden=true;canvas.focus({preventScroll:true});
       lastInput=lastKeys=0;ride.follow=true;
     }
+    syncWeapons(w.Weapons);
     for(const m of motorPool.all)m.seats=(m===tour?w.Cart:w.Fleet[m.index-1]).Seats.slice(0,m.spec.seats.length);
     for(const m of bikes)m.owner=w.Bikes[m.index].Owner;
     if(first)vehicles(w,1,1);
@@ -141,7 +147,7 @@ const netGame=(()=>{
       const car=motorPool.all.find(m=>m.seats.includes(q.ID)),seat=car?car.seats.indexOf(q.ID):-1,vehicle=car||bikes.find(m=>m.owner===q.ID);
       const riding=!!vehicle,a=actors.get(q.ID)||add(q,riding),s=a.state,b=a.b;
       a.q=q;
-      if(a.mine)Object.assign(p,{toys:q.Toys,prizes:q.Prizes,baskets:q.Baskets,meal:q.Meal/100});
+      if(a.mine)Object.assign(p,{toys:q.Toys,prizes:q.Prizes,baskets:q.Baskets,meal:q.Meal/100,weapon:q.Weapon||'',attack:q.Attack||0,hit:q.Hit||0});
       if(s.riding!==riding||s.vehicle&&vehicle&&s.vehicle!==vehicle){
         if(a.mine)touchHUD.release();
         b.step.set(s.x,s.ground,s.z);b.startYaw=s.angle;b.follow=true;s.riding=riding;
@@ -149,7 +155,7 @@ const netGame=(()=>{
       }
       if(vehicle){b.vehicle=vehicle;b.seat=seat;}
       s.vehicle=vehicle;s.seat=seat;s.deck=q.Deck||0;
-      Object.assign(s,{borrowed:w.Umbrella===q.ID,can:q.Can,basket:q.Basket,paid:q.Paid,reach:q.Reach,lock:q.Lock});
+      Object.assign(s,{borrowed:w.Umbrella===q.ID,can:q.Can,basket:q.Basket,paid:q.Paid,reach:q.Reach,lock:q.Lock,weapon:q.Weapon||'',attack:q.Attack||0,hit:q.Hit||0});
       if(a.bubble.textContent!==(q.Chat||''))a.bubble.textContent=q.Chat||'';
       a.bubble.hidden=!q.Chat;
     }
@@ -165,7 +171,7 @@ const netGame=(()=>{
     for(const [id,a]of actors)remove(id,a);
     me=0;world=null;gameHelp.leave();clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
     waiting(false);issue.textContent=msg;composing=false;
-    Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
+    Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,weapon:'',attack:0,hit:0,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
     p.seat=-1;p.vehicle=null;Object.assign(ride,{heading:-.94,blend:0,bank:0,speed:0,steer:0,phase:.43,spin:0,vehicle:null});
     for(const m of bikes){Object.assign(m,m.home);positionBike(1,false,m,m);m.bellTongue.position.x=0;}
     for(const m of motorPool.all){Object.assign(m,m.home);motorPool.place(m,0);}
@@ -263,5 +269,5 @@ const netGame=(()=>{
       tag.style.zIndex=talking?'2':'1';
     }
   }
-  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},step,labels,use,input};
+  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},step,labels,use,attack,input};
 })();

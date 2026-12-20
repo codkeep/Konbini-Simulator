@@ -82,6 +82,7 @@ body.touch{
 .touch #interaction button{z-index:3;color:#12394c;background:linear-gradient(155deg,#fff0b0,#ffc45d 84%);border:1.5px solid #fff6bb;box-shadow:inset 0 -3px #d69235ab,0 0 0 3px #17394f91,0 0 0 4px #ffe396c9,0 4px 11px #11223a61}
 .touch #interaction button:disabled{opacity:.87;background:var(--hud-bg);color:#dcf4f4;border:var(--hud-line);box-shadow:var(--hud-shadow)}
 .touch #interaction button:enabled:active,.touch #interaction button.pressed,#touch-hud .disc:active,#brake-key.held{transform:scale(.92)}
+#touch-hud #attack-key{right:calc(var(--action-x) + var(--main) + 12px);bottom:var(--action-y);height:56px;width:56px;color:#ffdf8b;background:var(--hud-bg);border:var(--hud-line);box-shadow:var(--hud-shadow)}
 #touch-hud #bell-key{right:calc(var(--action-x) + var(--main) + 12px);height:54px;width:54px;color:#ffdf8b}
 #bell-key svg{width:22px;height:22px}
 #touch-hud #brake-key{color:#fff8ee;background:linear-gradient(145deg,#aa4f47ea,#742f40ed);box-shadow:0 0 0 3px #142c3f94,0 0 0 4px #ffbd938a,inset 0 -3px #5520347a;border:1px solid #ffd6bd}

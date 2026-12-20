@@ -2,7 +2,7 @@
 const touchHUD=(()=>{
   const el=id=>document.getElementById(id),root=el('touch-hud'),body=document.body,help=el('drive-help'),helpText=el('drive-help-text');
   const pad=el('move-pad'),thumb=pad.querySelector('.thumb'),brake=el('brake-key'),bell=el('bell-key');
-  const view=el('view-key'),sound=el('sound-key'),drive=el('drive-actions'),idle=el('idle-hand');
+  const view=el('view-key'),sound=el('sound-key'),drive=el('drive-actions'),idle=el('idle-hand'),attack=el('attack-key');
   const icons=new Map([...el('action-icons').children].map(n=>[n.dataset.action,n.firstElementChild]));
   const coarse=matchMedia('(pointer:coarse)');
   const flight=el('flight-actions');let lift=0,liftId=null;
@@ -63,7 +63,7 @@ const touchHUD=(()=>{
   root.oncontextmenu=e=>e.preventDefault();
   root.addEventListener('pointerdown',()=>foley.enable());
   view.onclick=toggleOverview;el('center-key').onclick=reset;
-  bell.onclick=ringBike;sound.onclick=()=>{foley.toggle();updateSound()};
+  bell.onclick=ringBike;attack.onclick=()=>{foley.enable();netGame.attack()};sound.onclick=()=>{foley.toggle();updateSound()};
   function updateSound(){iconButton(sound,foley.muted,foley.muted?'恢复声音':'静音')}
   function iconButton(button,on,label){
     if(button.title===label)return;
@@ -89,6 +89,7 @@ const touchHUD=(()=>{
     updateSound();
     const hideHand=!!target||overview;
     if(idle.hidden!==hideHand)idle.hidden=hideHand;
+    attack.hidden=overview||!p.weapon||p.riding;
     const action=p.riding?'leave':target?.seats?.[0]?'sit':target?.spec?.rotor?'flight':target?.id;
     if(action&&action!==glyph){
       icons.get(glyph)?.remove();useButton.prepend(icons.get(action));glyph=action;

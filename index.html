@@ -175,6 +175,7 @@ body.touch{
 .touch #interaction button{z-index:3;color:#12394c;background:linear-gradient(155deg,#fff0b0,#ffc45d 84%);border:1.5px solid #fff6bb;box-shadow:inset 0 -3px #d69235ab,0 0 0 3px #17394f91,0 0 0 4px #ffe396c9,0 4px 11px #11223a61}
 .touch #interaction button:disabled{opacity:.87;background:var(--hud-bg);color:#dcf4f4;border:var(--hud-line);box-shadow:var(--hud-shadow)}
 .touch #interaction button:enabled:active,.touch #interaction button.pressed,#touch-hud .disc:active,#brake-key.held{transform:scale(.92)}
+#touch-hud #attack-key{right:calc(var(--action-x) + var(--main) + 12px);bottom:var(--action-y);height:56px;width:56px;color:#ffdf8b;background:var(--hud-bg);border:var(--hud-line);box-shadow:var(--hud-shadow)}
 #touch-hud #bell-key{right:calc(var(--action-x) + var(--main) + 12px);height:54px;width:54px;color:#ffdf8b}
 #bell-key svg{width:22px;height:22px}
 #touch-hud #brake-key{color:#fff8ee;background:linear-gradient(145deg,#aa4f47ea,#742f40ed);box-shadow:0 0 0 3px #142c3f94,0 0 0 4px #ffbd938a,inset 0 -3px #5520347a;border:1px solid #ffd6bd}
@@ -268,6 +269,7 @@ THE SOFTWARE.
     <button type="button" id="brake-key" class="disc" title="刹车"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="10" x2="10" y1="15" y2="9"/><line x1="14" x2="14" y1="15" y2="9"/></svg><span>刹车</span></button>
   </div>
   <div id="idle-hand" class="disc" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg><span>互动</span></div>
+  <button id="attack-key" class="disc" type="button" aria-label="攻击" title="攻击"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span>攻击</span></button>
   <div id="action-icons" hidden>
     <i data-action="wheel"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 2v4"/><path d="m6.8 15-3.5 2"/><path d="m20.7 7-3.5 2"/><path d="M6.8 9 3.3 7"/><path d="m20.7 17-3.5-2"/><path d="m9 22 3-8 3 8"/><path d="M8 22h8"/><path d="M18 18.7a9 9 0 1 0-12 0"/></svg></i><i data-action="train"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.1V7a4 4 0 0 0 8 0V3.1"/><path d="m9 15-1-1"/><path d="m15 15 1-1"/><path d="M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z"/><path d="m8 19-2 3"/><path d="m16 19 2 3"/></svg></i>
     <i data-action="cinema"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg></i><i data-action="fountain"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg></i>
@@ -293,6 +295,7 @@ THE SOFTWARE.
   <div id="game-help-body">
     <div class="game-help-line"><span class="game-help-key">W A S D</span><span>移动 / 驾驶转向</span></div>
     <div class="game-help-line"><span class="game-help-key">E</span><span>互动 / 上车 / 下车</span></div>
+    <div class="game-help-line"><span class="game-help-key">Q</span><span>挥击近战武器，只攻击玩家单位</span></div>
     <div class="game-help-line"><span class="game-help-key">Enter</span><span>打开聊天</span></div>
     <div class="game-help-line"><span class="game-help-key">Space</span><span>刹车</span></div>
     <div class="game-help-line"><span class="game-help-key">B</span><span>车铃 / 鸣笛</span></div>
@@ -351,7 +354,7 @@ SOFTWARE.
 import * as T from 'three';
 import { Capsule } from 'three/capsule';
 import { Octree } from 'three/octree';
-const district={"half":70,"helipads":[[-8,37],[8,37],[36,26],[-30,-6],[57,26]],"fleet":[{"name":"观光车","model":"tour","x":5.54,"z":-0.87,"w":1.47,"d":2.54,"speed":4.35,"seats":[[-0.352,0.295],[0.352,0.295],[-0.352,-0.632],[0.352,-0.632]]},{"name":"海风敞篷车","model":"convertible","x":-2,"z":16.4,"w":1.72,"d":3.3,"speed":12,"seats":[[-0.39,-0.13],[0.39,-0.13]],"bay":[3.06,4.4]},{"name":"柚子嘟嘟车","model":"tuk-tuk","x":-6,"z":16.4,"w":1.48,"d":2.68,"speed":8.2,"seats":[[0,0.36],[-0.35,-0.61],[0.35,-0.61]],"bay":[3.06,4.4]},{"name":"夜行小巴","model":"minibus","x":-10,"z":16.4,"w":1.94,"d":4.08,"speed":9.6,"seats":[[-0.43,0.78],[0.43,0.78],[-0.43,-0.56],[0.43,-0.56]],"bay":[3.06,4.4]},{"name":"赤羽直升机","model":"helicopter","x":-6,"z":25,"w":1.88,"d":3.15,"speed":15,"rotor":2.95,"seats":[[-0.39,0.28],[0.39,0.28]],"pad":4.8},{"name":"白鲸四旋翼","model":"quadrotor","x":6,"z":25,"w":2.12,"d":3.8,"speed":13.5,"rotor":3.55,"seats":[[-0.45,0.55],[0.45,0.55],[-0.45,-0.68],[0.45,-0.68]],"pad":4.8},{"name":"青柚嘟嘟车","model":"tuk-tuk","x":7.32,"z":5.54,"w":1.48,"d":2.68,"speed":8.2,"seats":[[0,0.36],[-0.35,-0.61],[0.35,-0.61]],"bay":[1.76,3.24],"paint":"#7bc28a"},{"name":"暮蓝敞篷车","model":"convertible","x":8.9,"z":16.4,"w":1.72,"d":3.3,"speed":12,"seats":[[-0.39,-0.13],[0.39,-0.13]],"bay":[3.06,4.4],"paint":"#617fc4"},{"name":"珊瑚小巴","model":"minibus","x":12.65,"z":16.4,"w":1.94,"d":4.08,"speed":9.6,"seats":[[-0.43,0.78],[0.43,0.78],[-0.43,-0.56],[0.43,-0.56]],"bay":[3.06,4.4],"paint":"#d88c72"},{"name":"苍羽直升机","model":"helicopter","x":0,"z":31.4,"w":1.88,"d":3.15,"speed":15,"rotor":2.95,"seats":[[-0.39,0.28],[0.39,0.28]],"pad":3.8,"paint":"#688dc3"}],"blocks":[[-60,-60,9,9,13,1],[-51,-59,6,11,9,2],[-56,-51,15,4,4,0],[-36,-60,9,11,19,3],[-25,-61,8,9,13,1],[-30,-51,16,4,5,4],[-9,-58,7,13,12,1],[0,-59,8,12,22,3],[9,-58,7,13,15,2],[26,-58,8,13,11,2],[36,-59,8,12,17,3],[31,-50,18,3,4,0],[57,-61,16,8,6,5],[53,-51,7,6,7,2],[62,-51,6,6,5,4],[-60,-34,10,13,9,2],[-51,-33,6,13,6,0],[-56,-23,15,4,5,4],[-37,-35,7,11,13,1],[-26,-35,10,10,9,2],[-31,-24,18,6,5,0],[-8,-37,7,7,7,2],[6,-37,11,7,9,1],[0,-26,21,6,6,6],[31,-32,17,5,17,7],[24,-23,5,4,4,4],[38,-23,5,4,4,0],[54,-34,10,11,9,1],[63,-35,4,10,15,3],[57,-24,16,5,5,2],[-60,-6,10,11,14,3],[-51,-7,6,10,7,0],[-56,7,15,9,6,2],[-30,-6,17,10,9,8],[-37,8,7,7,6,4],[-25,8,8,7,5,0],[31,-7,18,7,8,5],[38,8,5,7,4,4],[56,-4,12,12,18,9],[51,9,6,5,4,0],[61,9,7,5,4,2],[-61,26,8,9,7,4],[-52,25,7,8,6,0],[-57,36,15,7,7,2],[-31,24,18,6,6,5],[-38,38,4,4,3,4],[-8,37,8,8,6,5],[8,37,8,8,6,5],[26,25,8,8,6,0],[36,26,8,10,8,2],[31,37,14,6,5,4],[57,26,15,9,8,1],[52,37,7,6,5,4],[62,36,6,8,6,0],[-57,53,15,8,6,5],[-31,53,14,8,6,2],[-31,62,16,4,4,4],[-9,56,7,10,7,0],[9,56,7,10,7,4],[0,55,6,6,12,9],[25,55,8,12,8,2],[36,54,8,11,6,4],[31,63,16,3,4,0],[57,54,14,10,7,5]],"groves":[[-57,62],[-56,45.9],[-46,61],[-42,55],[-43,-46],[-27,-17],[-19,-54],[17,-58],[57,-44],[44,-24],[66,-9],[-43,3],[-20,11],[20,9],[44,11],[21,39],[42,40],[-18,30],[44,55],[61,63],[-13,63],[12,63],[17,49],[-52,-17]],"pucks":[[-32,34],[-31,34],[-30,34],[-31.5,33],[-30.5,33],[-31,32],[-28,37],[-27,37],[-26,37],[27,7],[29,7],[31,7]],"roads":[-10.55,8.25,-9.6,8.1],"places":{"bath":[-8.65,-12.28,6.15,2.95],"ramen":[-1.95,-12.35,5.55,2.82],"arcade":[5.15,-12.32,6.42,2.86],"coffee":[-12.86,-0.4,1.91,6.12],"house":[-12.81,-6.74,1.98,4.61],"shrine":[11.25,-6.91,3.55,2.63],"pond":[11.48,3.55,3.32,4.88]},"targets":{"claw":[5.15,-9.98,1.42,2.29],"capsule":[7.28,-10.21,1.26,1.71],"ramen":[-1.95,-10.37,1.41,1.45],"record":[-11.08,0.27,1.25,1.75],"wish":[11.25,-4.98,1.43,2.44],"feed":[9.71,3.55,1.35,1.11],"hoop":[-8.25,9.62,1.32,0.32],"fireworks":[1.65,11.85,1.42,0.77],"train":[0,-22,1.65,1.42],"wheel":[31,-27,1.65,1.42],"cinema":[-30,0,1.65,1.42],"beacon":[0,59,1.65,1.42],"pins":[-36,31,1.65,1.42],"fountain":[31,2,1.65,1.42]},"fixtures":[[5.15,-10.42,1.62,0.94],[7.28,-10.52,1.73,0.69],[3.12,-10.53,1.36,0.75],[-1.95,-10.69,4.92,0.66],[-11.55,0.27,0.84,1.02],[11.25,-5.29,1.89,0.7],[9.72,3.55,0.42,0.76],[-8.25,13.42,0.41,0.43],[1.65,11.85,0.7,0.7],[-8.25,13.78,8.71,0.1],[-12.56,11.14,0.1,5.28],[-3.94,11.14,0.1,5.28],[-1.48,12.96,2.26,0.59],[8.45,12.96,2.26,0.59],[-11.54,5.56,0.59,2.26],[11.45,10.57,2.26,0.59]],"trees":[[-12.55,-11.69,1.02],[-5.19,-10.57,0.68],[1.33,-10.72,0.69],[10.14,-11.78,1.15],[12.36,-10.39,0.93],[-11.88,3.69,0.77],[-12.36,7.28,0.93],[-13.21,12.54,0.61],[-2.39,11.35,1.06],[7.4,11.05,0.91],[9.95,12.42,0.74],[12.43,12.4,1.02],[12.49,7.17,0.96],[12.54,-0.22,0.95],[9.12,-8.31,0.77],[12.61,-8.97,0.69]],"lanterns":[[-10.93,-4.08],[-10.92,6.94],[8.67,-6.02],[8.69,6.79],[2.53,8.53],[-3.25,8.58],[-6.5,-9.96],[2.49,-9.94],[9.32,-2.96],[13.18,-2.96],[9.16,1.25],[9.16,5.85]],"gate":[[9.78,-1.8],[12.72,-1.8]]};
+const district={"half":70,"helipads":[[-8,37],[8,37],[36,26],[-30,-6],[57,26]],"fleet":[{"name":"观光车","model":"tour","x":5.54,"z":-0.87,"w":1.47,"d":2.54,"speed":4.35,"seats":[[-0.352,0.295],[0.352,0.295],[-0.352,-0.632],[0.352,-0.632]]},{"name":"海风敞篷车","model":"convertible","x":-2,"z":16.4,"w":1.72,"d":3.3,"speed":12,"seats":[[-0.39,-0.13],[0.39,-0.13]],"bay":[3.06,4.4]},{"name":"柚子嘟嘟车","model":"tuk-tuk","x":-6,"z":16.4,"w":1.48,"d":2.68,"speed":8.2,"seats":[[0,0.36],[-0.35,-0.61],[0.35,-0.61]],"bay":[3.06,4.4]},{"name":"夜行小巴","model":"minibus","x":-10,"z":16.4,"w":1.94,"d":4.08,"speed":9.6,"seats":[[-0.43,0.78],[0.43,0.78],[-0.43,-0.56],[0.43,-0.56]],"bay":[3.06,4.4]},{"name":"赤羽直升机","model":"helicopter","x":-6,"z":25,"w":1.88,"d":3.15,"speed":15,"rotor":2.95,"seats":[[-0.39,0.28],[0.39,0.28]],"pad":4.8},{"name":"白鲸四旋翼","model":"quadrotor","x":6,"z":25,"w":2.12,"d":3.8,"speed":13.5,"rotor":3.55,"seats":[[-0.45,0.55],[0.45,0.55],[-0.45,-0.68],[0.45,-0.68]],"pad":4.8},{"name":"青柚嘟嘟车","model":"tuk-tuk","x":7.32,"z":5.54,"w":1.48,"d":2.68,"speed":8.2,"seats":[[0,0.36],[-0.35,-0.61],[0.35,-0.61]],"bay":[1.76,3.24],"paint":"#7bc28a"},{"name":"暮蓝敞篷车","model":"convertible","x":8.9,"z":16.4,"w":1.72,"d":3.3,"speed":12,"seats":[[-0.39,-0.13],[0.39,-0.13]],"bay":[3.06,4.4],"paint":"#617fc4"},{"name":"珊瑚小巴","model":"minibus","x":12.65,"z":16.4,"w":1.94,"d":4.08,"speed":9.6,"seats":[[-0.43,0.78],[0.43,0.78],[-0.43,-0.56],[0.43,-0.56]],"bay":[3.06,4.4],"paint":"#d88c72"},{"name":"苍羽直升机","model":"helicopter","x":0,"z":31.4,"w":1.88,"d":3.15,"speed":15,"rotor":2.95,"seats":[[-0.39,0.28],[0.39,0.28]],"pad":3.8,"paint":"#688dc3"}],"weapons":[{"id":"bat","name":"便利店球棒","kind":"bat","description":"木制球棒 · 只能攻击玩家单位","x":-8.05,"z":6.72,"reach":1.48,"cooldown":0.62},{"id":"pipe","name":"折叠金属管","kind":"pipe","description":"轻便金属管 · 快速近战挥击","x":-6.72,"z":7.62,"reach":1.28,"cooldown":0.42},{"id":"wrench","name":"月见扳手","kind":"wrench","description":"沉重维修扳手 · 近战击退更强","x":-8.92,"z":8.24,"reach":1.36,"cooldown":0.78}],"blocks":[[-60,-60,9,9,13,1],[-51,-59,6,11,9,2],[-56,-51,15,4,4,0],[-36,-60,9,11,19,3],[-25,-61,8,9,13,1],[-30,-51,16,4,5,4],[-9,-58,7,13,12,1],[0,-59,8,12,22,3],[9,-58,7,13,15,2],[26,-58,8,13,11,2],[36,-59,8,12,17,3],[31,-50,18,3,4,0],[57,-61,16,8,6,5],[53,-51,7,6,7,2],[62,-51,6,6,5,4],[-60,-34,10,13,9,2],[-51,-33,6,13,6,0],[-56,-23,15,4,5,4],[-37,-35,7,11,13,1],[-26,-35,10,10,9,2],[-31,-24,18,6,5,0],[-8,-37,7,7,7,2],[6,-37,11,7,9,1],[0,-26,21,6,6,6],[31,-32,17,5,17,7],[24,-23,5,4,4,4],[38,-23,5,4,4,0],[54,-34,10,11,9,1],[63,-35,4,10,15,3],[57,-24,16,5,5,2],[-60,-6,10,11,14,3],[-51,-7,6,10,7,0],[-56,7,15,9,6,2],[-30,-6,17,10,9,8],[-37,8,7,7,6,4],[-25,8,8,7,5,0],[31,-7,18,7,8,5],[38,8,5,7,4,4],[56,-4,12,12,18,9],[51,9,6,5,4,0],[61,9,7,5,4,2],[-61,26,8,9,7,4],[-52,25,7,8,6,0],[-57,36,15,7,7,2],[-31,24,18,6,6,5],[-38,38,4,4,3,4],[-8,37,8,8,6,5],[8,37,8,8,6,5],[26,25,8,8,6,0],[36,26,8,10,8,2],[31,37,14,6,5,4],[57,26,15,9,8,1],[52,37,7,6,5,4],[62,36,6,8,6,0],[-57,53,15,8,6,5],[-31,53,14,8,6,2],[-31,62,16,4,4,4],[-9,56,7,10,7,0],[9,56,7,10,7,4],[0,55,6,6,12,9],[25,55,8,12,8,2],[36,54,8,11,6,4],[31,63,16,3,4,0],[57,54,14,10,7,5]],"groves":[[-57,62],[-56,45.9],[-46,61],[-42,55],[-43,-46],[-27,-17],[-19,-54],[17,-58],[57,-44],[44,-24],[66,-9],[-43,3],[-20,11],[20,9],[44,11],[21,39],[42,40],[-18,30],[44,55],[61,63],[-13,63],[12,63],[17,49],[-52,-17]],"pucks":[[-32,34],[-31,34],[-30,34],[-31.5,33],[-30.5,33],[-31,32],[-28,37],[-27,37],[-26,37],[27,7],[29,7],[31,7]],"roads":[-10.55,8.25,-9.6,8.1],"places":{"bath":[-8.65,-12.28,6.15,2.95],"ramen":[-1.95,-12.35,5.55,2.82],"arcade":[5.15,-12.32,6.42,2.86],"coffee":[-12.86,-0.4,1.91,6.12],"house":[-12.81,-6.74,1.98,4.61],"shrine":[11.25,-6.91,3.55,2.63],"pond":[11.48,3.55,3.32,4.88]},"targets":{"claw":[5.15,-9.98,1.42,2.29],"capsule":[7.28,-10.21,1.26,1.71],"ramen":[-1.95,-10.37,1.41,1.45],"record":[-11.08,0.27,1.25,1.75],"wish":[11.25,-4.98,1.43,2.44],"feed":[9.71,3.55,1.35,1.11],"hoop":[-8.25,9.62,1.32,0.32],"fireworks":[1.65,11.85,1.42,0.77],"train":[0,-22,1.65,1.42],"wheel":[31,-27,1.65,1.42],"cinema":[-30,0,1.65,1.42],"beacon":[0,59,1.65,1.42],"pins":[-36,31,1.65,1.42],"fountain":[31,2,1.65,1.42]},"fixtures":[[5.15,-10.42,1.62,0.94],[7.28,-10.52,1.73,0.69],[3.12,-10.53,1.36,0.75],[-1.95,-10.69,4.92,0.66],[-11.55,0.27,0.84,1.02],[11.25,-5.29,1.89,0.7],[9.72,3.55,0.42,0.76],[-8.25,13.42,0.41,0.43],[1.65,11.85,0.7,0.7],[-8.25,13.78,8.71,0.1],[-12.56,11.14,0.1,5.28],[-3.94,11.14,0.1,5.28],[-1.48,12.96,2.26,0.59],[8.45,12.96,2.26,0.59],[-11.54,5.56,0.59,2.26],[11.45,10.57,2.26,0.59]],"trees":[[-12.55,-11.69,1.02],[-5.19,-10.57,0.68],[1.33,-10.72,0.69],[10.14,-11.78,1.15],[12.36,-10.39,0.93],[-11.88,3.69,0.77],[-12.36,7.28,0.93],[-13.21,12.54,0.61],[-2.39,11.35,1.06],[7.4,11.05,0.91],[9.95,12.42,0.74],[12.43,12.4,1.02],[12.49,7.17,0.96],[12.54,-0.22,0.95],[9.12,-8.31,0.77],[12.61,-8.97,0.69]],"lanterns":[[-10.93,-4.08],[-10.92,6.94],[8.67,-6.02],[8.69,6.79],[2.53,8.53],[-3.25,8.58],[-6.5,-9.96],[2.49,-9.94],[9.32,-2.96],[13.18,-2.96],[9.16,1.25],[9.16,5.85]],"gate":[[9.78,-1.8],[12.72,-1.8]]};
 const canvas = document.querySelector('canvas');
 const renderer = new T.WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance'});
 renderer.setClearColor(0x131930,1);
@@ -1998,6 +2001,39 @@ const neighborhood=(()=>{
   return {update,describe,focus,cancel:()=>{shotView=null},get marker(){return aim(clock)},get tick(){return Math.floor(clock*100)}};
 })();
 
+const weaponModels=district.weapons.map((spec,index)=>{
+  const root=group(island,spec.x,H,spec.z);
+  parts(root,()=>{
+    shadow(0,.006,0,1.12,.52,.72);
+    if(spec.kind==='bat'){
+      box(0,.095,0,.13,.13,1.22,'#a9603d');
+      box(0,.095,.54,.16,.145,.19,'#d88b51');
+      ring(0,.17,-.38,.105,.018,'#f2c16d',[PI/2,0,0],14);
+    }else if(spec.kind==='pipe'){
+      cyl(0,.095,0,.074,1.18,'#8aa2b5',14,.074,[PI/2,0,0]);
+      cyl(0,.095,.48,.088,.12,'#d6e4e9',14,.088,[PI/2,0,0]);
+      ring(0,.095,-.49,.077,.016,'#35495e',[PI/2,0,0],14);
+    }else{
+      box(0,.095,0,.12,.13,.95,'#718ca1');
+      box(0,.105,.47,.34,.12,.13,'#9cb5c3');
+      box(-.09,.105,.47,.12,.16,.16,'#9cb5c3');
+      box(.09,.105,.47,.12,.16,.16,'#9cb5c3');
+      ring(0,.177,-.43,.088,.016,'#d7e7ea',[PI/2,0,0],14);
+    }
+  });
+  return {id:'weapon',index,name:spec.name,spec,x:spec.x,z:spec.z,reach:1.1,root,owner:0};
+});
+function syncWeapons(list){
+  if(!list)return;
+  for(const model of weaponModels){
+    const state=list[model.index];
+    model.owner=state?.Owner||0;
+    model.root.visible=!model.owner;
+  }
+}
+syncWeapons();
+bake();
+
 const city=(()=>{
   const actions={
     train:['月见高架站','海岸线 · 末班列车','发车','列车进站中'],wheel:['星环乐园','点亮十二节观景舱','启动','摩天轮转动中'],
@@ -2538,6 +2574,17 @@ function limbs(){
 }
 buildHead();clothes();limbs();
 const parcel=group(gait[0].palm),sleeved=group(satchel),bottle=group(gait[0].palm);
+const heldBat=group(handItem),heldPipe=group(handItem),heldWrench=group(handItem);
+parts(heldBat,()=>{
+  box(0,-.08,.2,.095,.095,.86,'#a9603d');box(0,-.08,.62,.12,.11,.15,'#d88b51');
+});
+parts(heldPipe,()=>{
+  cyl(0,-.08,.2,.052,.86,'#8aa2b5',12,.052,[PI/2,0,0]);ring(0,-.08,.62,.061,.013,'#d6e4e9',[PI/2,0,0],12);
+});
+parts(heldWrench,()=>{
+  box(0,-.08,.2,.086,.1,.68,'#718ca1');box(0,-.08,.55,.25,.09,.1,'#9cb5c3');
+});
+handItem.visible=false;
 parts(parcel,()=>{
   box(0,-.084,.035,.128,.184,.097,'#ffd378');card(0,-.079,.085,.114,.158,poster[2]);
 });
@@ -2617,15 +2664,17 @@ const splashes=Array.from({length:6},()=>{
 function kickWater(x,z){
   const m=splashes.find(s=>!s.visible)||splashes[0];m.position.set(x,.017,z);m.visible=true;m.userData.age=0;
 }
-const localRig={traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,gait,tresses,shoeShade};
+const localRig={traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,handItem,heldBat,heldPipe,heldWrench,gait,tresses,shoeShade};
 function animatePlayer(p,t,dt,rig=localRig){
-  const {traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,gait,tresses,shoeShade}=rig;
+  const {traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,handItem,heldBat,heldPipe,heldWrench,gait,tresses,shoeShade}=rig;
   const stride=p.stride,amount=p.walk,reach=sin(clamp(p.reach/.49,0,1)*PI),breath=sin(2.75*t);
   traveler.position.set(p.x,p.ground,p.z);traveler.rotation.set(0,p.angle,0);
   hips.position.y=.666-.031*amount*Math.abs(cos(stride));
   chest.rotation.y=.087*sin(stride)*amount-.108*reach;
   chest.rotation.z=.025*amount*cos(stride)+.009*breath;
   chest.rotation.x=.055*amount+.062*reach;
+  const hitAge=p.hit?t-p.hit*.01:99;
+  if(hitAge>=0&&hitAge<.24)chest.rotation.z+=.09*(1-hitAge/.24);
   satchel.visible=true;satchel.rotation.x=.048*amount*sin(2*stride);
   head.rotation.y=.084*sin(1.07*t)*(1-amount)-.045*amount*sin(stride);
   head.rotation.z=-.027*sin(1.31*t)*(1-amount);
@@ -2649,6 +2698,10 @@ function animatePlayer(p,t,dt,rig=localRig){
     }else if(p.can||p.basket){j.arm.rotation.x=.032;j.fore.rotation.x=-1.38;}
   }
   parcel.visible=p.basket&&!p.riding;bottle.visible=p.can&&!p.basket&&!p.riding;
+  const weapon=p.weapon||'',attackAge=p.attack?t-p.attack*.01:99,swing=weapon&&attackAge>=0&&attackAge<.38?sin(clamp(attackAge/.38,0,1)*PI):0;
+  handItem.visible=!!weapon&&!p.riding;
+  heldBat.visible=weapon==='bat';heldPipe.visible=weapon==='pipe';heldWrench.visible=weapon==='wrench';
+  handItem.position.set(.27,.35,.09);handItem.rotation.set(-.42*swing,0,-.62*swing);
   parasol.visible=opened;sleeved.visible=p.borrowed&&!opened;
   if(opened){
     parasol.position.set(.267,.916,.241);parasol.rotation.set(-.157,.1,.159);
@@ -2766,6 +2819,9 @@ const foley=(()=>{
         for(const d of [.253,.444,.524]){pulse(o,259,109,.131,.162,d);ringOut(o,723,.074,.212,d);rustle(o,2270,412,.157,.204,d);}
         break;
       case 'take':rustle(o,1222,782,.163,.193);ringOut(o,1417,.072,.246,.052);break;
+      case 'pickup':rustle(o,980,2140,.18,.19);ringOut(o,1220,.06,.28,.08);break;
+      case 'swing':rustle(o,380,2400,.22,.25);pulse(o,182,87,.16,.08,.03,'triangle');break;
+      case 'hit':pulse(o,118,54,.23,.24,0,'triangle');rustle(o,820,160,.18,.28,.02);break;
       case 'wrap':for(let i=0;i<5;i++)rustle(o,5900,1193,.12,.087,i*.04);break;
       case 'umbrella':rustle(o,740,3720,.48,.229,0,.72,.086);pulse(o,290,93,.158,.105,.145);ringOut(o,778,.047,.247,.15);break;
       case 'till':pulse(o,1675,1675,.096,.087);ringOut(o,784,.077,.4,.135);ringOut(o,1174,.063,.48,.245);rustle(o,930,2073,.35,.072,.35);break;
@@ -2804,7 +2860,7 @@ const foley=(()=>{
   return {enable,update,play,get muted(){return muted},toggle(){muted=!muted;volume();}};
 })();
 
-const p={x:entryX,z:4.18,angle:.35,facing:.35,ground:0,floor:0,walk:0,stride:0,dist:.273,inside:false,awning:false,reach:0,
+const p={x:entryX,z:4.18,angle:.35,facing:.35,ground:0,floor:0,walk:0,stride:0,dist:.273,inside:false,awning:false,reach:0,weapon:'',attack:0,hit:0,
   borrowed:false,basket:false,can:false,vx:0,vz:0,door:0,open:false,vend:0,ready:false,bell:0,till:0,paid:false,lock:0};
 const radius=.237,bodyCapsule=new Capsule(v(),v(),radius),worldGeometry=new T.Group();
 function obstacle(x,z,w,d,rot=0){
@@ -2848,7 +2904,7 @@ const targets=[
   {id:'door',x:entryX,z:entryZ,reach:1.52},
   {id:'umbrella',x:-2.79,z:.98,reach:1.08},
   {id:'machine',x:-5.07,z:1.33,reach:1.2},
-  ...bikes,...motorPool.all,
+  ...bikes,...motorPool.all,...weaponModels,
   {id:'bin',x:-3.886,z:1.021,reach:.939},
   {id:'till',x:-1.453,z:-2.711,reach:1.161,inside:true},
   ...racks.map(s=>({id:'rack',x:s.x,z:s.z,reach:.983,inside:true,rack:s}))
@@ -2858,6 +2914,7 @@ function proximity(){
   let winner=null,score=Infinity;
   for(const it of targets){
     if(it.id!=='door'&&!!it.inside!==p.inside)continue;
+    if(it.id==='weapon'&&it.owner)continue;
     if(p.deck&&it.id!=='cart')continue;
     let x=it.x,z=it.z;
     if(it.id==='cart'){
@@ -2877,7 +2934,7 @@ function proximity(){
     if(it.id==='door'&&abs(p.x-entryX)<.767)rank-=.43;
     if(it.id==='till'&&abs(p.x-it.x)<.677)rank-=.335;
     if(it.owner||it.seats?.every(Boolean))rank+=.32;
-    if(rank<score){score=rank;winner=it.id==='bike'||it.id==='cart'?it:{id:it.id,x,z,rack:it.rack};}
+    if(rank<score){score=rank;winner=it.id==='bike'||it.id==='cart'||it.id==='weapon'?it:{id:it.id,x,z,rack:it.rack};}
   }
   return winner;
 }
@@ -3184,6 +3241,9 @@ function describe({id,name,owner,seats,spec,speed,alt,airborne,deck}){
       if(p.vend>0)return ['自动贩卖机','汽水正滚向取货口','出货中',true];
       if(p.ready)return ['自动贩卖机','取货口有一罐冰汽水','取出'];
       return ['自动贩卖机',p.can?'刚买的月见汽水还冰着':'冰镇月见汽水有货','投币'];
+    case 'weapon':
+      if(owner)return [name,'这件武器已被其他玩家拿走','暂不可用',true];
+      return [name,spec.description||'近战武器 · 只能攻击玩家单位','拾取'];
     case 'bike':
       if(!p.riding&&owner)return [name,'有人正在骑行','使用中',true];
       if(!p.riding)return [name,'车篮上挂着一盏小灯','骑车'];
@@ -3222,7 +3282,8 @@ const hotspots={
   bin:[[-4.22,1.14,.83],[-3.54,1.14,.83]],
   bike:[[0,0,0],[0,0,0]],
   cart:[[0,0,0],[0,0,0]],
-  till:[[-1.03,1.38,-2.86],[-1.93,1.32,-2.76]]
+  till:[[-1.03,1.38,-2.86],[-1.93,1.32,-2.76]],
+  weapon:[[0,0,0]]
 };
 for(const [id,[x,z,,y]] of Object.entries(district.targets))hotspots[id]=[[x,y,z],[x+.29,y,z]];
 const meter=document.createElement('div');meter.id='timing';meter.hidden=true;detailText.after(meter);
@@ -3230,8 +3291,12 @@ for(const rack of racks){
   rack.pins=[-.36,.36,0].map(s=>[rack.x+s*rack.width*cos(rack.rot),rack.bounds.max.y+.06,rack.z-s*rack.width*sin(rack.rot)]);
 }
 const screenPoint=v(),headPoint=v(),footPoint=v();
-function markTarget({id,rack,cycleFrame,body}){
+function markTarget({id,rack,cycleFrame,body,root}){
   if(p.riding)return false;
+  if(id==='weapon'&&root){
+    root.updateMatrixWorld();
+    screenPoint.set(0,.28,0).applyMatrix4(root.matrixWorld).toArray(hotspots.weapon[0]);
+  }
   if(id==='cart')for(const [i,z] of [1.19,-1.19].entries())screenPoint.set(0,2.33,z).applyQuaternion(body.quaternion).add(body.position).toArray(hotspots.cart[i]);
   if(id==='bike'){
     for(const [i,offset] of [.64,-.27].entries()){
@@ -3335,6 +3400,10 @@ const netGame=(()=>{
     if(id==='bell'&&target.id!=='bike')return;
     input();send({type:'use',target:id,vehicle:target.index||0,tick:neighborhood.tick});
   }
+  function attack(){
+    if(blocked()||!p.weapon||p.riding)return;
+    input();send({type:'attack'});
+  }
   function closeChat(){
     line.value='';chat.hidden=true;composing=false;canvas.focus({preventScroll:true});
   }
@@ -3400,6 +3469,7 @@ const netGame=(()=>{
     tag.append(bubble,name);tags.append(tag);tag.hidden=true;
     Object.assign(state,{x:q.X,z:q.Z,angle:q.Angle,walk:q.Walk,stride:q.Stride,ground:deckLevels[q.Deck-1]??floorAt(q.X,q.Z),deck:q.Deck||0,riding});
     const b=mine?ride:{step:v()};b.blend=riding?1:0;b.step.set(q.X,state.ground,q.Z);b.startYaw=q.Angle;
+    Object.assign(state,{weapon:q.Weapon||'',attack:q.Attack||0,hit:q.Hit||0});
     const actor={rig,state,b,tag,bubble,mine,steps:0,water:0};actors.set(q.ID,actor);return actor;
   }
   function remove(id,a){
@@ -3413,6 +3483,7 @@ const netGame=(()=>{
       gameHelp.enter();clearTimeout(timeout);lobby.hidden=true;canvas.focus({preventScroll:true});
       lastInput=lastKeys=0;ride.follow=true;
     }
+    syncWeapons(w.Weapons);
     for(const m of motorPool.all)m.seats=(m===tour?w.Cart:w.Fleet[m.index-1]).Seats.slice(0,m.spec.seats.length);
     for(const m of bikes)m.owner=w.Bikes[m.index].Owner;
     if(first)vehicles(w,1,1);
@@ -3421,7 +3492,7 @@ const netGame=(()=>{
       const car=motorPool.all.find(m=>m.seats.includes(q.ID)),seat=car?car.seats.indexOf(q.ID):-1,vehicle=car||bikes.find(m=>m.owner===q.ID);
       const riding=!!vehicle,a=actors.get(q.ID)||add(q,riding),s=a.state,b=a.b;
       a.q=q;
-      if(a.mine)Object.assign(p,{toys:q.Toys,prizes:q.Prizes,baskets:q.Baskets,meal:q.Meal/100});
+      if(a.mine)Object.assign(p,{toys:q.Toys,prizes:q.Prizes,baskets:q.Baskets,meal:q.Meal/100,weapon:q.Weapon||'',attack:q.Attack||0,hit:q.Hit||0});
       if(s.riding!==riding||s.vehicle&&vehicle&&s.vehicle!==vehicle){
         if(a.mine)touchHUD.release();
         b.step.set(s.x,s.ground,s.z);b.startYaw=s.angle;b.follow=true;s.riding=riding;
@@ -3429,7 +3500,7 @@ const netGame=(()=>{
       }
       if(vehicle){b.vehicle=vehicle;b.seat=seat;}
       s.vehicle=vehicle;s.seat=seat;s.deck=q.Deck||0;
-      Object.assign(s,{borrowed:w.Umbrella===q.ID,can:q.Can,basket:q.Basket,paid:q.Paid,reach:q.Reach,lock:q.Lock});
+      Object.assign(s,{borrowed:w.Umbrella===q.ID,can:q.Can,basket:q.Basket,paid:q.Paid,reach:q.Reach,lock:q.Lock,weapon:q.Weapon||'',attack:q.Attack||0,hit:q.Hit||0});
       if(a.bubble.textContent!==(q.Chat||''))a.bubble.textContent=q.Chat||'';
       a.bubble.hidden=!q.Chat;
     }
@@ -3445,7 +3516,7 @@ const netGame=(()=>{
     for(const [id,a]of actors)remove(id,a);
     me=0;world=null;gameHelp.leave();clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
     waiting(false);issue.textContent=msg;composing=false;
-    Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
+    Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,weapon:'',attack:0,hit:0,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
     p.seat=-1;p.vehicle=null;Object.assign(ride,{heading:-.94,blend:0,bank:0,speed:0,steer:0,phase:.43,spin:0,vehicle:null});
     for(const m of bikes){Object.assign(m,m.home);positionBike(1,false,m,m);m.bellTongue.position.x=0;}
     for(const m of motorPool.all){Object.assign(m,m.home);motorPool.place(m,0);}
@@ -3543,14 +3614,14 @@ const netGame=(()=>{
       tag.style.zIndex=talking?'2':'1';
     }
   }
-  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},step,labels,use,input};
+  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},step,labels,use,attack,input};
 })();
 
 // A captured thumb belongs to its control, never to the camera's pinch gesture.
 const touchHUD=(()=>{
   const el=id=>document.getElementById(id),root=el('touch-hud'),body=document.body,help=el('drive-help'),helpText=el('drive-help-text');
   const pad=el('move-pad'),thumb=pad.querySelector('.thumb'),brake=el('brake-key'),bell=el('bell-key');
-  const view=el('view-key'),sound=el('sound-key'),drive=el('drive-actions'),idle=el('idle-hand');
+  const view=el('view-key'),sound=el('sound-key'),drive=el('drive-actions'),idle=el('idle-hand'),attack=el('attack-key');
   const icons=new Map([...el('action-icons').children].map(n=>[n.dataset.action,n.firstElementChild]));
   const coarse=matchMedia('(pointer:coarse)');
   const flight=el('flight-actions');let lift=0,liftId=null;
@@ -3611,7 +3682,7 @@ const touchHUD=(()=>{
   root.oncontextmenu=e=>e.preventDefault();
   root.addEventListener('pointerdown',()=>foley.enable());
   view.onclick=toggleOverview;el('center-key').onclick=reset;
-  bell.onclick=ringBike;sound.onclick=()=>{foley.toggle();updateSound()};
+  bell.onclick=ringBike;attack.onclick=()=>{foley.enable();netGame.attack()};sound.onclick=()=>{foley.toggle();updateSound()};
   function updateSound(){iconButton(sound,foley.muted,foley.muted?'恢复声音':'静音')}
   function iconButton(button,on,label){
     if(button.title===label)return;
@@ -3637,6 +3708,7 @@ const touchHUD=(()=>{
     updateSound();
     const hideHand=!!target||overview;
     if(idle.hidden!==hideHand)idle.hidden=hideHand;
+    attack.hidden=overview||!p.weapon||p.riding;
     const action=p.riding?'leave':target?.seats?.[0]?'sit':target?.spec?.rotor?'flight':target?.id;
     if(action&&action!==glyph){
       icons.get(glyph)?.remove();useButton.prepend(icons.get(action));glyph=action;
@@ -3770,7 +3842,7 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
 function reset(){neighborhood.cancel();goal=home();ride.follow=true;pose.a=goal.a+Math.atan2(sin(pose.a-goal.a),cos(pose.a-goal.a));}
 function toggleOverview(){clearCommands();overview=!overview;pose=home();goal=home();dirty=true;}
 canvas.addEventListener('dblclick',reset);
-const commands=new Set(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyB','KeyR','KeyF','Space','KeyV','KeyM','Home','Digit0']);
+const commands=new Set(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyB','KeyQ','KeyR','KeyF','Space','KeyV','KeyM','Home','Digit0']);
 addEventListener('keydown',e=>{
   if(netGame?.blocked)return;
   if(e.code==='Space'&&e.target.closest?.('#game-help, #game-help-reopen'))return;
@@ -3781,6 +3853,7 @@ addEventListener('keydown',e=>{
   else if(e.code==='KeyM')foley.toggle();
   else if(e.code==='KeyE')interact();
   else if(e.code==='KeyB')ringBike();
+  else if(e.code==='KeyQ')netGame?.attack();
   else if(e.code==='Space'&&e.target===useButton&&!p.riding)interact();
   else if(e.code==='Space'&&p.riding){if(!netGame&&abs(ride.speed)>.85)foley.play('stop');keys.add(e.code);}
   else if(e.code==='Home'||e.code==='Digit0')reset();

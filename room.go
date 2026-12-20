@@ -19,14 +19,22 @@ type player struct {
 	Baskets                                int    `json:",omitempty"`
 	Toys                                   int    `json:",omitempty"`
 	Meal                                   int64  `json:",omitempty"`
+	Weapon                                 string `json:",omitempty"`
+	Attack, Hit                            int64  `json:",omitempty"`
 	keys                                   int
 	stick                                  *stickInput
 	facing, yaw, vx, vz                    float64
 	lastInput, chatAfter, bellAfter        int64
+	attackAfter                            int64
 }
 type sound struct {
 	Kind string
 	X, Z float64
+}
+type groundWeapon struct {
+	ID, Name, Kind, Description string
+	X, Z                        float64
+	Owner                       int `json:",omitempty"`
 }
 type world struct {
 	Tick                   int64
@@ -35,6 +43,7 @@ type world struct {
 	Cart                   shuttle
 	Fleet                  []shuttle
 	Props                  []prop
+	Weapons                []groundWeapon
 	physics                *simulation
 	Umbrella               int
 	Open, Ready, Threshold bool
@@ -67,9 +76,12 @@ func fresh() *world {
 		{X: -6.03, Z: 4.83, Angle: .35, Phase: 1.7},
 		{X: -4.84, Z: 4.83, Angle: .35, Phase: 2.3},
 		{X: -3.65, Z: 4.83, Angle: .35, Phase: -.6},
-	}, Fleet: make([]shuttle, len(district.Fleet)-1)}
+	}, Fleet: make([]shuttle, len(district.Fleet)-1), Weapons: make([]groundWeapon, len(district.Weapons))}
 	for i, s := range district.Fleet {
 		*w.at(i) = shuttle{X: s.X, Z: s.Z, index: i}
+	}
+	for i, s := range district.Weapons {
+		w.Weapons[i] = groundWeapon{ID: s.ID, Name: s.Name, Kind: s.Kind, Description: s.Description, X: s.X, Z: s.Z}
 	}
 	w.initPhysics()
 	return w
@@ -181,6 +193,7 @@ func (w *world) leave(p *player) {
 		}
 	}
 	w.physics.remove(p)
+	w.releaseWeapon(p)
 	if w.Umbrella == p.ID {
 		w.Umbrella = 0
 	}
@@ -275,6 +288,8 @@ func (w *world) apply(p *player, m command) string {
 		p.Chat = text
 		p.Until = w.Tick + 650
 		p.chatAfter = w.Tick + 55
+	case "attack":
+		return w.attack(p)
 	case "use":
 		if _, ok := district.Targets[m.Target]; ok {
 			if p.Deck != 0 || w.car(p.ID) != nil {
@@ -323,6 +338,9 @@ func (w *world) use(p *player, id string) string {
 	return w.useVehicle(p, id, 0)
 }
 func (w *world) useVehicle(p *player, id string, index int) string {
+	if id == "weapon" {
+		return w.takeWeapon(p, index)
+	}
 	if (id == "bike" || id == "bell") && (index < 0 || index >= len(w.Bikes)) {
 		return "无效的车辆"
 	}
