@@ -1,4 +1,4 @@
-const p={x:entryX,z:4.18,angle:.35,facing:.35,ground:0,floor:0,walk:0,stride:0,dist:.273,inside:false,awning:false,reach:0,weapon:'',attack:0,hit:0,
+const p={x:entryX,z:4.18,angle:.35,facing:.35,ground:0,floor:0,walk:0,stride:0,run:0,stepSize:1,inside:false,awning:false,reach:0,weapon:'',attack:0,hit:0,
   borrowed:false,basket:false,can:false,vx:0,vz:0,door:0,open:false,vend:0,ready:false,bell:0,till:0,paid:false,lock:0};
 const radius=.237,bodyCapsule=new Capsule(v(),v(),radius),worldGeometry=new T.Group();
 function obstacle(x,z,w,d,rot=0){
@@ -163,11 +163,8 @@ function simulate(dt,yaw){
   p.awning=p.x> -6.102&&p.x<2.88&&p.z<1.41&&p.z> -5.41;
   p.floor=floorAt(p.x,p.z);p.ground+=(p.floor-p.ground)*(1-Math.exp(-dt*41));
   p.walk+=(min(1,distance/dt/1.54)-p.walk)*(1-Math.exp(-dt*19));
-  p.stride+=distance*PI/.609;p.dist+=distance;
-  if(p.dist>=.609){
-    p.dist-=.609;const kind=p.inside?'tile':p.floor===0?'road':p.floor>.18?'mat':'stone';foley.play(kind,p.x,p.z);
-    if(kind==='road')kickWater(p.x+.083*cos(p.angle)*Math.sign(cos(p.stride)),p.z-.083*sin(p.angle)*Math.sign(cos(p.stride)));
-  }
+  const previous=p.stride;
+  advanceGait(p,distance,dt,true);footfall(p,previous);
 }
 function stepGame(t,dt,yaw){
   if(netGame){netGame.step(t,dt,yaw);return;}

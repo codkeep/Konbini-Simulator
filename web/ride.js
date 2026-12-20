@@ -51,7 +51,7 @@ function toggleBike(){
     p.riding=true;p.x=bikeTarget.x;p.z=bikeTarget.z;ride.follow=true;
     bikeLight.visible=true;ringBike();
   }
-  p.angle=p.facing=ride.heading;p.reach=p.walk=p.vx=p.vz=p.dist=0;
+  p.angle=p.facing=ride.heading;p.reach=p.walk=p.vx=p.vz=p.run=0;
   p.lock=.35;ride.blocked=0;ride.chain=ride.water=0;dirty=true;
 }
 function rideStep(dt){

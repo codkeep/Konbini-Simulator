@@ -299,26 +299,69 @@ function knockdownPose(rig,age,remaining){
   }
   return down;
 }
+// One half-turn per footfall. Only the animation consumes distance; the game
+// still owns the speed, including indoor movement and the meal boost.
+const walkStep=.609;
+function advanceGait(motion,meters,dt,grounded){
+  const speed=meters/dt;
+  const effort=grounded?clamp((speed-2.11)/.34,0,1):0;
+  const k=1-Math.exp(-dt*14);
+  motion.run+=(effort*effort*(3-2*effort)-motion.run)*k;
+  if(motion.run<.001)motion.run=0;
+  motion.stepSize+=(clamp(.54+.146*speed,.88,1.17)-motion.stepSize)*k;
+  if(grounded)motion.stride+=meters*PI/(walkStep+(motion.stepSize-walkStep)*motion.run);
+}
+function footfall(s,previous){
+  const step=Math.floor(s.stride/PI);
+  if(step<=Math.floor(previous/PI)||s.downUntil||s.jumpY||s.landing)return;
+  const side=step%2?-1:1,forward=.215*s.stepSize*s.run;
+  const x=s.x+side*.092*cos(s.angle)+forward*sin(s.angle);
+  const z=s.z-side*.092*sin(s.angle)+forward*cos(s.angle);
+  const kind=s.inside?'tile':s.floor===0?'road':s.floor>.18?'mat':'stone';
+  foley.play(kind,x,z);
+  if(kind==='road')kickWater(x,z);
+}
+// Foot path: phase (two steps per loop), forward reach, clearance, toe pitch.
+// Extra keys on either end keep the velocity continuous through touchdown.
+const runKeys=[
+  [-.12, .326,.077,-.16], [0, .215,0,-.065], [.14, .075,0,0],
+  [.32,-.105,0,.065], [.46,-.245,0,.41], [.55,-.335,.009,.79],
+  [.68,-.414,.138,1.15], [.86,-.38,.288,1.29], [1.04,-.263,.287,1.11],
+  [1.24,-.09,.174,.84], [1.44,.137,.118,.54], [1.61,.284,.133,.24],
+  [1.76,.355,.149,-.045], [1.88,.326,.077,-.16], [2,.215,0,-.065], [2.14,.075,0,0]
+];
+const runPath=new T.CubicInterpolant(runKeys.map(k=>k[0]),runKeys.flatMap(k=>k.slice(1)),3);
+function runLeg(j,phase,hipY,stepSize,blend){
+  const [reach,lift,pitch]=runPath.evaluate(phase);
+  // Roll off the toe without pushing the sole below the street.
+  const ankle=.102*cos(pitch)+(pitch>0?.168:-.088)*sin(pitch)+max(0,lift);
+  bend(j.thigh,j.shin,.277,.285,reach*stepSize,hipY-ankle,1,blend);
+  j.boot.rotation.x=-j.thigh.rotation.x-j.shin.rotation.x+pitch*blend;
+}
 function animatePlayer(p,t,dt,rig=localRig){
   const {traveler,hips,chest,head,satchel,parasol,sleeved,parcel,bottle,handItem,gait,tresses,shoeShade}=rig;
   const height=p.jumpY||0,air=clamp(height*3.2,0,1),crouch=(p.crouch||0)*(1-air);
   const squat=max(crouch,p.landing||0),stride=p.stride,amount=p.walk*(1-air),reach=sin(clamp(p.reach/.49,0,1)*PI),breath=sin(2.75*t);
+  const run=p.riding||p.downUntil?0:p.run*amount*(1-squat);
+  const drive=cos(stride+.62),bounce=sin(2*stride+.18);
   traveler.position.set(p.x,p.ground+height,p.z);traveler.rotation.set(0,p.angle,0);
+  hips.position.x=.019*run*cos(stride-.61);
   hips.position.y=.666-.031*amount*Math.abs(cos(stride))-.273*squat;
+  hips.position.y+=(.615-.064*bounce-hips.position.y)*run;
   hips.position.z=-.073*squat;
   hips.rotation.x=0;
-  chest.rotation.y=.087*sin(stride)*amount-.108*reach;
-  chest.rotation.z=.025*amount*cos(stride)+.009*breath;
-  chest.rotation.x=.055*amount+.062*reach+.36*squat+.105*air;
+  chest.rotation.y=.087*sin(stride)*amount*(1-run)+.17*drive*run-.108*reach;
+  chest.rotation.z=.025*amount*cos(stride)+.009*breath+.033*run*sin(stride);
+  chest.rotation.x=.055*amount+.062*reach+.36*squat+.105*air+run*(.17+.034*bounce);
   const hitAge=p.hit?t-p.hit*.01:99,flinch=hitAge>=0?max(0,1-hitAge/.27):0;
   chest.rotation.x-=.29*flinch;chest.rotation.z+=.14*flinch;
-  satchel.visible=true;satchel.rotation.x=.048*amount*sin(2*stride);
-  head.rotation.y=.084*sin(1.07*t)*(1-amount)-.045*amount*sin(stride);
+  satchel.visible=true;satchel.rotation.x=.048*amount*sin(2*stride)+run*(.067-.09*cos(2*stride));
+  head.rotation.y=.084*sin(1.07*t)*(1-amount)-.045*amount*sin(stride)*(1-run)-.145*run*drive;
   head.rotation.z=-.027*sin(1.31*t)*(1-amount);
-  head.rotation.x=-.076+.024*breath-.047*amount-.15*flinch-.3*squat-.09*air;
-  head.position.y=.718+.005*breath+.007*amount*cos(stride*2);
+  head.rotation.x=-.076+.024*breath-.047*amount-.15*flinch-.3*squat-.09*air-run*(.145+.026*bounce);
+  head.position.y=.718+.005*breath+.007*amount*cos(stride*2)+.01*run*bounce;
   facePrint.uniforms.decal.value=eyeMaps[+(t%3.79<.116||t%9.3>9.208)];
-  for(const node of tresses)node.rotation.x=.062*sin(3.08*t)+.086*amount*sin(stride);
+  for(const node of tresses)node.rotation.x=.062*sin(3.08*t)+.086*amount*sin(stride)+run*(.2+.095*sin(2*stride-.85));
   const spec=!p.riding&&weaponSpecs.get(p.weapon);
   const opened=p.borrowed&&!p.inside&&!p.awning&&!p.riding&&!spec&&!p.downUntil;
   for(const j of gait){
@@ -336,6 +379,12 @@ function animatePlayer(p,t,dt,rig=localRig){
     j.arm.rotation.z=j.s*(.155+.058*amount+.051*reach+.105*squat+.58*air);
     j.arm.rotation.x=.35*walk+.04*sin(2.75*t)+.038-.34*squat+j.s*.33*air;
     j.fore.rotation.x=-.215-.226*amount-.66*squat-.23*air;
+    if(run>.001){
+      runLeg(j,(stride/PI+(j.s<0?1:0))%2,hips.position.y,p.stepSize,run);
+      const swing=drive*j.s;
+      j.arm.rotation.x+=(.13+.8*swing-j.arm.rotation.x)*run;
+      j.fore.rotation.x+=(-1.32+.19*swing-j.fore.rotation.x)*run;
+    }
     if(j.s>0){
       j.arm.rotation.x-=1.245*reach;j.fore.rotation.x-=.298*reach;
       if(opened){j.arm.rotation.x=-.208;j.fore.rotation.x=-1.642;}
@@ -352,7 +401,7 @@ function animatePlayer(p,t,dt,rig=localRig){
   parasol.visible=opened;sleeved.visible=p.borrowed&&!opened&&!p.downUntil;
   if(opened){
     parasol.position.set(.267,.916,.241);parasol.rotation.set(-.157,.1,.159);
-    parasol.position.y+=.019*amount*cos(stride*2);
+    parasol.position.y+=.019*amount*cos(stride*2)-run*(.05+.046*bounce);
   }
   shoeShade.position.set(p.x,p.floor+.012,p.z);shoeShade.material.opacity=(p.inside?.52:.73)/(1+height*2.5);
   shoeShade.rotation.z=p.angle;shoeShade.scale.y=.607+1.55*p.prone;

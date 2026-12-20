@@ -178,9 +178,10 @@ const netGame=(()=>{
     health.setAttribute('aria-valuemin','0');health.setAttribute('aria-valuemax','100');
     health.append(document.createElement('i'));tag.append(bubble,name,health);tags.append(tag);tag.hidden=true;
     Object.assign(state,{x:q.X,z:q.Z,angle:q.Angle,walk:q.Walk,stride:q.Stride,ground:deckLevels[q.Deck-1]??floorAt(q.X,q.Z),deck:q.Deck||0,riding,
-      crouch:q.Crouching?1:0,jumpY:q.JumpY||0,landing:0});
+      crouch:q.Crouching?1:0,jumpY:q.JumpY||0,landing:0,run:0,stepSize:1});
     const b=mine?ride:{step:v()};b.blend=riding?1:0;b.step.set(q.X,state.ground,q.Z);b.startYaw=q.Angle;
-    const actor={rig,state,b,tag,bubble,health,mine,steps:0,water:0};actors.set(q.ID,actor);return actor;
+    const motion={stride:q.Stride,run:0,stepSize:1};
+    const actor={rig,state,b,tag,bubble,health,mine,motion,steps:0,water:0};actors.set(q.ID,actor);return actor;
   }
   function updateHealth(actor,hp){
     if(actor.hp===hp)return;
@@ -198,7 +199,7 @@ const netGame=(()=>{
   }
   function receive(w){
     if(!me||world&&w.Tick<=world.Tick)return;
-    const first=!world;world=w;receipt=performance.now();dirty=true;
+    const first=!world,elapsed=first?0:(w.Tick-world.Tick)*.01;world=w;receipt=performance.now();dirty=true;
     if(first){
       gameHelp.enter();clearTimeout(timeout);lobby.hidden=true;canvas.focus({preventScroll:true});
       lastInput=lastKeys=0;ride.follow=true;
@@ -211,6 +212,11 @@ const netGame=(()=>{
     for(const q of w.Players){
       const car=motorPool.all.find(m=>m.seats.includes(q.ID)),seat=car?car.seats.indexOf(q.ID):-1,vehicle=car||bikes.find(m=>m.owner===q.ID);
       const riding=!!vehicle,a=actors.get(q.ID)||add(q,riding),s=a.state,b=a.b;
+      if(a.q){
+        // Server stride records distance at the original walking step length.
+        const meters=max(0,q.Stride-a.q.Stride)*walkStep/PI;
+        advanceGait(a.motion,meters,elapsed,!riding&&!q.DownUntil&&!q.JumpY);
+      }
       if(a.q&&!riding&&!q.DownUntil&&!!a.q.JumpY!==!!q.JumpY){
         if(!document.hidden)foley.play(q.JumpY?'jump':'land',q.X,q.Z);
         if(!q.JumpY){s.landing=.43;if(!q.Deck&&!floorAt(q.X,q.Z))kickWater(q.X,q.Z);}
@@ -251,7 +257,7 @@ const netGame=(()=>{
     me=0;world=null;gameHelp.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
     waiting(false);issue.textContent=msg;composing=false;
     Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,weapon:'',attack:0,hit:0,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
-    p.downUntil=p.guardUntil=p.crouch=p.jumpY=p.landing=0;syncWeapons();drawBubbles();
+    p.downUntil=p.guardUntil=p.crouch=p.jumpY=p.landing=p.run=0;syncWeapons();drawBubbles();
     p.seat=-1;p.vehicle=null;Object.assign(ride,{heading:-.94,blend:0,bank:0,speed:0,steer:0,phase:.43,spin:0,vehicle:null});
     for(const m of bikes){Object.assign(m,m.home);positionBike(1,false,m,m);m.bellTongue.position.x=0;}
     for(const m of motorPool.all){Object.assign(m,m.home);motorPool.place(m,0);}
@@ -333,10 +339,11 @@ const netGame=(()=>{
     drawBubbles(w.Shots,clamp(now-w.Tick*.01,0,.04));
     if(w.Shots?.length)dirty=true;
     for(const a of actors.values()){
-      const {q,state:s,b,rig}=a;
-      const x=s.x,z=s.z;
+      const {q,state:s,b,rig,motion}=a;
+      const x=s.x,z=s.z,previous=s.stride;
       s.x=lerp(x,q.X,k);s.z=lerp(z,q.Z,k);s.angle=angle(s.angle,q.Angle,k);
-      s.speed=s.vehicle?.speed||0;s.walk=lerp(s.walk,q.Walk,k);s.stride=lerp(s.stride,q.Stride,k);
+      s.speed=s.vehicle?.speed||0;s.walk=lerp(s.walk,q.Walk,k);
+      s.stride=lerp(s.stride,motion.stride,k);s.run=lerp(s.run,motion.run,k);s.stepSize=lerp(s.stepSize,motion.stepSize,k);
       const car=s.vehicle?.spec?s.vehicle:null;
       s.floor=car?car.alt:deckLevels[s.deck-1]??floorAt(s.x,s.z);
       s.ground=car?s.floor:lerp(s.ground,s.floor,k);
@@ -347,15 +354,15 @@ const netGame=(()=>{
       s.inside=!car&&!s.deck&&insideShop(s.x,s.z);
       s.awning=car?car.spec.model!=='convertible':!s.deck&&s.x> -6.102&&s.x<2.88&&s.z<1.41&&s.z> -5.41;
       const ds=Math.hypot(x-s.x,z-s.z);
-      if(!jumpY&&!s.landing){a.steps+=ds;a.water+=ds;}
-      if(a.steps>=.609&&!car){
-        a.steps%=.609;foley.play(s.riding?'chain':s.inside?'tile':s.floor===0?'road':s.floor>.18?'mat':'stone',s.x,s.z);
+      if(!s.riding)footfall(s,previous);
+      else{
+        a.steps+=ds;a.water+=ds;
+        if(a.steps>=.609&&!car){a.steps%=.609;foley.play('chain',s.x,s.z);}
+        if(a.water>=.28){a.water%=.28;if(!s.floor){
+          if(!car)kickWater(s.x,s.z);
+          else if(s.seat===0&&!car.spec.rotor)for(const side of [-.63,.63]){ridePos.set(side,0,-.88).applyQuaternion(car.body.quaternion).add(car.body.position);kickWater(ridePos.x,ridePos.z);}
+        }}
       }
-      const wetStep=s.riding?.28:.609;
-      if(a.water>=wetStep){a.water%=wetStep;if(!s.floor){
-        if(!car)kickWater(s.x,s.z);
-        else if(s.seat===0&&!car.spec.rotor)for(const side of [-.63,.63]){ridePos.set(side,0,-.88).applyQuaternion(car.body.quaternion).add(car.body.position);kickWater(ridePos.x,ridePos.z);}
-      }}
       animatePlayer(s,now,dt,rig);
       s.landing=max(0,s.landing-3.2*dt);
       if(s.attack||s.hit&&now-s.hit*.01<.2)a.effects??=meleeEffects();
