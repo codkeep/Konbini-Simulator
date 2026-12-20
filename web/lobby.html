@@ -1,0 +1,14 @@
+<div id="names" lang="zh-CN"></div>
+<div id="lobby" lang="zh-CN" role="dialog" aria-modal="true" aria-labelledby="store-name">
+  <form id="join" autocomplete="off">
+    <header><img width="51" height="51" alt=""><h1 id="store-name">月见便利店<small>TSUKIMI MART</small></h1></header>
+    <label for="nick">你的昵称<span id="count"></span></label>
+    <div class="name-row"><input id="nick" autocomplete="off" required enterkeyhint="go" maxlength="24" placeholder="输入昵称" spellcheck="false"><button id="roll" type="button" aria-label="随机昵称" title="随机昵称">{{Dices}}</button></div>
+    <div id="issue" role="alert"></div>
+    <button type="submit" id="enter" disabled><span>加入游戏</span>{{ArrowRight}}</button>
+  </form>
+</div>
+<form id="chat" hidden lang="zh-CN" autocomplete="off">
+  {{MessageCircle}}<input id="line" aria-label="聊天内容" placeholder="说点什么…" maxlength="160" enterkeyhint="send" autocomplete="off"><button type="submit" title="发送" aria-label="发送">{{SendHorizontal}}</button>
+</form>
+<div id="notice" role="status" lang="zh-CN" hidden></div>

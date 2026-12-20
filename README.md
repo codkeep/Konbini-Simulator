@@ -1,0 +1,58 @@
+# 月见便利店 · 雨夜街角联机版
+
+Go + WebSocket + Three.js。每局最多 12 人，提供实时聊天、商店交互、4 辆独立自行车和可供 1 名司机、3 名乘客同乘的观光车。一个进程一个房间，最后一人离开或服务重启后重置。无需数据库，手机可浏览，游玩建议使用键盘和鼠标。
+
+![雨夜街角](docs/net-fleet-island.png)
+
+## 用 GitHub Release 部署
+
+从项目 Releases 下载目标版本的 `compose.yaml`。该文件已固定 GHCR 镜像地址和多架构镜像摘要，适用 Linux AMD64 和 ARM64。**仓库根目录的同名文件默认使用本地镜像，二者用途不同。**
+
+在服务器的部署目录执行以下命令。私有包需要有读取权限的 GitHub 账户，登录密码提示处输入具有 `read:packages` 权限的 classic PAT。不要把令牌写入 Compose、仓库、聊天或命令行参数。公开包可跳过登录。
+
+```sh
+docker login ghcr.io -u YOUR_GITHUB_LOGIN
+docker compose pull
+docker compose up -d --wait
+docker compose ps
+curl -fsS http://127.0.0.1:18276/healthz
+```
+
+直连地址为 `http://服务器IP:18276/`。默认向所有网络接口发布 TCP 18276，按需限制防火墙与安全组来源。游戏昵称不是身份验证，持有链接者均可加入。请勿在聊天或昵称中填写隐私信息。
+
+正式部署建议在同机部署 HTTPS 反向代理。启动前在 `.env` 写 `BIND_IP=127.0.0.1`，将 [Nginx 示例](deploy/nginx.conf.example) 放入已有的 HTTPS `server` 块。可设置 `GAME_PORT=18276` 修改宿主端口；反代需保留原始 Host、Upgrade、Connection，根路径 `/` 和 `/ws` 必须同源。不要将同一房间扩成多个副本。
+
+升级或回滚：换成对应 Release 的 `compose.yaml`，执行 `docker compose pull` 和 `docker compose up -d --wait`。重启会断开本局，建议先等玩家离开。停止：`docker compose down`。
+
+## 从源码构建
+
+`index.html` 是可直接编译进 Go 的前端产物，修改 `web/` 后需重新生成。Go 依赖已随 `vendor/` 提供。Docker 使用 BuildKit，测试在宿主架构的构建阶段运行，运行镜像中仅包含无特权的 Go 程序。
+
+```sh
+# 仅修改前端时需要 Node.js 24
+npm ci --prefix web --ignore-scripts
+node web/build.cjs
+# 在项目根目录运行
+docker build --network=none -t tsukimi-online:local .
+docker compose up -d --wait
+```
+
+也可以不用 Docker，执行 `go test -count=1 ./...` 后用 `go run . -listen 127.0.0.1:18276` 启动，访问 `http://127.0.0.1:18276/`。不要直接打开 HTML 文件。
+
+## 自动发布
+
+[Release 工作流](.github/workflows/release.yml) 在推送到 `main` 或手动运行时触发：重建前端、执行 Go 测试、启动容器检查健康状态和嵌入页面，再推送 `ghcr.io/<owner>/<repo>` 的双架构镜像，创建 GitHub Release 并附上 `compose.yaml`、`nginx.conf.example` 和 `SHA256SUMS`。
+
+首次运行使用 `v1.0.0`，之后按工作流运行号递增，同一次重跑沿用原版本号。另提供 `sha-<12位提交号>` 和指向主分支的 `latest` 标签。仓库需启用 Actions，允许工作流令牌写入 `contents` 和 `packages`。不需要在项目中保存个人令牌。部署到服务器由管理员执行，不会自动重启游戏。
+
+## 操作
+
+- 接受自动生成的昵称、点骰子换名或手动填写。昵称为 1 至 12 个可见字符，房间内不能重名。
+- `W A S D` 移动，`E` 互动或上下车，`B` 按车铃或鸣笛，空格刹车。三辆新车在左侧车位，原车在店门口，右侧街道停放观光车。
+- 观光车优先分配驾驶位，其余玩家按座位顺序乘坐。乘客等停稳再下车；司机下车或掉线后车辆会停车，驾驶位允许其他玩家接手。
+- `Enter` 开始聊天，再按 `Enter` 发送，`Esc` 取消。每条最多 80 个字符，气泡保留约 6.5 秒。
+- 拖动旋转镜头，滚轮缩放，`V` 切换模型全景，`Home` 复位，`M` 静音。建议使用键盘和鼠标。
+
+![观光车联机实测](docs/net-fleet-crew.png)
+
+服务端每秒分发 25 帧完整房间快照，客户端插值显示。`main.go` 处理 HTTP 和同源 WebSocket；`room.go` 管理房间、聊天与共享物件；`world.go` 和 `vehicles.go` 处理移动、碰撞和驾驶权限。浏览器端源码位于 `web/`。

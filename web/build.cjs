@@ -1,0 +1,45 @@
+const fs = require('node:fs');
+const path = require('node:path');
+process.chdir(__dirname);
+const text = file => fs.readFileSync(file,'utf8');
+const pack = s => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
+const three = 'node_modules/three/';
+const imports = {
+  'three/capsule':pack(text(three+'examples/jsm/math/Capsule.js')),
+  'three/octree':pack(text(three+'examples/jsm/math/Octree.js').replaceAll('../math/Capsule.js','three/capsule')),
+  'three/core': pack(text(three+'build/three.core.min.js')),
+  'three': pack(text(three+'build/three.module.min.js').replaceAll('./three.core.min.js','three/core'))
+};
+const online=true;
+const modules=['scene','print','ground','shop','street',...(online?['fleet']:[]),'garden','weather','actor','sound','play','ride','prompt',...(online?['online']:[]),'viewer'];
+const app = (online?'':'const netGame=null;\n')+modules.map(s=>text(s+'.js')).join('\n');
+let lobby='';
+if(online){
+  const dir=path.resolve('node_modules/lucide');
+  const icons=require(dir);
+  lobby=text('lobby.html').replace(/\{\{(\w+)\}\}/g,(_,key)=>`<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icons[key].map(([tag,props])=>`<${tag} ${Object.entries(props).map(([k,v])=>`${k}="${v}"`).join(' ')}/>`).join('')}</svg>`);
+  lobby+=`<!-- ${text(dir+'/LICENSE')} -->`;
+}
+const html = `<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>${online?'月见便利店 · 雨夜街角':'月見マート ・ 雨の帰り道'}</title><link rel="icon" href="data:,">
+<style>*{margin:0;padding:0}html,body,canvas{width:100%;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none;user-select:none}body{background:#101630}canvas{display:block;cursor:grab;outline:0}canvas:active{cursor:grabbing}
+${text('prompt.css')}${online?text('lobby.css'):''}</style>
+<!-- ${text(three+'LICENSE')} -->
+<script type="importmap">${JSON.stringify({imports})}</script></head><body>
+<canvas tabindex="0" aria-label="雨の夜、街角の月見マート"></canvas>
+<div id="target-pin" aria-hidden="true" hidden></div>
+<aside id="interaction" lang="zh-CN" hidden>
+  <img alt="" width="38" height="38">
+  <div role="status" aria-atomic="true"><strong></strong><span></span></div>
+  <button type="button" aria-keyshortcuts="E"><kbd aria-hidden="true">E</kbd><span></span></button>
+</aside>
+${lobby}
+<script type="module">
+import * as T from 'three';
+import { Capsule } from 'three/capsule';
+import { Octree } from 'three/octree';
+${app}
+</script></body></html>`;
+fs.writeFileSync(path.resolve('../index.html'),html);
+console.log('Packed', Buffer.byteLength(html), 'bytes');

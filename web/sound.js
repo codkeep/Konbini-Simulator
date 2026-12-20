@@ -1,0 +1,123 @@
+// A small procedural foley library: resonant impacts, filtered noise and decaying partials.
+const foley=(()=>{
+  let ctx,bus,master,room,noiseSample,rainBed,rainEq,fan,hum,drips,nextDrop=0,muted=false;
+  let listenerX=0,listenerZ=0,yaw=0,tyres,tyreEq,driveTone,driveGain,drivePan;
+  function tap(source,target,gain){const g=ctx.createGain();g.gain.value=gain;source.connect(g);g.connect(target);return g;}
+  function field(x,z){
+    const dx=x-listenerX,dz=z-listenerZ,d=Math.hypot(dx,dz);
+    const pan=ctx.createStereoPanner();pan.pan.value=clamp((dx*cos(yaw)-dz*sin(yaw))/max(1.1,d),-.87,.87);
+    tap(pan,bus,1/(1+.42*d*d));tap(pan,room,.15/(1+d));return pan;
+  }
+  function filter(type,hz,Q=.5){const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=hz;f.Q.value=Q;return f;}
+  function bed(type,f,q,out){
+    const s=ctx.createBufferSource();s.buffer=noiseSample;s.loop=true;const eq=filter(type,f,q);s.connect(eq);
+    const g=tap(eq,out,.00001);s.start(0,Math.random()*6);return [g.gain,eq.frequency];
+  }
+  function enable(){
+    if(ctx){if(ctx.state==='suspended')ctx.resume().catch(()=>{});return;}
+    if(!window.AudioContext)return;
+    try{
+      ctx=new AudioContext();bus=ctx.createGain();master=ctx.createGain();
+      const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-14;limiter.ratio.value=4;limiter.attack.value=.002;limiter.release.value=.18;
+      bus.connect(limiter);limiter.connect(master);master.connect(ctx.destination);master.gain.value=muted?0:.64;
+      noiseSample=ctx.createBuffer(2,ctx.sampleRate*7,ctx.sampleRate);
+      const ir=ctx.createBuffer(2,Math.floor(ctx.sampleRate*.39),ctx.sampleRate);
+      for(let i=0;i<2;i++){
+        const a=noiseSample.getChannelData(i),b=ir.getChannelData(i);
+        for(let j=0;j<a.length;j++)a[j]=Math.random()*2-1;
+        for(let j=0;j<b.length;j++)b[j]=(Math.random()*2-1)*pow(1-j/b.length,4.6);
+      }
+      room=ctx.createConvolver();room.buffer=ir;room.connect(bus);
+      [rainBed,rainEq]=bed('lowpass',4400,.54,bus);[drips]=bed('bandpass',5900,.8,bus);
+      [fan]=bed('bandpass',326,.82,bus);
+      [tyres,tyreEq]=bed('bandpass',860,.65,bus);
+      if(tour){
+        driveTone=ctx.createOscillator();driveTone.type='triangle';drivePan=ctx.createStereoPanner();drivePan.connect(bus);
+        driveGain=tap(driveTone,drivePan,0).gain;driveTone.start();
+      }
+      const s=ctx.createOscillator();s.frequency.value=104;hum=tap(s,bus,0).gain;s.start();
+      ctx.resume().catch(()=>{});
+    }catch(e){ctx=null;console.warn('Audio unavailable:',e.message);}
+  }
+  function volume(){if(master)master.gain.setTargetAtTime(muted||document.hidden?0:.64,ctx.currentTime,.029);}
+  document.addEventListener('visibilitychange',volume);
+  function pulse(out,hz,end,dur,amp,delay=0,type='sine',attack=.004){
+    const start=ctx.currentTime+delay;
+    const o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(hz,start);o.frequency.exponentialRampToValueAtTime(end,start+dur*.87);
+    const g=tap(o,out,0);g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(amp,start+attack);g.gain.exponentialRampToValueAtTime(.00003,start+dur);
+    o.start(start);o.stop(start+dur+.012);
+  }
+  function rustle(out,hz,end,dur,amp,delay=0,q=.9,attack=.004){
+    const start=ctx.currentTime+delay,s=ctx.createBufferSource();s.buffer=noiseSample;
+    const f=filter('bandpass',hz,q);f.frequency.setValueAtTime(hz,start);f.frequency.exponentialRampToValueAtTime(end,start+dur);s.connect(f);
+    const g=tap(f,out,0);g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(amp,start+attack);g.gain.exponentialRampToValueAtTime(.00005,start+dur);
+    s.start(start,Math.random()*5);s.stop(start+dur+.02);
+  }
+  function ringOut(o,f,amp,dur,delay=0){
+    for(const [ratio,g,d] of [[1,1,1],[2.031,.37,.59],[3.81,.114,.31]])pulse(o,f*ratio,f*ratio*.997,dur*d,amp*g,delay);
+  }
+  function play(kind,x=listenerX,z=listenerZ){
+    if(!ctx||muted)return;
+    const o=field(x,z),r=.91+.16*Math.random();
+    switch(kind){
+      case 'road':case 'mat':case 'tile':case 'stone':{
+        let wet=kind==='road',hard=kind==='tile',soft=kind==='mat';
+        pulse(o,(hard?236:153)*r,61,.121,soft?.056:.118);
+        rustle(o,(hard?2300:soft?432:950)*r,212,.098,soft?.12:.24);
+        rustle(o,733*r,381,.09,.12,.067);
+        if(hard)ringOut(o,870*r,.023,.089,.009);
+        if(wet){rustle(o,3650*r,910,.218,.211,.016,.64,.011);for(let i=0;i<5;i++)pulse(o,645+Math.random()*791,1750,.044,.014,.032+i*.014);}
+        break;
+      }
+      case 'open':case 'close':{
+        const on=kind==='open';
+        rustle(o,720,1360,.18,.165);rustle(o,970,419,.72,.112,.033,.99,.13);
+        pulse(o,on?108:235,on?242:113,.67,.048,.018,'triangle',.086);
+        for(let i=0;i<7;i++)rustle(o,450+i*93,670,.178,.046,.026+i*.063);
+        if(on)[659.25,880,987.77,739.99].forEach((f,i)=>ringOut(o,f,.067,.58,.178+i*.131));
+        break;
+      }
+      case 'latch':rustle(o,1815,376,.147,.232);pulse(o,217,84,.154,.125);break;
+      case 'jam':pulse(o,693,623,.141,.089);pulse(o,693,623,.141,.089,.144);break;
+      case 'bike':ringOut(o,1298,.15,1.45);ringOut(o,1720,.083,.93,.094);rustle(o,1830,603,.124,.16);break;
+      case 'board':pulse(o,154,64,.16,.116);rustle(o,1130,318,.178,.118);ringOut(o,823,.042,.27,.055);break;
+      case 'horn':for(const d of [0,.155])for(const f of [394,494])pulse(o,f*.93,f,d?.32:.185,.101,d,'triangle',.021);break;
+      case 'chain':rustle(o,3310*r,1410,.067,.052);ringOut(o,890*r,.012,.064);rustle(o,2650,869,.062,.037,.054);break;
+      case 'stand':pulse(o,293,94,.152,.094);rustle(o,2130,654,.119,.15);ringOut(o,1203,.025,.19,.065);break;
+      case 'stop':rustle(o,1570,405,.23,.214);pulse(o,133,71,.143,.074,.012);break;
+      case 'vend':pulse(o,890,894,.144,.099);rustle(o,306,180,.616,.14,.074,.82,.136);
+        for(const d of [.253,.444,.524]){pulse(o,259,109,.131,.162,d);ringOut(o,723,.074,.212,d);rustle(o,2270,412,.157,.204,d);}
+        break;
+      case 'take':rustle(o,1222,782,.163,.193);ringOut(o,1417,.072,.246,.052);break;
+      case 'wrap':for(let i=0;i<5;i++)rustle(o,5900,1193,.12,.087,i*.04);break;
+      case 'umbrella':rustle(o,740,3720,.48,.229,0,.72,.086);pulse(o,290,93,.158,.105,.145);ringOut(o,778,.047,.247,.15);break;
+      case 'till':pulse(o,1675,1675,.096,.087);ringOut(o,784,.077,.4,.135);ringOut(o,1174,.063,.48,.245);rustle(o,930,2073,.35,.072,.35);break;
+      case 'bin':rustle(o,623,215,.223,.18);pulse(o,116,69,.267,.137,.031);ringOut(o,511,.039,.322,.035);break;
+    }
+  }
+  function update(p,a,open){
+    listenerX=p.x;listenerZ=p.z;yaw=a;
+    if(!ctx||muted||ctx.state!=='running'||document.hidden)return;
+    const t=ctx.currentTime,door=Math.hypot(p.x-entryX,p.z-entryZ);
+    const inside=p.inside,under=p.awning||(p.borrowed&&!p.riding);
+    const speed=abs(p.speed)/3.55,wet=p.floor===0;
+    if(tour){
+      const dx=tour.x-p.x,dz=tour.z-p.z,v=abs(tour.speed),r=Math.hypot(dx,dz);
+      driveGain.setTargetAtTime(.038*min(1,v)/(.91+.25*r*r),t,.073);
+      driveTone.frequency.setTargetAtTime(91+v*47,t,.09);
+      drivePan.pan.setTargetAtTime(p.vehicle===tour?0:clamp((dx*cos(a)-dz*sin(a))/max(r,1.1),-.84,.84),t,.09);
+    }
+    tyres.setTargetAtTime(speed*(wet?.142:.078),t,.066);tyreEq.setTargetAtTime((wet?1030:413)+speed*731,t,.08);
+    const outside=inside?.094+.465*open/(1+door*.94):under?.561:1;
+    rainBed.setTargetAtTime(.112*outside,t,.154);rainEq.setTargetAtTime(542+outside*4210,t,.191);
+    drips.setTargetAtTime(.032*outside,t,.152);
+    const motor=inside?.72:.81/(1+Math.hypot(p.x+5.05,p.z-1.24)**2);
+    fan.setTargetAtTime(.083*motor,t,.217);hum.setTargetAtTime(.0098*motor,t,.148);
+    if(t>=nextDrop){
+      nextDrop=t+.064+Math.random()*.255;
+      const o=field(p.x+Math.random()*3-1.5,p.z+Math.random()*2-1),hz=(under?436:1037)+Math.random()*1701;
+      rustle(o,hz*1.9,hz,.074,.047*outside);pulse(o,hz*.74,hz,.073,.014*outside);
+    }
+  }
+  return {enable,update,play,toggle(){muted=!muted;volume();}};
+})();

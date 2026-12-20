@@ -1,0 +1,231 @@
+const netGame=(()=>{
+  const $=id=>document.getElementById(id);
+  const lobby=$('lobby'),form=$('join'),nick=$('nick'),roll=$('roll'),enter=$('enter'),issue=$('issue');
+  const chat=$('chat'),line=$('line'),notice=$('notice'),tags=$('names');
+  const actors=new Map(),anchor=v(),buttons=['KeyW','KeyS','KeyA','KeyD','Space'];
+  let socket=null,me=0,world=null,timeout,tip,receipt=0,lastInput=0,lastKeys=0,lastYaw=0,composing=false;
+  const live=()=>!!world,blocked=()=>!world||!chat.hidden;
+  const rand=a=>a[Math.floor(Math.random()*a.length)];
+  function reroll(){
+    let name;
+    do{name=rand(['小雨','夜行','柚子','晚风','月光','星野','半夏','云间','橘子','薄荷','浅草','凌晨','桃子','落日','晴天','海盐','花见','青空','雾岛','初雪'])+rand(['汽水','饭团','团子','布丁','列车','邮差','拿铁','面包','风铃','苏打','灯塔','电台','旅人','奶糖','乌龙','小丸','麻薯','可颂','草莓','泡芙'])+String(Math.floor(Math.random()*90+10));}while(name===nick.value);
+    nick.value=name;issue.textContent='';validate();
+  }
+  function validate(){
+    const count=Array.from(nick.value.trim()).length;
+    $('count').textContent=count+' / 12';enter.disabled=!!socket||!count||count>12;
+  }
+  function waiting(value){
+    roll.disabled=nick.disabled=value;enter.querySelector('span').textContent=value?'正在加入…':'加入游戏';validate();
+  }
+  function toast(text){
+    clearTimeout(tip);notice.hidden=false;notice.textContent=text;tip=setTimeout(()=>notice.hidden=true,2050);
+  }
+  function send(obj){if(socket?.readyState===1&&socket.bufferedAmount<16384)socket.send(JSON.stringify(obj));}
+  function input(){
+    if(!world)return;
+    const bits=blocked()?0:buttons.reduce((mask,k,i)=>mask|(keys.has(k)?1<<i:0),0),now=performance.now();
+    if(bits===lastKeys&&now-lastInput<160&&(!bits||p.riding||abs(lastYaw-pose.a)<.005||now-lastInput<45))return;
+    lastInput=now;lastKeys=bits;lastYaw=pose.a;
+    send({type:'input',keys:bits,yaw:pose.a%TAU});
+  }
+  function use(id,target=proximity()){
+    if(blocked()||!target)return;
+    if(id==='bell'&&target===tour){if(!p.riding||p.seat!==0)return;id='horn';}
+    if(id==='bell'&&target.id!=='bike')return;
+    input();send({type:'use',target:id,vehicle:target.index||0});
+  }
+  function closeChat(){
+    line.value='';chat.hidden=true;composing=false;canvas.focus({preventScroll:true});
+  }
+  function submit(){
+    const text=line.value.trim();
+    if(Array.from(text).length>80){toast('每条消息最多 80 个字');return;}
+    if(text)send({type:'chat',text});closeChat();
+  }
+  form.querySelector('img').src=badge.image.toDataURL();
+  nick.addEventListener('input',()=>{issue.textContent='';validate()});
+  roll.onclick=()=>{reroll();roll.animate([{transform:'rotate(-15deg)'},{transform:'rotate(12deg)'},{transform:'none'}],{duration:225})};
+  reroll();if(!matchMedia('(pointer:coarse)').matches){nick.focus();nick.select();}
+  line.oncompositionstart=nick.oncompositionstart=()=>composing=true;
+  line.oncompositionend=nick.oncompositionend=()=>composing=false;
+  line.oninput=()=>chat.querySelector('button').disabled=!line.value.trim();
+  chat.onsubmit=e=>{e.preventDefault();if(!composing)submit()};
+  canvas.addEventListener('pointerdown',()=>{if(!chat.hidden)closeChat()});
+  addEventListener('keydown',e=>{
+    if(!world||e.isComposing||composing||e.keyCode===229)return;
+    if(e.key==='Escape'&&!chat.hidden){e.preventDefault();closeChat();return;}
+    if(e.key!=='Enter'||e.ctrlKey||e.altKey||e.metaKey)return;
+    e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
+    if(!chat.hidden){submit();return;}
+    clearCommands();chat.hidden=false;line.oninput();line.focus({preventScroll:true});updatePrompt(null);
+  },true);
+
+  // Keep geometry and face maps shared. Only the local transforms and shadow are per rig.
+  const coats=['#ffbb32','#50d6ce','#ff8794','#7aa9ff','#abdd72','#e99843','#eb9fea','#53c5ff','#ff785c','#83deb0','#fff3dd','#a6a4ff'];
+  const originals=new Map(),tints=new Map();
+  traveler.traverse(o=>{if(o.isMesh)originals.set(o,o.material)});
+  function coat(src,id){
+    const hex=coats[(id-1)%coats.length];
+    if(hex===yellow||src===toonOutline||src.fragmentShader!==heroShade||src.defines?.PRINT)return src;
+    const key=src.uuid+hex;
+    if(!tints.has(key)){
+      const m=src.clone();m.uniforms={...src.uniforms,coatDye:{value:new T.Vector3(...rgb(hex).slice(0,3))}};
+      m.fragmentShader='uniform vec3 coatDye;\n'+heroShade.replace('vec3 c=paint.rgb;',`vec3 c=paint.rgb;
+        if(distance(c,vec3(255.,187.,50.)/255.)<.008)c=coatDye;
+        if(distance(c,vec3(220.,116.,36.)/255.)<.008)c=coatDye*.69;`);
+      tints.set(key,m);
+    }
+    return tints.get(key);
+  }
+  function rigFor(id){
+    const mine=id===me,root=mine?traveler:traveler.clone(true),copy=new Map();
+    function pair(a,b){copy.set(a,b);if(a.isMesh)b.material=coat(originals.get(a),id);a.children.forEach((child,i)=>pair(child,b.children[i]))}
+    pair(traveler,root);if(mine)return localRig;
+    const shadow=shoeShade.clone();shadow.material=shoeShade.material.clone();scene.add(root,shadow);
+    const joint=obj=>Object.fromEntries(Object.entries(obj).map(([k,v])=>[k,copy.get(v)??v]));
+    return {...joint(localRig),gait:gait.map(joint),tresses:tresses.map(o=>copy.get(o)),shoeShade:shadow};
+  }
+  function add(q,riding){
+    const mine=q.ID===me,rig=rigFor(q.ID),state=mine?p:{};
+    const tag=document.createElement('div'),name=document.createElement('b'),bubble=document.createElement('div');
+    tag.className='tag'+(mine?' mine':'');name.textContent=q.Name;name.dir='auto';
+    bubble.className='say';bubble.hidden=true;bubble.dir='auto';bubble.setAttribute('role','status');
+    tag.append(bubble,name);tags.append(tag);tag.hidden=true;
+    Object.assign(state,{x:q.X,z:q.Z,angle:q.Angle,walk:q.Walk,stride:q.Stride,ground:floorAt(q.X,q.Z),riding});
+    const b=mine?ride:{step:v()};b.blend=riding?1:0;b.step.set(q.X,state.ground,q.Z);b.startYaw=q.Angle;
+    const actor={rig,state,b,tag,bubble,mine,steps:0,water:0};actors.set(q.ID,actor);return actor;
+  }
+  function remove(id,a){
+    if(!a.mine){scene.remove(a.rig.traveler,a.rig.shoeShade);a.rig.shoeShade.material.dispose()}
+    a.tag.remove();actors.delete(id);
+  }
+  function receive(w){
+    if(!me||world&&w.Tick<=world.Tick)return;
+    const first=!world;world=w;receipt=performance.now();dirty=true;
+    if(first){
+      clearTimeout(timeout);lobby.hidden=true;canvas.focus({preventScroll:true});
+      lastInput=lastKeys=0;ride.follow=true;
+    }
+    tour.seats=w.Cart.Seats;
+    for(const m of bikes)m.owner=w.Bikes[m.index].Owner;
+    if(first)vehicles(w,1,1);
+    for(const [id,a]of actors)if(!w.Players.some(q=>q.ID===id))remove(id,a);
+    for(const q of w.Players){
+      const seat=tour.seats.indexOf(q.ID),vehicle=seat>=0?tour:bikes.find(m=>m.owner===q.ID);
+      const riding=!!vehicle,a=actors.get(q.ID)||add(q,riding),s=a.state,b=a.b;
+      a.q=q;
+      if(s.riding!==riding||s.vehicle&&vehicle&&s.vehicle!==vehicle){
+        b.step.set(s.x,s.ground,s.z);b.startYaw=s.angle;b.follow=true;s.riding=riding;
+        s.x=q.X;s.z=q.Z;s.angle=q.Angle;s.ground=floorAt(s.x,s.z);a.steps=a.water=0;
+      }
+      if(vehicle){b.vehicle=vehicle;b.seat=seat;}
+      s.vehicle=vehicle;s.seat=seat;
+      Object.assign(s,{borrowed:w.Umbrella===q.ID,can:q.Can,basket:q.Basket,paid:q.Paid,reach:q.Reach,lock:q.Lock});
+      if(a.bubble.textContent!==(q.Chat||''))a.bubble.textContent=q.Chat||'';
+      a.bubble.hidden=!q.Chat;
+    }
+    for(const e of w.Sounds||[])if(!document.hidden)foley.play(e.Kind,e.X,e.Z);
+    rackUmbrella.visible=!w.Umbrella;
+    p.open=w.Open;p.ready=w.Ready;p.vend=w.Vend;p.bell=0;p.till=w.Till;
+    soda.visible=p.ready||p.vend>0&&p.vend<.22;soda.position.y=.002+.182*min(1,p.vend/.22)**2;
+    checkout.visible=p.till>0;
+    if(first)p.door=w.Door;
+  }
+  function resetLobby(msg){
+    clearTimeout(timeout);const old=socket;socket=null;old?.close();
+    for(const [id,a]of actors)remove(id,a);
+    me=0;world=null;keys.clear();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
+    waiting(false);issue.textContent=msg;composing=false;
+    Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,inside:false,awning:false,reach:0,riding:false,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
+    p.seat=-1;p.vehicle=null;Object.assign(ride,{heading:-.94,blend:0,bank:0,speed:0,steer:0,phase:.43,spin:0,vehicle:null});
+    for(const m of bikes){Object.assign(m,m.home);positionBike(1,false,m,m);m.bellTongue.position.x=0;}
+    Object.assign(tour,tour.home);positionCart();
+    rigFor(1);shoeShade.visible=rackUmbrella.visible=true;soda.visible=checkout.visible=bikeLight.visible=false;
+    doorPosition();overview=false;indoorBlend=0;pose=home();goal=home();dirty=true;
+  }
+  form.onsubmit=e=>{
+    e.preventDefault();if(socket||enter.disabled||composing)return;
+    if(!/^https?:$/.test(location.protocol)){issue.textContent='请通过游戏服务器地址进入';return;}
+    foley.enable();issue.textContent='';
+    const ws=socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');waiting(true);
+    timeout=setTimeout(()=>{if(socket===ws&&!world)resetLobby('连接超时，请重新加入')},14000);
+    ws.onopen=()=>{if(ws===socket)send({type:'join',name:nick.value.trim()})};
+    ws.onmessage=e=>{
+      if(socket!==ws)return;const data=JSON.parse(e.data);
+      if(data.Error){if(!world)resetLobby(data.Error);else toast(data.Error);return;}
+      if(data.You)me=data.You;else if(data.Players)receive(data);
+    };
+    ws.onclose=()=>{if(ws===socket)resetLobby(world?'连接中断，请重新加入':'连接失败，请稍后重试')};
+  };
+  addEventListener('pagehide',()=>{if(socket)resetLobby('')});
+  setInterval(()=>{if(world){if(performance.now()-receipt>12000)resetLobby('连接已超时，请重新加入');else input()}},150);
+
+  const lerp=(old,to,k)=>old+(to-old)*k;
+  const angle=(old,to,k)=>old+Math.atan2(sin(to-old),cos(to-old))*k;
+  const fleet=[...bikes,tour];
+  function vehicles(w,dt,k){
+    for(const m of fleet){
+      const src=m===tour?w.Cart:w.Bikes[m.index];
+      m.x=lerp(m.x,src.X,k);m.z=lerp(m.z,src.Z,k);m.heading=angle(m.heading,src.Angle,k);
+      m.speed=lerp(m.speed,src.Speed,k);m.steer=lerp(m.steer,src.Steer,k);m.spin=lerp(m.spin,src.Spin,k);
+      if(m===tour){positionCart();continue;}
+      m.phase=lerp(m.phase,src.Phase,k);m.bank=lerp(m.bank,src.Bank,k);
+      m.bellTongue.position.x=src.Bell?.022*src.Bell*sin(src.Bell*45):0;
+      positionBike(dt,!!m.owner,m,m);
+    }
+  }
+  function step(t,dt,yaw){
+    if(!world){animatePlayer(p,t,dt);foley.update(p,yaw,p.door);return;}
+    input();
+    const w=world,k=1-Math.exp(-dt*33),now=w.Tick*.01+clamp((performance.now()-receipt)/1000,0,.08);
+    p.door=lerp(p.door,w.Door,k);if(abs(p.door-w.Door)<.001)p.door=w.Door;doorPosition();
+    vehicles(w,dt,k);
+    for(const a of actors.values()){
+      const {q,state:s,b,rig}=a;
+      const x=s.x,z=s.z;
+      s.x=lerp(x,q.X,k);s.z=lerp(z,q.Z,k);s.angle=angle(s.angle,q.Angle,k);
+      s.speed=s.vehicle?.speed||0;s.walk=lerp(s.walk,q.Walk,k);s.stride=lerp(s.stride,q.Stride,k);
+      s.floor=floorAt(s.x,s.z);s.ground=lerp(s.ground,s.floor,k);
+      s.inside=s.x> -5.67&&s.x<2.47&&s.z<entryZ&&s.z> -5.231;
+      s.awning=s.vehicle===tour||s.x> -6.102&&s.x<2.88&&s.z<1.41&&s.z> -5.41;
+      const ds=Math.hypot(x-s.x,z-s.z);a.steps+=ds;a.water+=ds;
+      if(a.steps>=.609&&s.vehicle!==tour){
+        a.steps%=.609;foley.play(s.riding?'chain':s.inside?'tile':s.floor===0?'road':s.floor>.18?'mat':'stone',s.x,s.z);
+      }
+      const wetStep=s.riding?.28:.609;
+      if(a.water>=wetStep){a.water%=wetStep;if(!s.floor){
+        if(s.vehicle!==tour)kickWater(s.x,s.z);
+        else if(s.seat===0)for(const side of [-.63,.63]){ridePos.set(side,0,-.88).applyQuaternion(tour.body.quaternion).add(tour.body.position);kickWater(ridePos.x,ridePos.z);}
+      }}
+      animatePlayer(s,now,dt,rig);
+      b.blend=clamp(b.blend+(s.riding?1:-1)*dt*3.45,0,1);
+      if(b.blend>0&&b.vehicle){
+        const m=b.vehicle;b.heading=m.heading;b.speed=m.speed;b.phase=m.phase;b.steer=m.steer;
+        if(m===tour)posePassenger(rig,s,b,now);else poseRider(rig,s,b,now,m);
+      }else {rig.shoeShade.visible=true;b.vehicle=null;}
+      if(ds>.0001||s.reach>0||b.blend>0&&b.blend<1)dirty=true;
+    }
+    foley.update(p,yaw,p.door);
+  }
+  function labels(){
+    if(!world)return;
+    const placed=[],visible=[];
+    for(const {tag,rig,state:s,bubble} of actors.values()){
+      anchor.copy(rig.traveler.position);anchor.y+=s.vehicle===tour?2.27:s.borrowed&&!s.inside&&!s.awning&&!s.riding?2.2:s.riding?2.08:1.87;
+      anchor.project(cam);tag.hidden=abs(anchor.z)>1||abs(anchor.x)>1.04||anchor.y< -1.08||anchor.y>1.4;
+      if(!tag.hidden)visible.push({tag,x:(1+anchor.x)*innerWidth*.5,y:(1-anchor.y)*innerHeight*.5,talking:!bubble.hidden});
+    }
+    visible.sort((a,b)=>b.y-a.y);
+    for(const {tag,x,y,talking} of visible){
+      const w=tag.offsetWidth,h=tag.offsetHeight,left=clamp(x-w/2,6,innerWidth-w-6);
+      let top=clamp(y-h,6,innerHeight-h-6);
+      for(const r of placed)if(left<r.right+5&&left+w>r.left-5&&top+h>r.top-4&&top<r.bottom+4)top=r.top-h-5;
+      if(top<4&&!talking){tag.hidden=true;continue;}
+      top=max(4,top);placed.push({left,top,right:left+w,bottom:top+h});
+      tag.style.transform=`translate(${Math.round(left)}px,${Math.round(top)}px)`;
+      tag.style.zIndex=talking?'2':'1';
+    }
+  }
+  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},step,labels,use,input};
+})();

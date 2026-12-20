@@ -1,0 +1,356 @@
+package main
+
+import (
+	"math"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+const capacity = 12
+
+type player struct {
+	ID                                     int
+	Name                                   string
+	X, Z, Angle, Walk, Stride, Reach, Lock float64
+	Can, Basket, Paid                      bool
+	Chat                                   string `json:",omitempty"`
+	Until                                  int64  `json:",omitempty"`
+	keys                                   int
+	facing, yaw, vx, vz                    float64
+	lastInput, chatAfter, bellAfter        int64
+}
+type sound struct {
+	Kind string
+	X, Z float64
+}
+type world struct {
+	Tick                   int64
+	Players                []*player
+	Bikes                  [4]bicycle
+	Cart                   shuttle
+	Umbrella               int
+	Open, Ready, Threshold bool
+	Door, Vend, Till       float64
+	Sounds                 []sound `json:",omitempty"`
+	nextID                 int
+}
+type command struct {
+	Type, Name, Text, Target string
+	Keys, Vehicle            int
+	Yaw                      float64
+}
+
+func fresh() *world {
+	return &world{Bikes: [4]bicycle{
+		{X: 1.225, Z: 1.39, Angle: -.94, Phase: .43},
+		{X: -6.03, Z: 4.83, Angle: .35, Phase: 1.7},
+		{X: -4.84, Z: 4.83, Angle: .35, Phase: 2.3},
+		{X: -3.65, Z: 4.83, Angle: .35, Phase: -.6},
+	}, Cart: shuttle{X: 5.54, Z: -.87}}
+}
+func (w *world) sound(k string, x, z float64) { w.Sounds = append(w.Sounds, sound{k, x, z}) }
+func clean(s string, n int) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if utf8.RuneCountInString(s) > n {
+		return ""
+	}
+	visible := false
+	for _, r := range s {
+		if !unicode.IsPrint(r) || r == '\u2800' || r == '\u3164' || r == '\uffa0' || r == '\u115f' || r == '\u1160' {
+			return ""
+		}
+		if !unicode.IsMark(r) && r != ' ' {
+			visible = true
+		}
+	}
+	if !visible {
+		return ""
+	}
+	return s
+}
+func (w *world) join(name string) (*player, string) {
+	name = clean(name, 12)
+	if name == "" {
+		return nil, "请输入 1 至 12 个可见字符"
+	}
+	if len(w.Players) >= capacity {
+		return nil, "街角已满，请稍后再来"
+	}
+	for _, p := range w.Players {
+		if strings.EqualFold(p.Name, name) {
+			return nil, "这个昵称有人用了，换一个吧"
+		}
+	}
+	w.nextID++
+	p := &player{ID: w.nextID, Name: name, Angle: .35, facing: .35}
+	// Fill the centre of the crossing first, keeping the parked bike clear.
+	for i := 0; i < 28; i++ {
+		x := doorX + [7]float64{0, 1.44, -1.44, 2.88, -2.88, 4.32, -4.32}[i%7]
+		z := 4.18 + [4]float64{0, 1.03, 2.06, -.93}[i/7]
+		q := point{x, z}
+		taken := w.vehicleContact(&q, radius+.05, nil, false)
+		for _, peer := range w.Players {
+			if math.Hypot(peer.X-x, peer.Z-z) < .85 {
+				taken = true
+				break
+			}
+		}
+		if !taken {
+			p.X, p.Z = x, z
+			break
+		}
+	}
+	w.Players = append(w.Players, p)
+	return p, ""
+}
+func (w *world) leave(p *player) {
+	for i, q := range w.Players {
+		if p == q {
+			w.Players = append(w.Players[:i], w.Players[i+1:]...)
+			break
+		}
+	}
+	if b := w.mount(p.ID); b != nil {
+		b.release()
+	}
+	if i := w.Cart.seat(p.ID); i >= 0 {
+		w.Cart.vacate(i)
+	}
+	if w.Umbrella == p.ID {
+		w.Umbrella = 0
+	}
+	w.Threshold = w.inDoor()
+}
+func (w *world) inDoor() bool {
+	for _, q := range w.Players {
+		if math.Abs(q.X-doorX) < 1.142 && math.Abs(q.Z-doorZ) < .348 {
+			return true
+		}
+	}
+	return false
+}
+func (w *world) step() {
+	w.Tick++
+	if !w.Open && w.Door > 0 && w.inDoor() {
+		w.Open = true
+		w.sound("jam", doorX, doorZ)
+	}
+	inc := dt * 1.856
+	if !w.Open {
+		inc = -inc
+	}
+	prev := w.Door
+	w.Door = clamp(w.Door+inc, 0, 1)
+	if prev != w.Door && (w.Door == 0 || w.Door == 1) {
+		w.sound("latch", doorX, doorZ)
+	}
+	w.Till = math.Max(0, w.Till-dt)
+	for i := range w.Bikes {
+		b := &w.Bikes[i]
+		b.Bell = math.Max(0, b.Bell-dt)
+	}
+	if w.Vend > 0 {
+		w.Vend = math.Max(0, w.Vend-dt)
+		w.Ready = w.Vend == 0
+	}
+	for _, p := range w.Players {
+		if w.Tick-p.lastInput > 65 {
+			p.keys = 0
+		}
+		if p.Until != 0 && w.Tick >= p.Until {
+			p.Chat = ""
+			p.Until = 0
+		}
+		p.Lock = math.Max(0, p.Lock-dt)
+		p.Reach = math.Max(0, p.Reach-dt)
+		if b := w.mount(p.ID); b != nil {
+			w.ride(p, b)
+		} else if i := w.Cart.seat(p.ID); i == 0 {
+			w.drive(p)
+		} else if i < 0 {
+			w.walk(p)
+		}
+	}
+	// Place every passenger after the vehicle update, irrespective of join order.
+	for _, p := range w.Players {
+		if i := w.Cart.seat(p.ID); i >= 0 {
+			w.Cart.place(p, i)
+		}
+	}
+	w.Threshold = w.inDoor()
+}
+func (w *world) apply(p *player, m command) string {
+	switch m.Type {
+	case "input":
+		if m.Keys < 0 || m.Keys > 31 || math.Abs(m.Yaw) > 1e5 {
+			return ""
+		}
+		if m.Keys&brake != 0 && p.keys&brake == 0 {
+			b := w.mount(p.ID)
+			if b != nil && math.Abs(b.Speed) > .85 || w.Cart.Seats[0] == p.ID && math.Abs(w.Cart.Speed) > .85 {
+				w.sound("stop", p.X, p.Z)
+			}
+		}
+		p.keys = m.Keys
+		p.yaw = m.Yaw
+		p.lastInput = w.Tick
+	case "chat":
+		text := clean(m.Text, 80)
+		if text == "" {
+			return "请输入 1 至 80 个可见字符"
+		}
+		if w.Tick < p.chatAfter {
+			return "发得太快了，请稍等"
+		}
+		p.Chat = text
+		p.Until = w.Tick + 650
+		p.chatAfter = w.Tick + 55
+	case "use":
+		return w.useVehicle(p, m.Target, m.Vehicle)
+	}
+	return ""
+}
+
+type target struct{ x, z, r float64 }
+
+var objects = map[string]target{"door": {doorX, doorZ, 1.52}, "umbrella": {-2.79, .98, 1.08}, "machine": {-5.07, 1.33, 1.2}, "bin": {-3.886, 1.021, .939}, "till": {-1.453, -2.711, 1.161}}
+
+func (w *world) locate(p *player, id string, b *bicycle) (target, bool) {
+	t, ok := objects[id]
+	if id != "door" && p.inside() != (id == "rack" || id == "till") {
+		return t, false
+	}
+	switch id {
+	case "rack":
+		best := math.Inf(1)
+		for _, b := range shelves {
+			dx, dz := math.Max(0, b.w/2-.065), math.Max(0, b.d/2-.065)
+			if b.w > b.d {
+				dz = 0
+			} else {
+				dx = 0
+			}
+			x, z := b.x+clamp(p.X-b.x, -dx, dx), b.z+clamp(p.Z-b.z, -dz, dz)
+			if d := math.Hypot(x-p.X, z-p.Z); d < best {
+				best = d
+				t = target{x, z, .983}
+				ok = true
+			}
+		}
+	case "bike", "bell":
+		t = target{b.X, b.Z, 1.45}
+		ok = true
+	case "cart", "horn":
+		spot := w.Cart.nearest(p)
+		t = target{spot.x, spot.z, .91}
+		ok = true
+	}
+	return t, ok && math.Hypot(p.X-t.x, p.Z-t.z) <= t.r+.12
+}
+func (w *world) use(p *player, id string) string {
+	return w.useVehicle(p, id, 0)
+}
+func (w *world) useVehicle(p *player, id string, index int) string {
+	if index < 0 || index >= len(w.Bikes) {
+		return "无效的车辆"
+	}
+	b := &w.Bikes[index]
+	if p.Lock > 0 && id != "bell" && id != "horn" {
+		return ""
+	}
+	if owned := w.mount(p.ID); owned != nil && (owned != b || id != "bike" && id != "bell") {
+		return "请先下车"
+	}
+	if w.Cart.seat(p.ID) >= 0 && id != "cart" && id != "horn" {
+		return "请先下车"
+	}
+	t, ok := w.locate(p, id, b)
+	if !ok {
+		return "再靠近一点"
+	}
+	play := func(k string) { w.sound(k, t.x, t.z) }
+	switch id {
+	case "cart", "horn":
+		return w.board(p, id == "horn")
+	case "bell", "bike":
+		if b.Owner != 0 && b.Owner != p.ID {
+			return "自行车正在使用中"
+		}
+		if id == "bell" {
+			if w.Tick >= p.bellAfter {
+				b.Bell = 1.1
+				p.bellAfter = w.Tick + 33
+				play("bike")
+			}
+			return ""
+		}
+		if b.Owner == p.ID {
+			if math.Abs(b.Speed) > .85 {
+				play("stop")
+			}
+			b.Speed = 0
+			spot, ok := w.park(b, p)
+			if !ok {
+				return "这里没有落脚的空地"
+			}
+			p.X, p.Z = spot.x, spot.z
+			b.release()
+			play("stand")
+		} else {
+			b.Owner = p.ID
+			p.X, p.Z = b.X, b.Z
+			b.Bell = 1.1
+			play("bike")
+		}
+		p.Angle, p.facing = b.Angle, b.Angle
+		p.Walk, p.Reach, p.vx, p.vz = 0, 0, 0, 0
+		p.Lock = .35
+		return ""
+	case "door":
+		if w.Open && w.inDoor() {
+			return "门口有人，暂时无法关门"
+		}
+		w.Open = !w.Open
+		if w.Open {
+			play("open")
+		} else {
+			play("close")
+		}
+	case "umbrella":
+		if w.Umbrella == p.ID {
+			w.Umbrella = 0
+		} else if w.Umbrella == 0 {
+			w.Umbrella = p.ID
+		} else {
+			return "红伞已经借出"
+		}
+		play("umbrella")
+	case "machine":
+		if w.Ready {
+			p.Can = true
+			w.Ready = false
+			play("take")
+		} else if w.Vend == 0 {
+			w.Vend = .571
+			play("vend")
+		} else {
+			return ""
+		}
+	case "bin":
+		p.Can = false
+		play("bin")
+	case "rack":
+		p.Basket = !p.Basket
+		play("wrap")
+	case "till":
+		p.Paid = p.Basket
+		p.Basket = false
+		w.Till = 1.14
+		play("till")
+	}
+	p.facing = math.Atan2(t.x-p.X, t.z-p.Z)
+	p.Lock = .228
+	p.Reach = .49
+	return ""
+}

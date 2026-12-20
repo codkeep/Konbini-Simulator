@@ -1,0 +1,43 @@
+#lobby,#names,#chat,#notice{font:14px/1.45 'Microsoft YaHei UI','PingFang SC',sans-serif;color:#fffbed;position:fixed;box-sizing:border-box}
+#lobby[hidden],#chat[hidden],#names [hidden]{display:none}
+#lobby{inset:0;display:grid;place-items:center;z-index:5;background:#08162929;overflow:auto;touch-action:pan-y}
+#join,#chat{border-radius:8px;background:#102f41f2;border:1px solid #a2eadd8a;backdrop-filter:blur(13px);box-shadow:0 12px 34px #08133252,inset 0 0 0 2px #112e407a}
+#join{box-sizing:border-box;position:relative;left:min(17%,260px);width:min(350px,100vw - 32px);padding:25px 26px 26px;overflow:hidden}
+#join:before{content:'';position:absolute;left:0;top:0;width:100%;height:4px;background:#22cec0;border-bottom:2px solid #fff5d7;box-shadow:0 2px #ffb64d}
+#join header{display:flex;align-items:center;gap:13px;margin:3px 0 22px}
+#join h1{font-size:23px;line-height:1.36}
+#join small{font:700 11px/1.6 Arial,sans-serif;color:#8ce1d6;display:block}
+#join label{display:flex;justify-content:space-between;color:#dcf5f1;font-weight:600;align-items:center;margin:0 0 7px}
+#count{font-size:12px;font-weight:400;color:#bcdee0}
+.name-row{display:flex;gap:9px}
+#join input,#chat input{box-sizing:border-box;min-width:0;flex:1;font:inherit;font-size:16px;user-select:text;outline:0;touch-action:manipulation}
+#nick{border-radius:5px;padding:0 13px;background:#f3fbf6;color:#13384a;border:2px solid transparent;caret-color:#007f78}
+#nick:focus{border-color:#5ae0cf}
+#join button,#chat button{display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;height:46px;min-width:46px;font:inherit;font-weight:bold;border:0;border-radius:5px;touch-action:manipulation;transition:filter .14s,transform .14s}
+#join button:enabled:hover,#chat button:enabled:hover{filter:brightness(1.14)}
+#join button:active,#chat button:active{transform:translateY(1px)}
+#join button:focus-visible,#chat button:focus-visible{outline:2px solid #95fff3;outline-offset:3px}
+#join button:disabled,#chat button:disabled{opacity:.57;cursor:default}
+#join #roll{background:#215669;color:#b5fff0;border:1px solid #629caa}
+#roll svg{width:24px;height:24px}
+#issue{font-size:13px;color:#ffccae;line-height:21px;min-height:21px}
+#join #enter{width:100%;background:#ffcf66;color:#17334a;box-shadow:inset 0 1px #fff0ad,0 3px #b47637;font-size:16px}
+#chat:not([hidden]){z-index:4;display:flex;width:min(460px,100vw - 24px);bottom:max(5.6vh,15px + env(safe-area-inset-bottom));align-items:center;padding:7px 8px 7px 16px;gap:12px;left:50%;transform:translateX(-50%);color:#97f5de}
+#chat input{border:0;background:transparent;color:#fffef1;height:42px}
+#chat input::placeholder{color:#b9ced2}
+#chat button{color:#11314a;background:#ffcf66;height:40px;min-width:42px}
+#notice{z-index:4;top:9%;left:50%;transform:translateX(-50%);background:#12304cea;padding:7px 14px;border-radius:6px;text-align:center;width:max-content;max-width:90vw}
+#names{pointer-events:none;inset:0;overflow:hidden;z-index:1}
+.tag{position:absolute;top:0;left:0;text-align:center;display:flex;flex-direction:column;align-items:center;width:max-content;max-width:calc(100vw - 22px);filter:drop-shadow(0 1px 3px #11173c70)}
+.tag b{display:block;padding:2px 9px;font-size:12px;line-height:18px;max-width:min(182px,75vw);white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#fff;background:#0a293eda;border-radius:5px;border:1px solid #fff6;box-sizing:border-box}
+.tag.mine b{background:#ffdb82;color:#142e41;border-color:#fff4b4}
+.say{position:relative;margin-bottom:8px;padding:8px 13px;color:#112d41;background:#fffcf0;white-space:pre-wrap;max-width:min(226px,72vw);overflow-wrap:anywhere;border-radius:13px;text-align:left;font-size:15px;line-height:1.46;font-weight:500}
+.say:after{content:'';position:absolute;left:calc(50% - 6px);bottom:-6px;border-top:7px solid #fffcf0;border-left:6px solid transparent;border-right:6px solid transparent}
+#interaction,#target-pin{z-index:2}
+@media(max-aspect-ratio:1/1),(max-width:680px) and (min-height:510px){
+  #lobby{align-items:end}
+  #join{left:0;margin-bottom:max(4vh,14px + env(safe-area-inset-bottom));padding:20px 20px 21px}
+  #join header{margin:0 0 12px}#join h1{font-size:20px}#join img{width:41px;height:41px}
+}
+@media(max-height:510px){#join{left:15%;width:min(310px,68vw);padding:18px}#join header{margin:0 0 10px}#join h1{font-size:18px}#join img{width:40px;height:40px}#issue{font-size:12px}}
+@media(max-width:500px) and (max-height:510px){#join{left:0;width:calc(100vw - 24px);margin:8px 0}}

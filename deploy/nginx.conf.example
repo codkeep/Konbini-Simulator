@@ -1,0 +1,12 @@
+# 放在已配置 HTTPS 的 server {} 内，容器端口绑定到 127.0.0.1。
+location / {
+    proxy_pass http://127.0.0.1:18276;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_read_timeout 90s;
+    proxy_send_timeout 90s;
+    proxy_buffering off;
+}

@@ -1,0 +1,13 @@
+/direct/
+/Stop-Test.ps1
+/Multiplayer.png
+*.exe
+*.log
+*.tar
+*.tar.gz
+*.zip
+.env*
+!.env.example
+node_modules/
+/tsukimi
+.DS_Store

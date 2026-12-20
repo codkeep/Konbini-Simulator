@@ -1,0 +1,19 @@
+name: tsukimi
+services:
+  game:
+    image: ${TSUKIMI_IMAGE:-tsukimi-online:local}
+    restart: unless-stopped
+    ports:
+      - "${BIND_IP:-0.0.0.0}:${GAME_PORT:-18276}:8080"
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 96
+    mem_limit: 192m
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "2"
