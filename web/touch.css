@@ -127,10 +127,6 @@ body.mouse-look canvas,body.mouse-look canvas:active{cursor:none}
 .touch:is([data-control=bike],[data-control=driver],[data-control=passenger],[data-control=train]) #interaction [role=status]{top:calc(var(--top) + 58px);left:var(--left);right:auto;bottom:auto;text-align:left;max-width:none}
 .touch #chat:not([hidden]){bottom:max(var(--base),var(--keyboard,0px) + 8px);gap:7px;padding:6px 6px 6px 12px}
 .touch #chat #end-chat{display:flex;min-width:38px;background:none;color:#d5f3ed}
-.touch #chat-history:not([hidden]){left:var(--left);right:auto;top:calc(var(--top) + 120px);bottom:auto;transform:none;width:min(78vw,360px);max-height:min(36vh,280px);padding:8px 10px}
-.touch #chat-history:not([hidden]):before{font-size:10px}
-.touch .chat-history-row{grid-template-columns:50px max-content minmax(0,1fr);gap:6px;line-height:19px}
-.touch .chat-history-row b{max-width:76px}
 .touch #notice{top:calc(var(--top) + 61px)}
 @media(max-width:740px){
   .touch #interaction[data-target=rail] [role=status]{top:calc(var(--top) + 88px);left:var(--left);right:auto;bottom:auto;text-align:left}
