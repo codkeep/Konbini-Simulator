@@ -560,7 +560,7 @@ THE SOFTWARE.
     <details id="touch-info">
       <summary aria-label="游戏信息" title="游戏信息"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary>
       <div class="game-help-credit">
-        <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><span class="game-help-build">版本 v1.0.23</span></div>
+        <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><span class="game-help-build">版本 v1.0.24</span></div>
         <div class="game-help-meta"><span>制作方 QQ 群</span><span>289304672</span></div>
         <a class="game-help-meta" href="https://game.codkeep.com" target="_blank" rel="noreferrer"><span>游戏入口</span><span>game.codkeep.com <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span></a>
       </div>
@@ -618,7 +618,7 @@ THE SOFTWARE.
     <div class="game-help-line"><span class="game-help-key">鼠标</span><span>移动转向 · 滚轮缩放</span></div>
     <div class="game-help-line"><span class="game-help-key">Esc</span><span>释放鼠标 · 点击画面锁定</span></div>
     <footer class="game-help-credit" aria-label="制作方信息">
-      <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><span class="game-help-build">版本 v1.0.23</span></div>
+      <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><span class="game-help-build">版本 v1.0.24</span></div>
       <div class="game-help-meta"><span>制作方 QQ 群</span><span>289304672</span></div>
       <a class="game-help-meta" href="https://game.codkeep.com" target="_blank" rel="noreferrer"><span>游戏入口</span><span>game.codkeep.com <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span></a>
     </footer>
@@ -5658,6 +5658,16 @@ function canRide(x,z,a){
   for(const [along,r] of footprint)if(!streetClear(x+dx*along,z+dz*along,r))return false;
   return true;
 }
+function canRidePath(x0,z0,a0,x1,z1,a1){
+  const turnAmount=Math.atan2(sin(a1-a0),cos(a1-a0));
+  const distance=Math.max(Math.hypot(x1-x0,z1-z0),Math.abs(turnAmount));
+  const steps=Math.max(1,Math.ceil(distance/.05));
+  for(let i=1;i<=steps;i++){
+    const k=i/steps;
+    if(!canRide(x0+(x1-x0)*k,z0+(z1-z0)*k,a0+turnAmount*k))return false;
+  }
+  return true;
+}
 function parkedContact(x,z){
   const fx=sin(ride.heading),fz=cos(ride.heading);
   const along=clamp((x-bikeTarget.x)*fx+(z-bikeTarget.z)*fz,-.78,.76);
@@ -5707,10 +5717,10 @@ function rideStep(dt){
   if(abs(b.steer)<.001)b.steer=0;
   const turn=b.steer*(1.85+.22*abs(b.speed))*(b.speed<-.05?-1:1)*dt;
   const a=b.heading+turn;
-  if(turn&&canRide(p.x,p.z,a))b.heading=a;
+  if(turn&&canRidePath(p.x,p.z,b.heading,p.x,p.z,a))b.heading=a;
   const ds=b.speed*dt,fx=sin(b.heading),fz=cos(b.heading);
   const x=p.x+fx*ds,z=p.z+fz*ds;
-  if(ds&&canRide(x,z,b.heading)){
+  if(ds&&canRidePath(p.x,p.z,b.heading,x,z,b.heading)){
     p.x=bikeTarget.x=x;p.z=bikeTarget.z=z;
     b.spin-=ds/.365;b.phase-=ds*TAU/2.44;
     b.chain+=abs(ds);b.water+=abs(ds);

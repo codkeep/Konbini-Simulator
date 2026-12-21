@@ -82,3 +82,40 @@ func TestBridgeGuardRails(t *testing.T) {
 		t.Fatalf("crossed bridge guard: %+v", c)
 	}
 }
+
+func TestAircraftPathSweepFindsIntermediateObstacles(t *testing.T) {
+	w := fresh()
+	c := w.at(4)
+	c.Alt = 1
+	for x0 := -14.; x0 <= 14.; x0 += .5 {
+		for z0 := -14.; z0 <= 14.; z0 += .5 {
+			probe := *c
+			probe.X, probe.Z = x0, z0
+			if !w.skyPoseClear(&probe, x0, z0, probe.Alt, probe.Angle) {
+				continue
+			}
+			for x1 := -14.; x1 <= 14.; x1 += .5 {
+				for z1 := -14.; z1 <= 14.; z1 += .5 {
+					if math.Hypot(x1-x0, z1-z0) < 2 {
+						continue
+					}
+					if !w.skyPoseClear(&probe, x1, z1, probe.Alt, probe.Angle) {
+						continue
+					}
+					steps := int(math.Ceil(math.Hypot(x1-x0, z1-z0) / .12))
+					for i := 1; i < steps; i++ {
+						fraction := float64(i) / float64(steps)
+						if w.skyPoseClear(&probe, x0+(x1-x0)*fraction, z0+(z1-z0)*fraction, probe.Alt, probe.Angle) {
+							continue
+						}
+						if w.skyPathClear(&probe, x1, z1, probe.Alt, probe.Angle) {
+							t.Fatal(`aircraft path skipped an intermediate obstacle`)
+						}
+						return
+					}
+				}
+			}
+		}
+	}
+	t.Fatal(`test map did not expose an intermediate aircraft obstacle`)
+}

@@ -188,3 +188,51 @@ func TestCartCorner(t *testing.T) {
 		t.Fatal("corner or bicycle collision", w.Cart)
 	}
 }
+
+func TestDrivenVehiclesDoNotOverlapStaticGeometry(t *testing.T) {
+	for vehicle := 0; vehicle < len(district.Fleet); vehicle++ {
+		w := fresh()
+		p := &player{ID: 1}
+		w.Players = append(w.Players, p)
+		c := w.at(vehicle)
+		c.Seats[0] = p.ID
+		for tick := 0; tick < 4000; tick++ {
+			keys := forward
+			if tick%17 == 0 {
+				keys |= left
+			} else if tick%29 == 0 {
+				keys |= right
+			}
+			if tick%41 == 0 {
+				keys |= brake
+			}
+			p.keys = keys
+			w.simulate()
+			body := box{c.X, c.Z, c.spec().W, c.spec().D, c.Angle}
+			for index, wall := range walls {
+				if bodiesOverlap(body, wall) {
+					q, v := w.physics.cars[vehicle].GetPosition(), w.physics.cars[vehicle].GetLinearVelocity()
+					t.Fatalf(`vehicle %d overlaps wall %d at tick %d: x=%.3f z=%.3f angle=%.3f bodyAngle=%.3f speed=%.3f deck=%d ground=%.3f body=(%.3f,%.3f) velocity=(%.3f,%.3f) contacts=%d wall=%+v`, vehicle, index, tick, c.X, c.Z, c.Angle, w.physics.cars[vehicle].GetAngle(), c.Speed, c.Deck, c.Ground, q.X, q.Y, v.X, v.Y, w.physics.space.GetContactCount(), wall)
+				}
+			}
+		}
+	}
+}
+
+func TestDrivenVehicleDoesNotOverlapWalkingPlayer(t *testing.T) {
+	w := fresh()
+	driver, _ := w.join(`driver`)
+	blocker, _ := w.join(`blocker`)
+	c := w.at(0)
+	c.Seats[0] = driver.ID
+	blocker.X, blocker.Z = c.X, c.Z+2
+	driver.keys = forward
+	for tick := 0; tick < 180; tick++ {
+		w.simulate()
+		body := box{c.X, c.Z, c.spec().W, c.spec().D, c.Angle}
+		probe := point{blocker.X, blocker.Z}
+		if body.push(&probe, radius) {
+			t.Fatalf(`vehicle overlaps a walking player at tick %d`, tick)
+		}
+	}
+}

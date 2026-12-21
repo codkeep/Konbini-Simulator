@@ -36,6 +36,7 @@ func (s *simulation) body(q box, density float64) *b2.B2Body {
 	f.Friction = .28
 	f.Restitution = .28
 	f.Density = math.Max(0, density)
+	f.Filter = b2.MakeB2Filter()
 	if q.d == 0 {
 		shape := b2.MakeB2CircleShape()
 		shape.M_radius = q.w
@@ -67,7 +68,7 @@ func (s *simulation) PostSolve(c b2.B2ContactInterface, i *b2.B2ContactImpulse) 
 func (w *world) initPhysics() {
 	s := &simulation{space: b2.MakeB2World(vec(0, 0)), feet: make(map[*player]*b2.B2Body), room: w}
 	w.physics = s
-	// This Box2D port leaves its default filter nil, ignoring fixture masks.
+	// Keep the standard filter active so static geometry participates in contacts.
 	s.space.SetContactFilter(&b2.B2ContactFilter{})
 	s.space.SetContactListener(s)
 	// Plaza paving is handled by vehicleGround. Only the actual buildings,

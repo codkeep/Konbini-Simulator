@@ -227,6 +227,42 @@ func (w *world) skyClear(c *shuttle, x, z, h float64) bool {
 	return true
 }
 
+func (w *world) skyPoseClear(c *shuttle, x, z, h, angle float64) bool {
+	probe := *c
+	probe.Angle = angle
+	return w.skyClear(&probe, x, z, h)
+}
+
+func (w *world) skyPathClear(c *shuttle, x, z, h, angle float64) bool {
+	distance := math.Max(math.Hypot(x-c.X, z-c.Z), math.Abs(h-c.Alt))
+	steps := int(math.Ceil(distance / .12))
+	if steps < 1 {
+		steps = 1
+	}
+	for i := 1; i <= steps; i++ {
+		t := float64(i) / float64(steps)
+		if !w.skyPoseClear(c, c.X+(x-c.X)*t, c.Z+(z-c.Z)*t, c.Alt+(h-c.Alt)*t, angle) {
+			return false
+		}
+	}
+	return true
+}
+
+func (w *world) skyRotationClear(c *shuttle, angle float64) bool {
+	delta := turn(angle - c.Angle)
+	steps := int(math.Ceil(math.Abs(delta) / .12))
+	if steps < 1 {
+		steps = 1
+	}
+	for i := 1; i <= steps; i++ {
+		t := float64(i) / float64(steps)
+		if !w.skyPoseClear(c, c.X, c.Z, c.Alt, c.Angle+delta*t) {
+			return false
+		}
+	}
+	return true
+}
+
 func (w *world) recoverAircraft(c *shuttle) {
 	s := c.spec()
 	for ring := 0; ring < 18; ring++ {
@@ -259,7 +295,7 @@ func (w *world) fly(c *shuttle, p *player) {
 		deck, floor = id, rooftops[id-1].height
 	}
 	h := clamp(c.Alt+c.Lift*dt, floor, 35)
-	if w.skyClear(c, c.X, c.Z, h) {
+	if w.skyPathClear(c, c.X, c.Z, h, c.Angle) {
 		if h == floor {
 			if c.airborne() {
 				w.sound("stand", c.X, c.Z)
@@ -279,7 +315,7 @@ func (w *world) fly(c *shuttle, p *player) {
 	if c.Steer != 0 {
 		previous := c.Angle
 		c.Angle = turn(c.Angle + c.Steer*1.6*dt)
-		if !w.skyClear(c, c.X, c.Z, c.Alt) {
+		if !w.skyRotationClear(c, c.Angle) {
 			c.Angle = previous
 		}
 	}
@@ -292,7 +328,7 @@ func (w *world) fly(c *shuttle, p *player) {
 		c.Speed = 0
 	}
 	q := c.at(0, c.Speed*dt)
-	if w.skyClear(c, q.x, q.z, c.Alt) {
+	if w.skyPathClear(c, q.x, q.z, c.Alt, c.Angle) {
 		c.X, c.Z = q.x, q.z
 	} else {
 		if math.Abs(c.Speed) > 2 {

@@ -130,6 +130,22 @@ func (w *world) canRide(b *bicycle, x, z, a float64) bool {
 	return true
 }
 
+func (w *world) canRidePath(b *bicycle, x, z, a float64) bool {
+	turnAmount := turn(a - b.Angle)
+	distance := math.Max(math.Hypot(x-b.X, z-b.Z), math.Abs(turnAmount))
+	steps := int(math.Ceil(distance / .05))
+	if steps < 1 {
+		steps = 1
+	}
+	for i := 1; i <= steps; i++ {
+		fraction := float64(i) / float64(steps)
+		if !w.canRide(b, b.X+(x-b.X)*fraction, b.Z+(z-b.Z)*fraction, b.Angle+turnAmount*fraction) {
+			return false
+		}
+	}
+	return true
+}
+
 type bicycle struct {
 	Deck                                         int     `json:",omitempty"`
 	Bell                                         float64 `json:",omitempty"`
@@ -266,13 +282,13 @@ func (w *world) ride(p *player, b *bicycle) {
 	if b.Speed < -.05 {
 		da = -da
 	}
-	if da != 0 && w.canRide(b, b.X, b.Z, b.Angle+da) {
+	if da != 0 && w.canRidePath(b, b.X, b.Z, b.Angle+da) {
 		b.Angle = turn(b.Angle + da)
 	}
 	ds := b.Speed * dt
 	s, c := math.Sincos(b.Angle)
 	x, z := b.X+s*ds, b.Z+c*ds
-	if ds != 0 && w.canRide(b, x, z, b.Angle) {
+	if ds != 0 && w.canRidePath(b, x, z, b.Angle) {
 		b.X, b.Z = x, z
 		b.Spin -= ds / .365
 		b.Phase -= ds * 2 * math.Pi / 2.44

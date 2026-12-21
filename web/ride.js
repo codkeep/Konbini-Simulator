@@ -16,6 +16,16 @@ function canRide(x,z,a){
   for(const [along,r] of footprint)if(!streetClear(x+dx*along,z+dz*along,r))return false;
   return true;
 }
+function canRidePath(x0,z0,a0,x1,z1,a1){
+  const turnAmount=Math.atan2(sin(a1-a0),cos(a1-a0));
+  const distance=Math.max(Math.hypot(x1-x0,z1-z0),Math.abs(turnAmount));
+  const steps=Math.max(1,Math.ceil(distance/.05));
+  for(let i=1;i<=steps;i++){
+    const k=i/steps;
+    if(!canRide(x0+(x1-x0)*k,z0+(z1-z0)*k,a0+turnAmount*k))return false;
+  }
+  return true;
+}
 function parkedContact(x,z){
   const fx=sin(ride.heading),fz=cos(ride.heading);
   const along=clamp((x-bikeTarget.x)*fx+(z-bikeTarget.z)*fz,-.78,.76);
@@ -65,10 +75,10 @@ function rideStep(dt){
   if(abs(b.steer)<.001)b.steer=0;
   const turn=b.steer*(1.85+.22*abs(b.speed))*(b.speed<-.05?-1:1)*dt;
   const a=b.heading+turn;
-  if(turn&&canRide(p.x,p.z,a))b.heading=a;
+  if(turn&&canRidePath(p.x,p.z,b.heading,p.x,p.z,a))b.heading=a;
   const ds=b.speed*dt,fx=sin(b.heading),fz=cos(b.heading);
   const x=p.x+fx*ds,z=p.z+fz*ds;
-  if(ds&&canRide(x,z,b.heading)){
+  if(ds&&canRidePath(p.x,p.z,b.heading,x,z,b.heading)){
     p.x=bikeTarget.x=x;p.z=bikeTarget.z=z;
     b.spin-=ds/.365;b.phase-=ds*TAU/2.44;
     b.chain+=abs(ds);b.water+=abs(ds);
