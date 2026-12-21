@@ -131,7 +131,12 @@ func (w *world) skyClear(c *shuttle, x, z, h float64) bool {
 		}
 	}
 	body := box{x, z, s.W, s.D, c.Angle}
-	if h < 1.15 {
+	// A vertical ascent should not be blocked by the ground object that the
+	// aircraft is lifting away from. Keep the building and aircraft checks
+	// below as hard limits, but let the rotor clear water, lots, rails and
+	// groves while the craft is still climbing straight up.
+	rising := h > c.Alt && x == c.X && z == c.Z
+	if !rising && h < 1.15 {
 		for _, b := range line.Water {
 			if bodiesOverlap(body, box{b[0], b[1], b[2], b[3], b[4]}) {
 				return false
@@ -139,7 +144,7 @@ func (w *world) skyClear(c *shuttle, x, z, h float64) bool {
 		}
 	}
 	rotorBottom := h + s.rotorHeight() - .15
-	if h < 8.8 {
+	if !rising && h < 8.8 {
 		for _, lot := range line.Lots {
 			q := point{x, z}
 			if math.Abs(x-lot[0]) < 11 && math.Abs(z-lot[1]) < 11 && (box{lot[0], lot[1], 8.51, 6.85, lot[2]}).push(&q, r) {
@@ -147,14 +152,16 @@ func (w *world) skyClear(c *shuttle, x, z, h float64) bool {
 			}
 		}
 	}
-	for i := range w.Rail.Cars {
-		m := &w.Rail.Cars[i]
-		q := point{x, z}
-		if h < m.Alt+2.9 && h+2.8 > m.Alt-.3 && (box{m.X, m.Z, m.spec().W, m.spec().D, m.Angle}).push(&q, r) {
-			return false
+	if !rising {
+		for i := range w.Rail.Cars {
+			m := &w.Rail.Cars[i]
+			q := point{x, z}
+			if h < m.Alt+2.9 && h+2.8 > m.Alt-.3 && (box{m.X, m.Z, m.spec().W, m.spec().D, m.Angle}).push(&q, r) {
+				return false
+			}
 		}
 	}
-	if h < 5.5 {
+	if !rising && h < 5.5 {
 		for _, a := range district.Groves {
 			q := point{a[0], a[1]}
 			if body.push(&q, 1.85) || (rotorBottom < 5.5 && math.Hypot(x-a[0], z-a[1]) < r+1.85) {
@@ -162,9 +169,6 @@ func (w *world) skyClear(c *shuttle, x, z, h float64) bool {
 			}
 		}
 	}
-	// A vertical ascent can only increase clearance from low ground objects.
-	// Do not trap a parked craft if a bike or a player brushes its skids.
-	rising := h > c.Alt && x == c.X && z == c.Z
 	for i, otherSpec := range district.Fleet {
 		other := w.at(i)
 		if other == c || math.Abs(other.Alt-h) > 3 {
@@ -188,9 +192,6 @@ func (w *world) skyClear(c *shuttle, x, z, h float64) bool {
 		if bodiesOverlap(body, otherBody) || (rotorBottom < top && otherBody.push(&center, r)) {
 			return false
 		}
-	}
-	if rising {
-		return true
 	}
 	for _, p := range w.Players {
 		if p.Deck != deck {

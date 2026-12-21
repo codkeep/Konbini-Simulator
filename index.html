@@ -265,7 +265,7 @@ const gameLoading=(()=>{
 #chat input{border:0;background:transparent;color:#fffef1;height:42px}
 #chat input::placeholder{color:#b9ced2}
 #chat button{color:#11314a;background:#ffcf66;height:40px;min-width:42px}
-#chat-history:not([hidden]){z-index:3;display:flex;flex-direction:column;gap:3px;left:50%;bottom:calc(max(5.6vh,15px + env(safe-area-inset-bottom)) + 64px);transform:translateX(-50%);width:min(460px,100vw - 24px);padding:3px 5px;overflow:visible;pointer-events:none;color:#eafff7;background:transparent;border:0;box-shadow:none;backdrop-filter:none;text-shadow:0 1px 3px #06152bcc}
+#chat-history:not([hidden]){z-index:3;display:flex;flex-direction:column;gap:3px;left:max(18px,env(safe-area-inset-left) + 18px);bottom:max(5.6vh,15px + env(safe-area-inset-bottom));transform:none;width:min(460px,calc(50vw - 36px));padding:3px 5px;overflow:visible;pointer-events:none;color:#eafff7;background:transparent;border:0;box-shadow:none;backdrop-filter:none;text-shadow:0 1px 3px #06152bcc}
 #chat-history:not([hidden]):before{content:'最近聊天';color:#8ce1d6;font-size:11px;font-weight:700;letter-spacing:.08em}
 .chat-history-row{display:grid;grid-template-columns:58px max-content minmax(0,1fr);gap:7px;align-items:baseline;min-width:0;line-height:20px}
 .chat-history-row time{color:#b9d5d7;font:11px/1.2 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -595,7 +595,7 @@ THE SOFTWARE.
     <details id="touch-info">
       <summary aria-label="游戏信息" title="游戏信息"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary>
       <div class="game-help-credit">
-        <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><span class="game-help-build">版本 v1.0.27</span></div>
+        <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><span class="game-help-build">版本 v1.0.28</span></div>
         <div class="game-help-meta"><span>制作方 QQ 群</span><span>289304672</span></div>
         <a class="game-help-meta" href="https://game.codkeep.com" target="_blank" rel="noreferrer"><span>游戏入口</span><span>game.codkeep.com <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span></a>
       </div>
@@ -684,7 +684,7 @@ THE SOFTWARE.
     <div class="game-help-line"><span class="game-help-key">鼠标</span><span>移动转向 · 滚轮缩放</span></div>
     <div class="game-help-line"><span class="game-help-key">Esc</span><span>释放鼠标 · 点击画面锁定</span></div>
     <footer class="game-help-credit" aria-label="制作方信息">
-      <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><span class="game-help-build">版本 v1.0.27</span></div>
+      <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><span class="game-help-build">版本 v1.0.28</span></div>
       <div class="game-help-meta"><span>制作方 QQ 群</span><span>289304672</span></div>
       <a class="game-help-meta" href="https://game.codkeep.com" target="_blank" rel="noreferrer"><span>游戏入口</span><span>game.codkeep.com <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span></a>
     </footer>
@@ -7009,7 +7009,7 @@ const seaside=(()=>{
       root.visible=overview||d<224;fittings.visible=!overview&&d<64;
     }
   }
-  return {waterLevel,update,get surf(){return surf;}};
+  return {waterLevel,update,setReflections(value){reflectionLevel.value=Number(!!value);},get surf(){return surf;}};
 })();
 
 // One cutout draw for the sunlit fringe of the cherry trees. The solid boughs
@@ -9227,7 +9227,7 @@ const graphicsSettings={
   get effects(){return postEffects.value>.5},
   setEffects(value){postEffects.value=Number(!!value);dirty=true},
   get reflections(){return reflectionsEnabled},
-  setReflections(value){reflectionsEnabled=!!value;reflectionLevel.value=Number(reflectionsEnabled);reflectedAt=-Infinity;dirty=true},
+  setReflections(value){reflectionsEnabled=!!value;seaside.setReflections(reflectionsEnabled);reflectedAt=-Infinity;dirty=true},
   get rainDetails(){return rainDetails.value>.5},
   setRainDetails(value){setRainDetails(value);dirty=true}
 };

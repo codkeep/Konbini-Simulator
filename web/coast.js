@@ -333,5 +333,5 @@ const seaside=(()=>{
       root.visible=overview||d<224;fittings.visible=!overview&&d<64;
     }
   }
-  return {waterLevel,update,get surf(){return surf;}};
+  return {waterLevel,update,setReflections(value){reflectionLevel.value=Number(!!value);},get surf(){return surf;}};
 })();

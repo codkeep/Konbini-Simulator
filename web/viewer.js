@@ -160,7 +160,7 @@ const graphicsSettings={
   get effects(){return postEffects.value>.5},
   setEffects(value){postEffects.value=Number(!!value);dirty=true},
   get reflections(){return reflectionsEnabled},
-  setReflections(value){reflectionsEnabled=!!value;reflectionLevel.value=Number(reflectionsEnabled);reflectedAt=-Infinity;dirty=true},
+  setReflections(value){reflectionsEnabled=!!value;seaside.setReflections(reflectionsEnabled);reflectedAt=-Infinity;dirty=true},
   get rainDetails(){return rainDetails.value>.5},
   setRainDetails(value){setRainDetails(value);dirty=true}
 };
