@@ -31,13 +31,16 @@ a.game-help-meta{color:#9cfbed;text-decoration:none}
 a.game-help-meta svg{width:13px;height:13px;vertical-align:-2px}
 a.game-help-meta:is(:hover,:focus-visible) span:last-child{text-decoration:underline;text-underline-offset:3px}
 #game-help-reopen{position:fixed;right:18px;bottom:max(86px,env(safe-area-inset-bottom) + 78px);z-index:4;padding:6px 10px;letter-spacing:.04em;backdrop-filter:blur(8px)}
+@media (max-width:600px) and (pointer:fine){
+  body:has(#interaction[data-drive]:not([hidden])) :is(#game-help,#game-help-reopen){bottom:calc(150px + env(safe-area-inset-bottom));max-height:calc(100dvh - 165px)}
+}
 @media(pointer:coarse){#game-help,#game-help-reopen{display:none!important}}
 @media (max-width:300px){.game-help-meta{flex-direction:column;align-items:flex-start;gap:0}}
 body.touch{
   --left:max(17px,env(safe-area-inset-left) + 9px);--right:max(17px,env(safe-area-inset-right) + 9px);
   --top:max(13px,env(safe-area-inset-top) + 7px);--base:max(19px,env(safe-area-inset-bottom) + 11px);
   --dial:clamp(110px,31vmin,138px);--main:74px;--action-x:calc(var(--right) + 7px);
-  --action-y:calc(var(--base) + (var(--dial) - var(--main)) / 2);
+  --action-y:calc(var(--base) + (var(--dial) - var(--main)) / 2);--attack-gap:28px;
   --hud-line:1px solid #c5f9f794;--hud-bg:linear-gradient(137deg,#123c4fd9,#10233ad6);
   --hud-shadow:inset 0 1px #efffff29,0 3px 9px #05162c45;
   -webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;
@@ -108,7 +111,7 @@ body.mouse-look canvas,body.mouse-look canvas:active{cursor:none}
 .touch #interaction button{z-index:3;color:#12394c;background:linear-gradient(155deg,#fff0b0,#ffc45d 84%);border:1.5px solid #fff6bb;box-shadow:inset 0 -3px #d69235ab,0 0 0 3px #17394f91,0 0 0 4px #ffe396c9,0 4px 11px #11223a61}
 .touch #interaction button:disabled{opacity:.87;background:var(--hud-bg);color:#dcf4f4;border:var(--hud-line);box-shadow:var(--hud-shadow)}
 .touch #interaction button:enabled:active,.touch #interaction button.pressed,#touch-hud .disc:active,#brake-key.held{transform:scale(.92)}
-#touch-hud #attack-key{right:calc(var(--action-x) + var(--main) + 12px);bottom:var(--action-y);height:56px;width:56px;color:#ffdf8b;background:var(--hud-bg);border:var(--hud-line);box-shadow:var(--hud-shadow)}
+#touch-hud #attack-key{right:calc(var(--action-x) + var(--main) + var(--attack-gap));bottom:var(--action-y);height:56px;width:56px;color:#ffdf8b;background:var(--hud-bg);border:var(--hud-line);box-shadow:var(--hud-shadow)}
 #touch-hud #drop-key{right:calc(var(--action-x) + var(--main) + 15px);bottom:calc(var(--action-y) + 67px);height:50px;width:50px;gap:1px;font-size:11px;color:#a6fff3}
 .touch[data-control=foot] #interaction [role=status]{bottom:calc(var(--action-y) + var(--main) + 74px)}
 #touch-hud #bell-key{right:calc(var(--action-x) + var(--main) + 12px);height:54px;width:54px;color:#ffdf8b}

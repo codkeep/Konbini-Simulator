@@ -10,6 +10,31 @@ const (
 	shopLevel     = .202
 )
 
+// Platforms support feet and tyres, never a vertical Box2D barrier. Use the
+// same baked contour as the mesh so the curved ends stay clear of the rails.
+func platformFloor(x, z float64) float64 {
+	for i := range line.Platforms {
+		p := &line.Platforms[i]
+		b := p.Bounds
+		if x < b[0] || z < b[1] || x > b[2] || z > b[3] {
+			continue
+		}
+		inside := false
+		j := len(p.Outline) - 1
+		for k, u := range p.Outline {
+			v := p.Outline[j]
+			if (u[1] > z) != (v[1] > z) && x < u[0]+(v[0]-u[0])*(z-u[1])/(v[1]-u[1]) {
+				inside = !inside
+			}
+			j = k
+		}
+		if inside {
+			return p.Height
+		}
+	}
+	return 0
+}
+
 func groundLevel(x, z float64) float64 {
 	west, east, north, south := district.Roads[0], district.Roads[1], district.Roads[2], district.Roads[3]
 	if math.Max(math.Abs(x), math.Abs(z)) < 14 && (x <= west || x >= east || z <= north || z >= south && (x < 2.85 || x > 6.85)) {
@@ -19,7 +44,7 @@ func groundLevel(x, z float64) float64 {
 		return pavementLevel
 	}
 	if x < -7 || x >= 4.12 || z >= 3.05 || z < -5.47 {
-		return 0
+		return platformFloor(x, z)
 	}
 	if x > -5.73 && x < 2.538 && z >= -5.272 && z < .404 {
 		return shopLevel
@@ -34,6 +59,11 @@ func groundLevel(x, z float64) float64 {
 }
 
 func (w *world) vehicleGround(c *shuttle) float64 {
+	if c.Deck == bridgeDeck {
+		// The tyres ride the rail heads, not the ground under the span.
+		at, _ := bridgeAt(point{c.X, c.Z})
+		return at.height + .19
+	}
 	if c.index < 0 || c.spec().Rotor > 0 || c.Deck != 0 {
 		return 0
 	}

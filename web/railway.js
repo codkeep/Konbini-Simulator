@@ -134,6 +134,22 @@ const coastLine=(()=>{
   }
   crossings.forEach(crossing);
   const board=label('月 見 環 状 線   •   TSUKIMI LOOP','#093f3b','#ffeaca',896,112,64);
+  function signFace(x,y,z,w,h,map,yaw){
+    emit(plane,x,y,z,w,h,1,'!ffffff',yaw,false,enamel(map,1,true));
+  }
+  const signCasing=enamel(null,1,true);
+  function platformDeck({height,outline}){
+    const edge=outline.map(([x,z])=>new T.Vector2(x,-z));
+    const deck=new T.ExtrudeGeometry(new T.Shape(edge),{depth:height,bevelEnabled:false});
+    emit(deck,0,0,0,1,1,1,'#8291a1',[-PI/2,0,0]);
+    // The first half is the rail edge. Follow it with continuous safety lines.
+    const near=edge.slice(0,edge.length/2),far=edge.slice(edge.length/2).reverse();
+    const inset=d=>near.map((p,i)=>p.clone().lerp(far[i],d/p.distanceTo(far[i])));
+    for(const [lo,hi,color] of [[.014,.106,pale],[.31,.55,'#ffd368']]){
+      const strip=new T.Shape(inset(lo).concat(inset(hi).reverse()));
+      emit(new T.ShapeGeometry(strip),0,height+.005,0,1,1,1,color,[-PI/2,0,0]);
+    }
+  }
   function platform(i,id){
     const name=stations[id][0];
     const sign=tex(768,224,g=>{
@@ -141,24 +157,29 @@ const coastLine=(()=>{
       disc(g,77,78,58,'#13836f');say(g,'0'+(id+1),77,76,57,'#fff6da');say(g,name,428,75,96,'#182c40');
       say(g,stations[(id+3)%4][0]+'      ●      '+stations[(id+1)%4][0]+'  →',384,188,42,'#ffedbe');
     });
-    for(let j=-18;j<=18;j++)at(i+j,()=>{
-      slat(-3.69,.064,0,4.18,.128,1.08,'#8291a1');slat(-2.03,.135,0,.24,.016,1.03,'#ffd368');
-      slat(-1.66,.135,0,.092,.018,1.03,pale);
-    });
+    platformDeck(district.line.platforms[id]);
     for(const d of [-12,0,12])at(i+d,()=>{
       for(const j of [-1,1]){
-        slat(-5.26,1.58,j*3.27,.17,3.16,.18,deep);bar([-5.26,2.22,j*3.27],[-3.82,3.13,j*3.27],.054,steel,6);
+        slat(-5.26,1.58,j*3.27,.17,3.16,.18,deep);
+        if(d!==0||j<0)bar([-5.26,2.22,j*3.27],[-3.82,3.13,j*3.27],.054,steel,6);
         slat(-3.99,3.09,j*2,.13,.067,3.43,lamp);
       }
       slat(-3.81,3.27,0,4.58,.22,9.45,deep,[0,0,.048]);slat(-1.52,3.38,0,.087,.12,9.44,'!82e8bd');
-      slat(-5.16,1.82,0,.15,1.08,3.55,ink);
-      for(const side of [-1,1])card(-5.16+side*.083,1.82,0,3.45,.995,sign,side*PI/2);
+      emit(cube,-5.16,1.82,0,.15,1.08,3.55,ink,0,false,signCasing);
+      for(const side of [-1,1])signFace(-5.16+side*.087,1.82,0,3.45,.995,sign,side*PI/2);
       for(let j=-2;j<=2;j++){slat(-4.95,.54,j*.61,.49,.112,.584,j%2?matcha:ivory);slat(-5.16,.756,j*.61,.098,.44,.58,matcha);}
       for(const j of [-1.17,1.17])slat(-4.98,.32,j,.19,.45,.11,steel);
-      card(-1.47,3.36,0,3.87,.477,board,PI/2);
+      signFace(-1.46,3.36,0,3.87,.477,board,PI/2);
     });
     const display=tex(768,120,()=>{});
-    at(i,()=>{for(const s of [-1,1])card(-4.36,2.67,3.21,.001+3.52,.55,display,s>0?0:PI);});
+    at(i,()=>site(-3.51,2.67,3.27,0,()=>{
+      // Separate outward-facing screens on an opaque, roof-mounted housing.
+      emit(cube,0,0,0,3.22,.59,.14,ink,0,false,signCasing);
+      for(const s of [-1,1]){
+        slat(s*1.18,.426,0,.055,.31,.058,steel);
+        signFace(0,0,s*.082,3.12,.49,display,s>0?0:PI);
+      }
+    }));
     panels.push({display,id});
   }
   stops.forEach(platform);
@@ -173,8 +194,8 @@ const coastLine=(()=>{
       for(const s of [-1,1])line(g,[[96+s*29,147],[96+s*52,173]],'#fff0bc',10);
     });
     for(const side of [-1,1]){
-      card(0,2.12,side*.058,.69,.69,icon,side<0?PI:0);
-      card(0,1.38,side*.083,1.09,.36,ticket,side<0?PI:0);
+      signFace(0,2.12,side*.058,.69,.69,icon,side<0?PI:0);
+      signFace(0,1.38,side*.083,1.09,.36,ticket,side<0?PI:0);
     }
     ring(0,.024,0,.72,.025,tea,[PI/2,0,0]);
   });
@@ -182,6 +203,7 @@ const coastLine=(()=>{
   let state=null,tick=0,open=false,lastBell=-1,lastStop=null,center=0;
   function receive(w){
     state=w?.Rail;tick=w?.Tick||0;
+    if(!state)lastStop=null;
     for(const m of cars){
       if(!state)m.body.visible=false;
       m.seats=state?.Cars[m.index].Seats.slice(0,spec.seats.length)||[];
@@ -227,14 +249,17 @@ const coastLine=(()=>{
       if(close&&Math.hypot(p.x-x,p.z-z)<18)bell=true;
     }
     if(bell&&lastBell!==Math.floor(now*2.6)){lastBell=Math.floor(now*2.6);foley.play('crossing');}
-    if(lastStop!==null&&state.Stopped!==lastStop&&(p.vehicle?.id==='rail'||cars.some(c=>Math.hypot(c.x-p.x,c.z-p.z)<21)))foley.play('rail-chime');
+    if(lastStop&&!state.Stopped&&(p.vehicle?.id==='rail'||cars.some(c=>Math.hypot(c.x-p.x,c.z-p.z)<21)))foley.play('rail-chime');
     lastStop=state.Stopped;
     for(const panel of panels){
       const {display,id}=panel,here=state.Stopped&&state.Station===id;
       const txt=here?'発車  '+Math.ceil(left/100)+' s':'到着  '+Math.ceil((state.Arrivals[id]-tick)/100)+' s';
       if(panel.txt===txt)continue;panel.txt=txt;
       const g=display.image.getContext('2d');rect(g,0,0,768,120,'#0b2433');
-      say(g,'M0'+(id+1)+'    '+stations[id][0]+'     '+txt,384,60,61,here?'#93ffc7':'#ffc457');display.needsUpdate=true;
+      const color=here?'#93ffc7':'#ffc457';
+      say(g,'M0'+(id+1),84,60,57,color,132);
+      say(g,stations[id][0],315,60,61,color,270);
+      say(g,txt,615,60,58,color,268);display.needsUpdate=true;
     }
   }
   // Interpolate in train space, not between world snapshots: the carriage

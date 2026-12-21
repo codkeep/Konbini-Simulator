@@ -113,9 +113,17 @@ func clearStreet(p point, r float64) bool {
 }
 func (w *world) canRide(b *bicycle, x, z, a float64) bool {
 	s, c := math.Sincos(a)
+	deck := travelDeck(point{x, z}, b.Deck)
 	for _, part := range [...][2]float64{{-.77, .177}, {-.43, .21}, {-.06, .244}, {.295, .3}, {.63, .233}, {.789, .162}} {
 		q := point{x + s*part[0], z + c*part[0]}
-		if !clearStreet(q, part[1]) || w.vehicleContact(&q, part[1], b, false) {
+		if at, ok := bridgeAt(q); ok && (deck == bridgeDeck || at.height <= .18 && math.Abs(at.side) < bridgeEdge) {
+			if math.Abs(at.side)+part[1] > bridgeEdge {
+				return false
+			}
+		} else if !clearStreet(q, part[1]) {
+			return false
+		}
+		if w.trafficContact(&q, part[1], b, false, deck) {
 			return false
 		}
 	}
@@ -123,6 +131,7 @@ func (w *world) canRide(b *bicycle, x, z, a float64) bool {
 }
 
 type bicycle struct {
+	Deck                                         int     `json:",omitempty"`
 	Bell                                         float64 `json:",omitempty"`
 	X, Z, Angle, Steer, Speed, Bank, Phase, Spin float64
 	Owner                                        int
@@ -194,27 +203,37 @@ func (w *world) walk(p *player) {
 	p.Angle = turn(p.Angle + turn(p.facing-p.Angle)*ease(15))
 	p.vx += (dx - p.vx) * k
 	p.vz += (dz - p.vz) * k
-	q := point{p.X + p.vx*dt, p.Z + p.vz*dt}
+	q := w.walkBounds(p, point{p.X + p.vx*dt, p.Z + p.vz*dt})
+	p.motion.step = vec(q.x-p.X, q.z-p.Z)
+	p.X, p.Z = q.x, q.z
+}
+
+func (w *world) walkBounds(p *player, q point) point {
+	if p.Deck > 0 {
+		return w.walkRoof(q, p)
+	}
+	p.Deck = travelDeck(q, p.Deck)
+	if p.Deck == bridgeDeck {
+		return w.walkBridge(q)
+	}
 	limit := district.Half - radius - .026
-	if p.Deck != 0 {
-		q = w.walkRoof(q, p)
-	} else {
-		for i := 0; i < 3; i++ {
-			q.x = clamp(q.x, -limit, limit)
-			q.z = clamp(q.z, -limit, limit)
-			hit := blocked(&q, radius, false)
-			for _, side := range [...]float64{-1, 1} {
-				panel := box{doorX + side*(.491+.952*w.Door), doorZ, .99, .114, 0}
-				hit = panel.push(&q, radius) || hit
-			}
-			hit = w.vehicleContact(&q, radius, nil, false) || hit
-			if !hit {
-				break
-			}
+	for i := 0; i < 3; i++ {
+		q.x = clamp(q.x, -limit, limit)
+		q.z = clamp(q.z, -limit, limit)
+		hit := blocked(&q, radius, false)
+		for _, side := range [...]float64{-1, 1} {
+			panel := box{doorX + side*(.491+.952*w.Door), doorZ, .99, .114, 0}
+			hit = panel.push(&q, radius) || hit
+		}
+		hit = w.vehicleContact(&q, radius, nil, false) || hit
+		if !hit {
+			break
 		}
 	}
-	dist := math.Hypot(q.x-p.X, q.z-p.Z)
-	p.X, p.Z = q.x, q.z
+	return q
+}
+
+func (p *player) advanceStride(dist float64) {
 	p.Walk += (math.Min(1, dist/dt/1.54) - p.Walk) * ease(19)
 	if p.Walk < .0001 {
 		p.Walk = 0
@@ -264,5 +283,7 @@ func (w *world) ride(p *player, b *bicycle) {
 		b.Speed = 0
 	}
 	b.Bank += (-b.Steer*math.Abs(b.Speed)*.042 - b.Bank) * ease(7)
+	b.Deck = travelDeck(point{b.X, b.Z}, b.Deck)
+	p.Deck = b.Deck
 	p.X, p.Z, p.Angle = b.X, b.Z, b.Angle
 }

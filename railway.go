@@ -20,10 +20,16 @@ const (
 )
 
 var line struct {
-	Track [][3]float64
-	Stops []int
-	Lots  [][4]float64
-	Water [][5]float64
+	Track     [][3]float64
+	Bridge    int
+	Stops     []int
+	Lots      [][4]float64
+	Water     [][5]float64
+	Platforms []struct {
+		Height  float64
+		Bounds  [4]float64
+		Outline [][2]float64
+	}
 }
 
 type railwayState struct {
@@ -82,6 +88,15 @@ func (r *railwayState) place(p *player, rider *railRider) {
 	p.X, p.Z, rider.ground, rider.heading = q.x, q.z, y, c.Angle
 }
 
+func (r *railRider) moveTo(side, along float64) {
+	// Taper the door lobbies into the aisle and the narrower gangways.
+	r.Along = clamp(along, -(railCars-1)*carPitch-3.26, 3.26)
+	r.Car = int(math.Floor(.5 - r.Along/carPitch))
+	z := math.Abs(r.localZ())
+	width := .365 + .56*clamp((z-2.39)/.42, 0, 1) - .696*clamp((z-3.1)/.61, 0, 1)
+	r.Side = clamp(side, -width, width)
+}
+
 func (w *world) walkRail(p *player, rider *railRider) {
 	if rider.Seat == 0 {
 		c := &w.Rail.Cars[rider.Car]
@@ -103,16 +118,8 @@ func (w *world) walkRail(p *player, rider *railRider) {
 		p.vx += (vx - p.vx) * ease(22)
 		p.vz += (vz - p.vz) * ease(22)
 		x0, z0 := rider.Side, rider.Along
-		// The end cabs are closed. Taper the door lobbies into the aisle
-		// and the narrower gangways so a walker slides past the stanchions.
-		rider.Along = clamp(z0+p.vz*dt, -(railCars-1)*carPitch-3.26, 3.26)
-		rider.Car = int(math.Floor(.5 - rider.Along/carPitch))
-		z := math.Abs(rider.localZ())
-		width := .365 + .56*clamp((z-2.39)/.42, 0, 1) - .696*clamp((z-3.1)/.61, 0, 1)
-		rider.Side = clamp(x0+p.vx*dt, -width, width)
-		distance := math.Hypot(rider.Side-x0, rider.Along-z0)
-		p.Walk += (math.Min(1, distance/dt/1.54) - p.Walk) * ease(19)
-		p.Stride += distance * math.Pi / .609
+		rider.moveTo(x0+p.vx*dt, z0+p.vz*dt)
+		p.motion.step = vec(rider.Side-x0, rider.Along-z0)
 	}
 	w.Rail.place(p, rider)
 }
@@ -199,6 +206,8 @@ func (w *world) stepRailway() {
 			r.Arrivals[i] = r.Arrivals[prev] + dwellTicks + travelTicks(prev)
 		} else {
 			r.Until = w.Tick + dwellTicks
+			x, z, y := railPoint(float64(line.Stops[r.Station]) + float64(railCars-1)*carPitch/2 + 3.6)
+			w.Sounds = append(w.Sounds, sound{Kind: "rail-horn", X: x, Z: z, Y: y + 2.7})
 		}
 		r.Stopped = !r.Stopped
 	}
@@ -247,6 +256,7 @@ func (w *world) railTransfer(p *player, index int) string {
 			yaw = math.Pi
 		}
 		if w.landing(q, p) {
+			p.motion = unitMotion{}
 			p.X, p.Z, p.facing, p.Angle = q.x, q.z, yaw, yaw
 			p.vx, p.vz, p.Walk, p.Lock = 0, 0, 0, .48
 			w.sound("rail-chime", q.x, q.z)
@@ -279,6 +289,7 @@ func (w *world) useRailway(p *player, index int) string {
 					continue
 				}
 				w.Rail.release(p.ID)
+				p.motion = unitMotion{}
 				p.Walk, p.vx, p.vz = 0, 0, 0
 				p.X, p.Z, p.Lock = q.x, q.z, .42
 				p.facing, p.Angle = turn(c.Angle-math.Pi/2), turn(c.Angle-math.Pi/2)
@@ -301,6 +312,7 @@ func (w *world) useRailway(p *player, index int) string {
 	// Board into the nearer vestibule. A full bench does not block boarding.
 	r := &railRider{Car: index, Side: -.18, Along: math.Copysign(railDoor, ahead) - float64(index)*carPitch}
 	w.Rail.Riders[p.ID] = r
+	p.motion = unitMotion{}
 	p.facing = c.Angle
 	if ahead >= 0 {
 		p.facing = turn(c.Angle + math.Pi)

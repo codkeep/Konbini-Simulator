@@ -13,6 +13,7 @@ type simulation struct {
 	bikes       [4]*b2.B2Body
 	rail        [railCars]*b2.B2Body
 	feet        map[*player]*b2.B2Body
+	units       []unitBody
 	room        *world
 	soundAfter  int64
 }
@@ -66,10 +67,15 @@ func (s *simulation) PostSolve(c b2.B2ContactInterface, i *b2.B2ContactImpulse) 
 func (w *world) initPhysics() {
 	s := &simulation{space: b2.MakeB2World(vec(0, 0)), feet: make(map[*player]*b2.B2Body), room: w}
 	w.physics = s
+	// This Box2D port leaves its default filter nil, ignoring fixture masks.
+	s.space.SetContactFilter(&b2.B2ContactFilter{})
 	s.space.SetContactListener(s)
+	// Plaza paving is handled by vehicleGround. Only the actual buildings,
+	// pond, street furniture and posts on it should block a vehicle.
 	for _, q := range walls {
 		s.body(q, 0)
 	}
+	s.bridgeRails()
 	for _, a := range poles {
 		s.body(box{a.x, a.z, a.r, 0, 0}, 0)
 	}
@@ -77,12 +83,6 @@ func (w *world) initPhysics() {
 	for _, sign := range []float64{-1, 1} {
 		s.body(box{sign * (h + .5), 0, 1, 2 * h, 0}, 0)
 		s.body(box{0, sign * (h + .5), 2 * h, 1, 0}, 0)
-	}
-	// The shop forecourt is a shallow, traversable platform. Its visual slab
-	// belongs to the ground and must not become a full-height 2D wall for cars.
-	// The remaining boxes are building/water boundaries and stay solid.
-	for _, q := range []box{{0, -11.8, 28, 4.4, 0}, {-12.275, -.75, 3.45, 17.7, 0}, {11.125, -.75, 5.75, 17.7, 0}, {-5.575, 11.05, 16.85, 5.9, 0}, {10.425, 11.05, 7.15, 5.9, 0}} {
-		s.body(q, 0)
 	}
 	for i, m := range district.Fleet {
 		density := 1.6
@@ -140,7 +140,7 @@ func (w *world) resetPins() bool {
 func (w *world) simulate() {
 	s := w.physics
 	for _, p := range w.Players {
-		if p.Deck != 0 || w.car(p.ID) != nil || w.mount(p.ID) != nil {
+		if p.Deck > 0 || w.car(p.ID) != nil || w.mount(p.ID) != nil {
 			s.remove(p)
 			continue
 		}
@@ -149,11 +149,13 @@ func (w *world) simulate() {
 			b = s.body(box{p.X, p.Z, radius, 0, 0}, -1)
 			s.feet[p] = b
 		}
+		setRoadMask(b, footMask(point{p.X, p.Z}, p.Deck))
 		b.SetTransform(vec(p.X, p.Z), 0)
 		b.SetLinearVelocity(vec(p.vx, p.vz))
 	}
 	for i, b := range s.bikes {
 		bike := w.Bikes[i]
+		setRoadMask(b, footMask(point{bike.X, bike.Z}, bike.Deck))
 		b.SetTransform(vec(bike.X, bike.Z), -bike.Angle)
 		b.SetLinearVelocity(vec(math.Sin(bike.Angle)*bike.Speed, math.Cos(bike.Angle)*bike.Speed))
 	}
@@ -174,16 +176,16 @@ func (w *world) simulate() {
 			b.SetTransform(vec(c.X, c.Z), -c.Angle)
 			continue
 		}
+		setRoadMask(b, roadMask(c.Deck, c.Ground))
 		c.drive(b, driver)
-		if c.spec().Rotor > 0 || c.Deck != 0 {
-			c.Ground = 0
-		} else {
-			c.Ground += (w.vehicleGround(c) - c.Ground) * ease(14)
-		}
 	}
 	for i, b := range s.rail {
 		c := &w.Rail.Cars[i]
-		b.SetActive(c.Alt < 2.65)
+		mask := uint16(streetMask)
+		if c.Alt > .38 {
+			mask = roadMask(bridgeDeck, c.Alt-.29)
+		}
+		setRoadMask(b, mask)
 		b.SetTransform(vec(c.X, c.Z), -c.Angle)
 		b.SetLinearVelocity(vec(math.Sin(c.Angle)*c.Speed, math.Cos(c.Angle)*c.Speed))
 	}
@@ -195,6 +197,15 @@ func (w *world) simulate() {
 		}
 		q, v := b.GetPosition(), b.GetLinearVelocity()
 		c.X, c.Z, c.Angle = q.X, q.Y, turn(-b.GetAngle())
+		c.Deck = travelDeck(point{c.X, c.Z}, c.Deck)
+		level := w.vehicleGround(c)
+		if c.Deck == bridgeDeck {
+			// Ease onto the rail heads at the ramp foot, then follow the
+			// actual grade without lagging behind the wheels on the climb.
+			c.Ground += clamp(level-c.Ground, -.035, .035)
+		} else {
+			c.Ground += (level - c.Ground) * ease(14)
+		}
 		sn, cs := math.Sincos(c.Angle)
 		c.Speed = sn*v.X + cs*v.Y
 		c.Spin += dt * c.Speed / .29

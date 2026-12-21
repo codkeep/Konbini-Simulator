@@ -59,10 +59,13 @@ function proximity(){
   if(p.rail)return coastLine.interior();
   if(p.riding)return p.vehicle||bikeTarget;
   let winner=null,score=Infinity;
+  const facingX=sin(p.angle),facingZ=cos(p.angle);
   for(const it of targets){
     if(it.id!=='door'&&!!it.inside!==p.inside)continue;
     if(it.id==='weapon'){
       if(!it.root.visible||it.deck!==(p.deck||0))continue;
+    }else if(it.id==='bike'){
+      if((it.deck||0)!==(p.deck||0))continue;
     }else if(p.deck&&it.id!=='cart')continue;
     let x=it.x,z=it.z;
     if(it.id==='cart'){
@@ -75,9 +78,9 @@ function proximity(){
       const span=it.rack.width*.5-.065;
       if(it.rack.rot===0)x+=clamp(p.x-x,-span,span);else z+=clamp(p.z-z,-span,span);
     }
-    const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);
-    if(d>it.reach)continue;
-    const look=(sin(p.angle)*dx+cos(p.angle)*dz)/max(.01,d);
+    const dx=x-p.x,dz=z-p.z,d2=dx*dx+dz*dz;
+    if(d2>it.reach*it.reach)continue;
+    const d=sqrt(d2),look=(facingX*dx+facingZ*dz)/max(.01,d);
     let rank=d-.168*look;
     if(it.id==='door'&&abs(p.x-entryX)<.767)rank-=.43;
     if(it.id==='till'&&abs(p.x-it.x)<.677)rank-=.335;
@@ -111,9 +114,39 @@ function interact(){
     p.paid=p.basket;p.basket=false;p.till=1.14;play('till');
   }
 }
-function floorAt(x,z){
+// Same contour and edge convention as the server's platformFloor.
+function platformFloor(x,z){
+  for(const {bounds:b,outline,height} of district.line.platforms){
+    if(x<b[0]||z<b[1]||x>b[2]||z>b[3])continue;
+    let inside=false;
+    for(let i=0,j=outline.length-1;i<outline.length;j=i++){
+      const u=outline[i],v=outline[j];
+      if((u[1]>z)!==(v[1]>z)&&x<u[0]+(v[0]-u[0])*(z-u[1])/(v[1]-u[1]))inside=!inside;
+    }
+    if(inside)return height;
+  }
+  return 0;
+}
+// The bridge and the land beneath it share X/Z. Only sample these rail
+// segments after the server has assigned the actor to the upper surface.
+const bridgeDeck=-2;
+function spanHeight(x,z){
+  const {track,bridge}=district.line;
+  let best=Infinity,h=0;
+  for(let i=bridge-89;i<bridge+89;i+=2){
+    const a=track[i],b=track[i+2],dx=x-a[0],dz=z-a[1];
+    if(abs(dx)>8||abs(dz)>8)continue;
+    const u=b[0]-a[0],v=b[1]-a[1],t=clamp((dx*u+dz*v)/(u*u+v*v),0,1);
+    const d=(dx-u*t)**2+(dz-v*t)**2;
+    if(d<best){best=d;h=a[2]+(b[2]-a[2])*t;}
+  }
+  return h;
+}
+function floorAt(x,z,deck=0){
+  if(deck===bridgeDeck)return spanHeight(x,z)+.06;
+  if(deck>0)return deckLevels[deck-1];
   if(onPavement(x,z))return z>8.68&&z<13.91&&x< -3.975&&x> -12.525?.168:H+.012;
-  if(x< -7||x>=curbX||z>=curbZ||z< -5.47)return 0;
+  if(x< -7||x>=curbX||z>=curbZ||z< -5.47)return platformFloor(x,z);
   if(x>-5.73&&x<2.538&&z>=-5.272&&z<.404)return .202;
   if(abs(x-entryX)<1.018&&z<.56&&z>=.403)return .217;
   if(abs(x-entryX)<.947&&z>.548&&z<1.423)return .185;

@@ -137,7 +137,7 @@ const weaponTemplates=district.weapons.map(spec=>{
   return {root,model,spec};
 });
 bake();
-const weaponModels=district.weaponZones.map((_,index)=>{
+const weaponModels=Array.from({length:district.weapons.length*district.weaponsPerKind},(_,index)=>{
   const root=group(island);root.visible=false;
   return {id:'weapon',index,reach:1.08,root,owner:0};
 });
@@ -151,7 +151,9 @@ function mountWeapons(palm){
 function syncWeapons(list){
   for(const item of weaponModels){
     const state=list?.[item.index],root=item.root;
-    if(!state){root.visible=false;continue;}
+    if(!state||state.Owner||(!overview&&Math.hypot(state.X-p.x,state.Z-p.z)>55)){
+      root.visible=false;continue;
+    }
     if(item.spec?.id!==state.ID){
       const source=weaponTemplates.find(m=>m.spec.id===state.ID);
       if(!source){root.visible=false;continue;}
@@ -161,10 +163,10 @@ function syncWeapons(list){
     if(item.x!==state.X||item.z!==state.Z||item.deck!==deck){
       item.x=state.X;item.z=state.Z;item.deck=deck;
       item.inside=!deck&&insideShop(item.x,item.z);
-      root.position.set(item.x,deckLevels[deck-1]??floorAt(item.x,item.z),item.z);
+      root.position.set(item.x,floorAt(item.x,item.z,deck),item.z);
       root.rotation.y=1.18+.43*sin(item.x*11+item.z*5);
     }
-    item.owner=state.Owner||0;root.visible=!item.owner;
+    root.visible=true;
   }
 }
 
@@ -359,7 +361,7 @@ const wounds=(()=>{
     const loss=damage(q,actor.q,tick);
     if(!loss||(q.X-p.x)**2+(q.Z-p.z)**2>96**2)return;
     if(actor.mine)flash=.32;
-    const base=deckLevels[q.Deck-1]??floorAt(q.X,q.Z);
+    const base=floorAt(q.X,q.Z,q.Deck);
     burst(q.X,base+1.06+(q.JumpY||0)-(q.Crouching?.39:0),q.Z,loss);
   }
   function newLabel(){

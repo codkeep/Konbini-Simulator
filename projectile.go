@@ -48,10 +48,13 @@ func (w *world) combatFloor(p *player) float64 {
 	if c := w.car(p.ID); c != nil {
 		return c.Alt + c.Ground
 	}
+	if p.Deck == bridgeDeck {
+		return bridgeFloor(point{p.X, p.Z})
+	}
 	if p.Deck > 0 && p.Deck <= len(rooftops) {
 		return rooftops[p.Deck-1].height
 	}
-	return 0
+	return groundLevel(p.X, p.Z)
 }
 
 func (w *world) shotOrigin(p *player) (float64, float64, float64) {
@@ -292,7 +295,8 @@ func (w *world) sweepObstacles(b projectile, dx, dy, dz, r float64) float64 {
 		if c == b.carrier {
 			continue
 		}
-		block(box{c.X, c.Z, s.W, s.D, c.Angle}, c.Alt, c.Alt+2.25)
+		base := c.Alt + c.Ground
+		block(box{c.X, c.Z, s.W, s.D, c.Angle}, base, base+2.25)
 	}
 	for i := range w.Rail.Cars {
 		c := &w.Rail.Cars[i]
@@ -301,7 +305,11 @@ func (w *world) sweepObstacles(b projectile, dx, dy, dz, r float64) float64 {
 		}
 	}
 	for _, c := range w.Bikes {
-		block(box{c.X, c.Z, .39, 1.85, c.Angle}, 0, 1.04)
+		base := 0.
+		if c.Deck == bridgeDeck {
+			base = bridgeFloor(point{c.X, c.Z})
+		}
+		block(box{c.X, c.Z, .39, 1.85, c.Angle}, base, base+1.04)
 	}
 	for _, q := range w.Props {
 		best = math.Min(best, shotCylinder(b, dx, dy, dz, q.X, q.Z, .366+r, -r, .923+r))

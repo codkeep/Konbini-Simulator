@@ -30,6 +30,7 @@ var district struct {
 	Railway                 struct{ Car vehicleSpec }
 	Fleet                   []vehicleSpec
 	Weapons                 []weaponSpec
+	WeaponsPerKind          int
 	WeaponZones             [][][2]float64
 	Blocks                  [][6]float64
 	Groves, Pucks, Helipads [][2]float64

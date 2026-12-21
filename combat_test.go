@@ -110,6 +110,9 @@ func TestMeleeKnockdownAndExchange(t *testing.T) {
 	if w.takeWeapon(b, 2) != "" || w.Weapons[1].Owner != 0 || b.Weapon != "wrench" {
 		t.Fatal("exchange")
 	}
+	if item := w.Weapons[1]; item.X != b.X || item.Z != b.Z || item.Deck != b.Deck {
+		t.Fatal("exchanged weapon did not land at player's feet")
+	}
 	advanceCombat(w, 21)
 	b.X, b.Z, b.Angle, b.HP = 0, 6, math.Pi, 25
 	w.attack(a)
@@ -164,21 +167,19 @@ func TestWeaponZones(t *testing.T) {
 	}
 	for n := 0; n < 24; n++ {
 		w.scatterWeapons()
-		seen := map[string]bool{}
-		ranged := 0
+		seen := map[string]int{}
 		for i, a := range w.Weapons {
-			seen[a.ID] = true
-			if a.spec.Speed > 0 {
-				ranged++
-			}
+			seen[a.ID]++
 			for _, b := range w.Weapons[:i] {
 				if math.Hypot(a.X-b.X, a.Z-b.Z) < 1.5 {
 					t.Fatal("stacked weapons", a, b)
 				}
 			}
 		}
-		if len(w.Weapons) != 10 || len(seen) != 7 || ranged != 1 {
-			t.Fatal("wrong weapon mix", w.Weapons)
+		for _, spec := range district.Weapons {
+			if seen[spec.ID] != 10 {
+				t.Fatalf("expected 10 copies of %s, got %d", spec.ID, seen[spec.ID])
+			}
 		}
 	}
 	a, _ := w.join("alpha")

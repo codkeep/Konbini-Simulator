@@ -93,22 +93,26 @@ func (c *shuttle) place(p *player, i int) {
 	p.Deck = c.Deck
 }
 func (w *world) vehicleContact(q *point, r float64, ignore *bicycle, skipCart bool) bool {
+	return w.trafficContact(q, r, ignore, skipCart, 0)
+}
+
+func (w *world) trafficContact(q *point, r float64, ignore *bicycle, skipCart bool, deck int) bool {
 	hit := false
 	for i := range w.Rail.Cars {
 		c := &w.Rail.Cars[i]
-		if c.Alt < 2 && math.Abs(q.x-c.X) < 6+r && math.Abs(q.z-c.Z) < 6+r {
+		if (deck == bridgeDeck || c.Alt < 2) && math.Abs(q.x-c.X) < 6+r && math.Abs(q.z-c.Z) < 6+r {
 			hit = (box{c.X, c.Z, c.spec().W, c.spec().D, c.Angle}).push(q, r) || hit
 		}
 	}
 	for i := range w.Bikes {
 		b := &w.Bikes[i]
-		if b != ignore && b.push(q, r) {
+		if b != ignore && b.Deck == deck && b.push(q, r) {
 			hit = true
 		}
 	}
 	for i, s := range district.Fleet {
 		c := w.at(i)
-		if skipCart && i == 0 || c.Alt > 2 {
+		if skipCart && i == 0 || c.Deck != deck || c.Alt > 2 {
 			continue
 		}
 		body := box{c.X, c.Z, s.W, s.D, c.Angle}
@@ -122,11 +126,19 @@ func (w *world) landing(q point, rider *player) bool {
 			return false
 		}
 	}
-	if !clearStreet(q, radius+.015) || w.vehicleContact(&q, radius+.015, nil, false) {
+	deck := rider.Deck
+	if deck == bridgeDeck {
+		if !bridgeClear(q, radius+.015) {
+			return false
+		}
+	} else if !clearStreet(q, radius+.015) {
+		return false
+	}
+	if w.trafficContact(&q, radius+.015, nil, false, deck) {
 		return false
 	}
 	for _, peer := range w.Players {
-		if peer != rider && peer.Deck == 0 && !w.playerInAir(peer) && math.Hypot(peer.X-q.x, peer.Z-q.z) < .51 {
+		if peer != rider && peer.Deck == deck && !w.playerInAir(peer) && math.Hypot(peer.X-q.x, peer.Z-q.z) < .51 {
 			return false
 		}
 	}
@@ -140,7 +152,7 @@ func (w *world) exitCart(c *shuttle, p *player, i int) bool {
 		for _, z := range []float64{row, row + .55, row - .55, row + 1.05, row - 1.05, 0, -1, 1, -s.D/2 - .4, s.D/2 + .4} {
 			q := c.at(x, z)
 			clear := false
-			if c.Deck == 0 {
+			if c.Deck <= 0 {
 				clear = w.landing(q, p)
 			} else {
 				clear = w.roofExitClear(q, p, c.Deck)
@@ -202,15 +214,12 @@ func (w *world) board(c *shuttle, p *player, horn bool) string {
 	return ""
 }
 
-// The southern cut through the pavement opens the old circuit to the city.
+// Sample the cart footprint against the same obstacles as the street, not curbs.
 func (w *world) cartClear(c shuttle) bool {
-	road := district.Roads
 	for _, side := range [...]float64{-.365, .365} {
 		for _, z := range [...]float64{-.91, -.303, .303, .91} {
 			q := c.at(side, z)
-			outer := math.Max(math.Abs(q.x), math.Abs(q.z)) < 14.4 && (q.x < road[0]+.4 || q.x > road[1]-.4 || q.z < road[2]+.4 || q.z > road[3]-.4 && (q.x < 3.25 || q.x > 6.45))
-			inner := q.x > -7.37 && q.x < 4.49 && q.z > -5.84 && q.z < 3.42
-			if outer || inner || !clearStreet(q, .413) {
+			if !clearStreet(q, .413) {
 				return false
 			}
 		}

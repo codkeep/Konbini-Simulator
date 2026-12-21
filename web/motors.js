@@ -148,15 +148,23 @@ const motorPool=(()=>{
   }
   const all=[tour,...district.fleet.slice(1).map((s,i)=>create(s,i+1))];bake();
   function place(m,dt){
+    let pitch=0,bank=0;
+    if(m.deck===bridgeDeck){
+      const s=sin(m.heading),c=cos(m.heading),l=m.spec.d*.38,w=m.spec.w*.42;
+      const grade=(dx,dz,r)=>Math.atan2(spanHeight(m.x+dx,m.z+dz)-spanHeight(m.x-dx,m.z-dz),2*r);
+      pitch=-grade(s*l,c*l,l);bank=grade(c*w,-s*w,w);
+    }
+    const k=1-Math.exp(-dt*36);
+    m.pitch=(m.pitch||0)*(1-k)+pitch*k;m.bank=(m.bank||0)*(1-k)+bank*k;
     if(m===tour){positionCart();return;}
     const {body,x,z,alt,heading,steer,spin,shade}=m;
     body.position.set(x,alt,z);
-    body.rotation.set(m.airborne?m.speed*.005:0,heading,m.airborne?-steer*.1:0,'YXZ');
+    body.rotation.set(m.airborne?m.speed*.005:m.pitch,heading,m.airborne?-steer*.1:m.bank,'YXZ');
     const deckSurface=deckLevels[m.deck-1]??0;
-    const surface=m.deck?deckSurface:(m.airborne?0:m.ground||0);
-    const bodyY=m.deck?alt:alt+surface;
+    const surface=m.deck>0?deckSurface:(m.airborne?0:m.ground||0);
+    const bodyY=m.deck>0?alt:alt+surface;
     body.position.y=bodyY;
-    shade.position.set(x,surface+.012,z);shade.rotation.y=heading;shade.scale.setScalar(1/(1+max(0,alt-surface)*.044));
+    shade.position.set(x,surface+.012,z);shade.rotation.set(m.pitch,heading,m.bank,'YXZ');shade.scale.setScalar(1/(1+max(0,alt-surface)*.044));
     m.wheel.rotation.z=steer*1.1;
     // The server sends travel as the rotation of a .29 m reference wheel.
     for(const {g,front,radius} of m.tyres)g.rotation.set(radius?spin*.29/radius:spin,front?steer*.42:0,0,'YXZ');

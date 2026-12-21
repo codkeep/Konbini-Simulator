@@ -69,8 +69,8 @@ func elevatedSurfaces() []railSurface {
 		if len(line.Stops) < 3 {
 			return
 		}
-		center := line.Stops[2] + 123
-		for j := -89; j < 89; j++ {
+		center := line.Bridge
+		for j := -bridgeRun; j < bridgeRun; j++ {
 			i := float64(center + j)
 			x, z, y := railPoint(i)
 			a, c, h := railPoint(i + 1)

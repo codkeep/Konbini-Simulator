@@ -35,6 +35,7 @@ type player struct {
 	attackAfter, stunUntil, healAt         int64
 	swing                                  *weaponSpec
 	struck                                 bool
+	motion                                 unitMotion
 }
 type sound struct {
 	Kind            string
@@ -62,6 +63,7 @@ type world struct {
 	Fleet                  []shuttle
 	Props                  []prop
 	Weapons                []groundWeapon
+	weaponsDirty           bool
 	Shots                  []projectile `json:",omitempty"`
 	windups                []projectile
 	nextShot               int
@@ -303,14 +305,72 @@ func (w *world) step() {
 			c.place(p, c.seat(p.ID))
 		}
 	}
+	w.hitZombiesWithVehicles()
+	w.moveZombies()
+	w.resolveUnitContacts()
 	w.stepCombat()
-	w.stepZombies()
+	w.attackZombies()
 	for _, p := range w.Players {
 		if p.HP == 0 {
 			p.resetPosture()
 		}
 	}
 	w.Threshold = w.inDoor()
+}
+
+// hitZombiesWithVehicles applies impact damage only to driven ground vehicles
+// and ridden bicycles. The enlarged footprint catches fast crossings without
+// making parked, airborne, or autonomous vehicles harmful.
+func (w *world) hitZombiesWithVehicles() {
+	for i := range district.Fleet {
+		c := w.at(i)
+		if c == nil || c.spec().Rotor > 0 || c.Deck != 0 || c.airborne() || c.Seats[0] == 0 {
+			continue
+		}
+		driver := w.playerByID(c.Seats[0])
+		if driver == nil || driver.HP <= 0 {
+			continue
+		}
+		w.hitZombiesInVehicleFootprint(c.X, c.Z, c.Angle, c.spec().W, c.spec().D, c.Speed)
+	}
+	for i := range w.Bikes {
+		b := &w.Bikes[i]
+		if b.Owner == 0 || b.Deck != 0 {
+			continue
+		}
+		rider := w.playerByID(b.Owner)
+		if rider == nil || rider.HP <= 0 {
+			continue
+		}
+		w.hitZombiesInVehicleFootprint(b.X, b.Z, b.Angle, .39, 1.85, b.Speed)
+	}
+}
+
+func (w *world) hitZombiesInVehicleFootprint(x, centerZ, angle, width, depth, speed float64) {
+	if math.Abs(speed) < zombieVehicleHitSpeed {
+		return
+	}
+	sinAngle, cosAngle := math.Sincos(angle)
+	// Include one simulation step of travel so a fast vehicle cannot pass
+	// through a zombie between two 100 Hz snapshots.
+	aheadPadding := math.Abs(speed)*dt + .08
+	travelDir := angle
+	if speed < 0 {
+		travelDir = turn(angle + math.Pi)
+	}
+	for _, enemy := range w.Zombies {
+		if enemy == nil || !enemy.alive() || enemy.vehicleHitAt > 0 && w.Tick-enemy.vehicleHitAt < zombieVehicleHitCooldown {
+			continue
+		}
+		dx, dz := enemy.X-x, enemy.Z-centerZ
+		side := dx*cosAngle - dz*sinAngle
+		ahead := dx*sinAngle + dz*cosAngle
+		radius := enemy.tuning().Radius + .06
+		if math.Abs(side) > width/2+radius || math.Abs(ahead) > depth/2+radius+aheadPadding {
+			continue
+		}
+		w.hitZombieByVehicle(enemy, travelDir, math.Abs(speed))
+	}
 }
 func (w *world) apply(p *player, m command) string {
 	switch m.Type {
@@ -444,13 +504,16 @@ func (w *world) useVehicle(p *player, id string, index int) string {
 	if car != nil {
 		return "请先下车"
 	}
-	if p.Deck != 0 {
+	if p.Deck > 0 {
 		return "请到街道上再互动"
 	}
 	if index < 0 || index >= len(w.Bikes) {
 		return "无效的车辆"
 	}
 	b := &w.Bikes[index]
+	if (id == "bike" || id == "bell") && b.Deck != p.Deck {
+		return "再靠近一点"
+	}
 	if owned := w.mount(p.ID); owned != nil && (owned != b || id != "bike" && id != "bell") {
 		return "请先下车"
 	}

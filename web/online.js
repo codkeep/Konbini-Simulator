@@ -51,6 +51,26 @@ const netGame=(()=>{
     clearTimeout(tip);notice.hidden=false;notice.textContent=text;tip=setTimeout(()=>notice.hidden=true,2050);
   }
   function send(obj){if(socket?.readyState===1&&socket.bufferedAmount<16384)socket.send(JSON.stringify(obj));}
+  // Keep one echo in flight. The 25 Hz room update interval is not ping.
+  let probe=0,sentAt=0,nextProbe=0,rttMs=null,intervalMs=null;
+  function resetLink(){
+    sentAt=nextProbe=0;rttMs=intervalMs=null;
+    gamePerf.reset();
+  }
+  function sampleLink(now){
+    if(document.hidden||socket?.readyState!==1)return;
+    const bufferedBytes=socket.bufferedAmount,age=now-receipt;
+    if(sentAt&&now-sentAt>=4000){sentAt=0;rttMs=null;}
+    if(!sentAt&&now>=nextProbe&&bufferedBytes<16384){
+      sentAt=now;nextProbe=now+2000;
+      send({type:'ping',tick:++probe});
+    }
+    gamePerf.net({state:age>1000?'stalled':'online',intervalMs,bufferedBytes,rttMs:age>1000?null:rttMs});
+  }
+  document.addEventListener('visibilitychange',()=>{
+    resetLink();
+    if(world&&!document.hidden)sampleLink(performance.now());
+  });
   const sprintBit=1<<7,crouchBit=1<<8;
   const attackHolds=new Set();let lastAttackInput=-Infinity;
   let lastStick=null;
@@ -92,7 +112,7 @@ const netGame=(()=>{
     // resolves cover, range and damage from the actual firing position.
     const ray=cam.getWorldDirection(v()),eye=cam.position;
     const standing=p.rail&&!p.rail.Seat;
-    const hand=v(p.x,(standing?p.ground:p.vehicle?.alt??deckLevels[p.deck-1]??0)+1.04+(p.riding&&!standing?.23+(p.vehicle?.spec?.seatLift||0):0)+(p.jumpY||0)-.44*(p.crouch||0),p.z);
+    const hand=v(p.x,p.ground+1.04+(p.riding&&!standing?.23+(p.vehicle?.spec?.seatLift||0):0)+(p.jumpY||0)-.44*(p.crouch||0),p.z);
     const near=max(0,hand.clone().sub(eye).dot(ray));
     let sight;
     if(firing){
@@ -221,11 +241,11 @@ const netGame=(()=>{
     health.setAttribute('role','meter');health.setAttribute('aria-label',q.Name+' 生命值');
     health.setAttribute('aria-valuemin','0');health.setAttribute('aria-valuemax','100');
     health.append(document.createElement('i'));tag.append(bubble,name,health);tags.append(tag);tag.hidden=true;
-    Object.assign(state,{x:q.X,z:q.Z,angle:q.Angle,walk:q.Walk,stride:q.Stride,ground:deckLevels[q.Deck-1]??floorAt(q.X,q.Z),deck:q.Deck||0,riding,
+    Object.assign(state,{x:q.X,z:q.Z,angle:q.Angle,walk:q.Walk,stride:q.Stride,ground:floorAt(q.X,q.Z,q.Deck),deck:q.Deck||0,riding,
       crouch:q.Crouching?1:0,jumpY:q.JumpY||0,landing:0,run:0,stepSize:1,hp:undefined});
     const b=mine?ride:{step:v()};b.blend=riding?1:0;b.step.set(q.X,state.ground,q.Z);b.startYaw=q.Angle;
     const motion={stride:q.Stride,run:0,stepSize:1};
-    const actor={rig,state,b,tag,bubble,health,mine,motion,poses:new PlayerPoseBuffer(),steps:0,water:0};actors.set(q.ID,actor);return actor;
+    const actor={rig,state,b,tag,bubble,health,mine,motion,poses:new PlayerPoseBuffer(),steps:0,water:0,label:{tag}};actors.set(q.ID,actor);return actor;
   }
   function updateHealth(actor,hp){
     hp=clamp(Number.isFinite(hp)?hp:100,0,100);
@@ -245,8 +265,12 @@ const netGame=(()=>{
   }
   function receive(w){
     if(!me||world&&w.Tick<=world.Tick)return;
-    const first=!world,elapsed=first?0:(w.Tick-world.Tick)*.01;world=w;receipt=performance.now();dirty=true;
+    w.Weapons??=world?.Weapons;
+    const first=!world,elapsed=first?0:(w.Tick-world.Tick)*.01,now=performance.now();
+    if(!first&&!document.hidden)intervalMs=intervalMs===null?now-receipt:intervalMs*.85+(now-receipt)*.15;
+    world=w;receipt=now;dirty=true;
     if(first){
+      sampleLink(now);
       gameHelp.enter();clearTimeout(timeout);lobby.hidden=true;canvas.focus({preventScroll:true});
       lastInput=lastKeys=0;ride.follow=true;
     }
@@ -264,9 +288,9 @@ const netGame=(()=>{
       const riding=!!vehicle,a=actors.get(q.ID)||add(q,riding),s=a.state,b=a.b;
       const teleported=a.q&&Math.hypot(q.X-a.q.X,q.Z-a.q.Z)>65;
       const changedRide=s.riding!==riding||s.vehicle&&vehicle&&s.vehicle!==vehicle&&!(s.rail&&rail);
-      const transition=changedRide||s.deck!==(q.Deck||0)||!!s.downUntil!==!!q.DownUntil;
+      const transition=changedRide||max(0,s.deck)!==max(0,q.Deck||0)||!!s.downUntil!==!!q.DownUntil;
       if(teleported){
-        s.x=q.X;s.z=q.Z;s.angle=q.Angle;s.ground=floorAt(s.x,s.z);b.blend=0;
+        s.x=q.X;s.z=q.Z;s.angle=q.Angle;s.ground=floorAt(s.x,s.z,q.Deck);b.blend=0;
         if(a.mine){touchHUD.release();goal.a=pose.a=q.Angle+PI;goal.e=pose.e=.21;}
       }else if(a.q&&!transition){
         // Server stride records distance at the original walking step length.
@@ -299,7 +323,7 @@ const netGame=(()=>{
       if(changedRide){
         if(a.mine)touchHUD.release();
         b.step.set(s.x,s.ground,s.z);b.startYaw=s.angle;b.follow=true;s.riding=riding;
-        s.x=q.X;s.z=q.Z;s.angle=q.Angle;s.ground=deckLevels[q.Deck-1]??floorAt(s.x,s.z);a.steps=a.water=0;
+        s.x=q.X;s.z=q.Z;s.angle=q.Angle;s.ground=floorAt(s.x,s.z,q.Deck);a.steps=a.water=0;
       }
       if(rail){
         if(!s.rail){
@@ -326,8 +350,9 @@ const netGame=(()=>{
       s.vehicle=vehicle;s.seat=seat;s.deck=q.Deck||0;
       Object.assign(s,{borrowed:w.Umbrella===q.ID,can:q.Can,basket:q.Basket,paid:q.Paid,reach:q.Reach,lock:q.Lock,
         weapon:q.Weapon||'',attack:q.Attack||0,hit:q.Hit||0,downUntil:q.DownUntil||0,guardUntil:q.GuardUntil||0});
-      if(a.bubble.textContent!==(q.Chat||''))a.bubble.textContent=q.Chat||'';
-      a.bubble.hidden=!q.Chat;
+      if(a.bubble.textContent!==(q.Chat||'')){
+        a.bubble.textContent=q.Chat||'';a.bubble.hidden=!q.Chat;
+      }
     }
     updateGunEffects(w.Sounds,0,actors);
     for(const e of w.Sounds||[])if(!document.hidden)foley.play(e.Kind,e.X,e.Z,e.Y,e.Angle,e.Pitch,e.Voice);
@@ -338,6 +363,7 @@ const netGame=(()=>{
     if(first){p.door=w.Door;gameLoading.frame();}
   }
   function resetLobby(msg){
+    resetLink();
     gameLoading.cancel();
     endAttack();
     desktopLook.release();
@@ -390,6 +416,10 @@ const netGame=(()=>{
     ws.onopen=()=>{if(ws===socket){gameLoading.connected();send({type:'join',name:nick.value.trim()});}};
     ws.onmessage=e=>{
       if(socket!==ws)return;const data=JSON.parse(e.data);
+      if(data.Pong!==undefined){
+        if(sentAt&&data.Pong===probe){rttMs=performance.now()-sentAt;sentAt=0;}
+        return;
+      }
       if(data.Error){if(!world)resetLobby(data.Error);else toast(data.Error);return;}
       if(data.You){me=data.You;gameLoading.sync();}else if(data.Players)receive(data);
     };
@@ -399,7 +429,12 @@ const netGame=(()=>{
     if(pendingReload){clearTimeout(pendingReload.timer);pendingReload=null;resetLobby('');}
     else if(socket)resetLobby('');
   });
-  setInterval(()=>{if(world){if(performance.now()-receipt>12000)refreshAfterDisconnect('连接已超时，正在刷新页面…');else input()}},150);
+  setInterval(()=>{
+    if(!world)return;
+    const now=performance.now();
+    if(now-receipt>12000){refreshAfterDisconnect('连接已超时，正在刷新页面…');return;}
+    input();sampleLink(now);
+  },150);
 
   const lerp=(old,to,k)=>old+(to-old)*k;
   const angle=(old,to,k)=>old+Math.atan2(sin(to-old),cos(to-old))*k;
@@ -409,8 +444,9 @@ const netGame=(()=>{
       const src=m===tour?w.Cart:m.spec?w.Fleet[m.index-1]:w.Bikes[m.index];
       m.x=lerp(m.x,src.X,k);m.z=lerp(m.z,src.Z,k);m.heading=angle(m.heading,src.Angle,k);
       m.speed=lerp(m.speed,src.Speed,k);m.steer=lerp(m.steer,src.Steer,k);m.spin=lerp(m.spin,src.Spin,k);
+      m.deck=src.Deck||0;
       if(m.spec){
-        m.deck=src.Deck||0;m.airborne=!!src.Alt&&!m.deck;
+        m.airborne=!!src.Alt&&!m.deck;
         m.alt=lerp(m.alt,src.Alt||0,k);
         m.ground=lerp(m.ground,src.Ground||0,k);
         if(!m.airborne&&!m.deck&&abs(m.ground-(src.Ground||0))<.002)m.ground=src.Ground||0;
@@ -473,7 +509,7 @@ const netGame=(()=>{
         s.stride=lerp(s.stride,motion.stride,k);s.run=lerp(s.run,motion.run,k);s.stepSize=lerp(s.stepSize,motion.stepSize,k);
       }else a.poses.apply(playerPoseTime,s);
       const car=s.vehicle?.spec?s.vehicle:null;
-      s.floor=car?(car.alt+(car.deck?0:car.ground||0)):deckLevels[s.deck-1]??floorAt(s.x,s.z);
+      s.floor=car?(car.alt+(car.deck>0?0:car.ground||0)):floorAt(s.x,s.z,s.deck);
       s.ground=car?s.floor:lerp(s.ground,s.floor,k);
       if(s.rail)coastLine.locate(s,b,dt);
       const crouch=q.Crouching?1:0;
@@ -517,32 +553,44 @@ const netGame=(()=>{
     }
     foley.update(p,yaw,p.door);
   }
+  const placed=[],visible=[];
   function labels(){
     if(!world)return;
-    const placed=[],visible=[];
-    for(const {tag,rig,state:s,bubble,mine} of actors.values()){
+    placed.length=visible.length=0;
+    const width=innerWidth,height=innerHeight;
+    for(const {tag,rig,state:s,bubble,mine,label} of actors.values()){
       if(mine){
         const eye=isFirstPerson();
         tag.classList.toggle('eye-vital',eye);
         if(eye){
-          tag.hidden=s.hp>=100;
-          tag.style.transform='none';
+          if(tag.hidden!==(s.hp>=100))tag.hidden=s.hp>=100;
+          if(tag.style.transform!=='none')tag.style.transform='none';
+          label.tx=null;
           continue;
         }
       }
       anchor.copy(rig.traveler.position);anchor.y+=s.rail?1.82+.16*Number(!!s.rail.Seat):s.vehicle?.spec?(s.vehicle.spec.rotor?2.85:s.vehicle.spec.seatLift?3.15:2.27):s.riding?2.08:(rig.parasol.visible?2.2:1.87)+rig.hips.position.y-.666-.61*s.prone;
-      anchor.project(cam);tag.hidden=abs(anchor.z)>1||abs(anchor.x)>1.04||anchor.y< -1.08||anchor.y>1.4;
-      if(!tag.hidden)visible.push({tag,x:(1+anchor.x)*innerWidth*.5,y:(1-anchor.y)*innerHeight*.5,talking:!bubble.hidden});
+      anchor.project(cam);
+      const hidden=abs(anchor.z)>1||abs(anchor.x)>1.04||anchor.y< -1.08||anchor.y>1.4;
+      if(tag.hidden!==hidden)tag.hidden=hidden;
+      if(hidden)continue;
+      label.x=(1+anchor.x)*width*.5;label.y=(1-anchor.y)*height*.5;label.talking=!bubble.hidden;
+      visible.push(label);
     }
     visible.sort((a,b)=>b.y-a.y);
-    for(const {tag,x,y,talking} of visible){
-      const w=tag.offsetWidth,h=tag.offsetHeight,left=clamp(x-w/2,6,innerWidth-w-6);
-      let top=clamp(y-h,6,innerHeight-h-6);
+    // Finish layout reads before changing transforms or hiding crowded tags.
+    for(const r of visible){r.w=r.tag.offsetWidth;r.h=r.tag.offsetHeight;}
+    for(const label of visible){
+      const {tag,x,y,talking,w,h}=label,left=clamp(x-w/2,6,width-w-6);
+      let top=clamp(y-h,6,height-h-6);
       for(const r of placed)if(left<r.right+5&&left+w>r.left-5&&top+h>r.top-4&&top<r.bottom+4)top=r.top-h-5;
       if(top<4&&!talking){tag.hidden=true;continue;}
-      top=max(4,top);placed.push({left,top,right:left+w,bottom:top+h});
-      tag.style.transform=`translate(${Math.round(left)}px,${Math.round(top)}px)`;
-      tag.style.zIndex=talking?'2':'1';
+      top=max(4,top);label.left=left;label.top=top;label.right=left+w;label.bottom=top+h;placed.push(label);
+      const tx=Math.round(left),ty=Math.round(top);
+      if(tx!==label.tx||ty!==label.ty){
+        label.tx=tx;label.ty=ty;tag.style.transform=`translate(${tx}px,${ty}px)`;
+      }
+      if(talking!==label.front){label.front=talking;tag.style.zIndex=talking?'2':'1';}
     }
   }
   return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},ready,step,drawShots,labels,use,attack,beginAttack,endAttack,weaponAim,drop,jump,input,toast};

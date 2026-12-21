@@ -124,7 +124,9 @@ const hordeView=(()=>{
       stamp.updateMatrix();barFill.setMatrixAt(barFill.count++,stamp.matrix);
     }
   }
+  let lastMoon=null,lastSecond=-1;
   function clear(){
+    lastMoon=null;lastSecond=-1;
     updateDaylight(0);
     for(const mesh of draws){mesh.count=0;mesh.visible=false;}
     nextGroan=0;
@@ -133,7 +135,7 @@ const hordeView=(()=>{
   function update(w,now,dt){
     if(!w){clear();return;}
     const ticks=Number.isFinite(w.Tick)?w.Tick:0,time=Number.isFinite(now)?now:ticks*.01;
-    const blend=1-Math.exp(-18*Math.max(0,Math.min(dt||.016,.1))),seen=new Set();
+    const blend=1-Math.exp(-18*Math.max(0,Math.min(dt||.016,.1)));
     let caller=null,nearest=17**2;
     moonLight.value+=(Number(!!w.FullMoon)-moonLight.value)*(1-Math.exp(-dt*1.6));
     // `time` is the same interpolated server Tick used by the train and actors.
@@ -147,7 +149,6 @@ const hordeView=(()=>{
     for(const mesh of draws)mesh.count=0;
     for(const q of w.Zombies||[]){
       if(!q||!Number.isFinite(q.X)||!Number.isFinite(q.Z))continue;
-      seen.add(q.ID);
       let a=actors.get(q.ID);
       if(!a){
         a={x:q.X,z:q.Z,angle:q.Angle||0,phase:q.ID*2.4,walk:0,nextCall:time+.6+Math.random()*2};
@@ -160,7 +161,7 @@ const hordeView=(()=>{
       const target=q.Angle||0;a.angle+=Math.atan2(Math.sin(target-a.angle),Math.cos(target-a.angle))*blend;
       const distance=(a.x-p.x)**2+(a.z-p.z)**2;
       const loss=a.snapshot===q?0:wounds.damage(q,a.snapshot,ticks);
-      a.snapshot=q;
+      a.snapshot=q;a.tick=ticks;
       if(!overview&&distance>96**2)continue;
       // Attacks and deaths already have server sounds. Only add a surviving
       // victim's pain cry, and hold off idle calls after combat.
@@ -182,16 +183,25 @@ const hordeView=(()=>{
       caller.nextCall=time+4.5+Math.random()*4;
       nextGroan=time+(w.FullMoon?1.15:1.8)+Math.random()*.8;
     }
-    for(const id of actors.keys())if(!seen.has(id))actors.delete(id);
+    for(const id of actors.keys())if(actors.get(id).tick!==ticks)actors.delete(id);
     for(const mesh of draws){
       mesh.visible=mesh.count>0;
       if(!mesh.visible)continue;
-      mesh.instanceMatrix.needsUpdate=true;
-      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+      // Upload just the populated prefix, not all 192 reserved instances.
+      const matrices=mesh.instanceMatrix,colors=mesh.instanceColor;
+      matrices.clearUpdateRanges();matrices.addUpdateRange(0,mesh.count*16);matrices.needsUpdate=true;
+      if(colors){colors.clearUpdateRanges();colors.addUpdateRange(0,mesh.count*3);colors.needsUpdate=true;}
     }
-    hud.hidden=!Number.isFinite(w.MoonAt)||w.MoonAt<=0;
-    if(!hud.hidden){const remaining=Math.max(0,Math.ceil((w.MoonAt-ticks)/100));phase.textContent=w.FullMoon?'◉ 月圆 · 尸潮狂暴':'◔ 月圆将至';clock.textContent=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0');}
-    document.body.classList.toggle('full-moon',!!w.FullMoon);
+    if(lastMoon!==!!w.FullMoon){
+      lastMoon=!!w.FullMoon;
+      phase.textContent=lastMoon?'◉ 月圆 · 尸潮狂暴':'◔ 月圆将至';
+      document.body.classList.toggle('full-moon',lastMoon);
+    }
+    const remaining=Number.isFinite(w.MoonAt)&&w.MoonAt>0?max(0,Math.ceil((w.MoonAt-ticks)/100)):-1;
+    if(remaining!==lastSecond){
+      lastSecond=remaining;hud.hidden=remaining<0;
+      if(!hud.hidden)clock.textContent=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0');
+    }
     if(shade.count)dirty=true;
   }
   return {update,clear};

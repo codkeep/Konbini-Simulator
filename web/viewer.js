@@ -31,6 +31,7 @@ const home=()=>overview?{a:.46,e:.59,z:1,x:0,y:0}:{a:0,e:.182,z:1,x:0,y:0};
 let pose=home(),goal=home(),dirty=true,busy=false,stale=true;
 const contact=new Map();
 const maxSkyPitch=PI/2-.002;
+const cameraFocus=v(),cameraOffset=v(),viewCorner=v();
 function fit(){
   // Preserve the centimetres between the pavement and foundation at city scale.
   cam.near=overview?half:0.15;
@@ -44,7 +45,7 @@ function fit(){
     const distance=clamp((5.29+.15*portrait-1.84*k+(.43+.98*portrait)*riding+(.94+1.53*portrait)*aboard+(4.8+6*portrait)*air-rail*(2.94+1.99*portrait))/pose.z,2.37,24);
     // Clear the centre sightline while leaving room for the avatar on narrow screens.
     const shoulder=.205+aimBlend*clamp(.36*distance*cam.aspect-.48,0,.415);
-    const focus=traveler.position.clone();
+    const focus=cameraFocus.copy(traveler.position);
     const passengerAim=aimBlend>0&&canUseWeapon(p)&&p.riding;
     focus.y+=1.177-.252*k*(1-aimBlend)+.039*riding+.15*aimBlend-(p.jumpY||0)+jumpFocus-.14*(p.crouch||0);
     focus.y-=.48*p.prone;
@@ -56,7 +57,7 @@ function fit(){
       if(cam.aspect<=1||(innerWidth<=680&&innerHeight>=510))focus.y-=.68;
       else focus.x+=min(1.38,.66*cam.aspect);
     }
-    cam.position.copy(focus).add(v(sin(a)*cos(orbitElevation),sin(orbitElevation),cos(a)*cos(orbitElevation)).multiplyScalar(distance));
+    cam.position.copy(focus).addScaledVector(cameraOffset.set(sin(a)*cos(orbitElevation),sin(orbitElevation),cos(a)*cos(orbitElevation)),distance);
     if(rail){
       const c=cos(car.heading),s=sin(car.heading);
       const lateral=(cam.position.x-car.x)*c-(cam.position.z-car.z)*s;
@@ -65,7 +66,7 @@ function fit(){
       cam.position.y-=Math.tan(car.steer)*((cam.position.x-focus.x)*s+(cam.position.z-focus.z)*c)*rail;
     }
     // Keep the orbit above the floor while the view can tilt straight up.
-    if(pitch<orbitElevation)focus.copy(cam.position).addScaledVector(v(-sin(a)*cos(pitch),-sin(pitch),-cos(a)*cos(pitch)),distance);
+    if(pitch<orbitElevation)focus.copy(cam.position).addScaledVector(cameraOffset.set(-sin(a)*cos(pitch),-sin(pitch),-cos(a)*cos(pitch)),distance);
     cam.fov=max(46+8.3*portrait+4*k,2*Math.atan(1.16/distance)*180/PI);
     if(eyeBlend){
       // Use the animated seat transform (including aircraft bank), not the
@@ -81,14 +82,14 @@ function fit(){
     }else neighborhood.focus(cam,focus);
     cam.lookAt(focus);cam.updateMatrixWorld();
     cam.updateProjectionMatrix();
-    mirrored(focus);return;
+    return;
   }
-  const {a,e,z}=pose,focus=v(0,6,0),r=max(335,half*4);
+  const {a,e,z}=pose,focus=cameraFocus.set(0,6,0),r=max(335,half*4);
   cam.position.copy(focus).add(v(sin(a)*cos(e),sin(e),cos(a)*cos(e)).multiplyScalar(r));
   cam.lookAt(focus);cam.updateMatrixWorld();
   let left=Infinity,right=-Infinity,top=-Infinity,bottom=Infinity;
   for(const c of corners){
-    const p=c.clone().applyMatrix4(cam.matrixWorldInverse);
+    const p=viewCorner.copy(c).applyMatrix4(cam.matrixWorldInverse);
     left=min(left,-p.x/p.z);right=max(right,-p.x/p.z);top=max(top,-p.y/p.z);bottom=min(bottom,-p.y/p.z);
   }
   const view=max((right-left)/cam.aspect/.909,(top-bottom)/.902)/z;
@@ -97,23 +98,48 @@ function fit(){
   cam.projectionMatrix.elements[8]=(right+left)/view/cam.aspect-pose.x;
   cam.projectionMatrix.elements[9]=(top+bottom)/view-pose.y;
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-  mirrored(focus);
 }
-function mirrored(focus){
-  const pos=cam.position.clone(),level=2*seaside.waterLevel*summer.value;
-  pos.y=level-pos.y;focus.y=level-focus.y;mirrorCam.position.copy(pos);mirrorCam.up.set(0,-1,0);mirrorCam.lookAt(focus);
+// Keep the projection paired with its texture between water updates. Refresh
+// immediately on a camera cut or zoom, even inside the reflection budget.
+let reflectedAt=-Infinity,reflectedFov=0;
+const reflectedFrom=v(),reflectedRotation=new T.Quaternion(),reflectionIntervals=[31,46,62];
+function updateMirror(now){
+  if(now-reflectedAt<reflectionIntervals[qualityStep]&&cam.position.distanceToSquared(reflectedFrom)<.16&&
+    abs(cam.quaternion.dot(reflectedRotation))>.9998&&abs(reflectedFov-cam.fov)<.7&&
+    abs(mirrorCam.projectionMatrix.elements[8]+cam.projectionMatrix.elements[8])<.015&&
+    abs(mirrorCam.projectionMatrix.elements[9]-cam.projectionMatrix.elements[9])<.015)return false;
+  reflectedAt=now;reflectedFov=cam.fov;reflectedFrom.copy(cam.position);reflectedRotation.copy(cam.quaternion);
+  const level=2*seaside.waterLevel*summer.value;
+  mirrorCam.position.copy(cam.position);mirrorCam.position.y=level-cam.position.y;
+  cameraFocus.y=level-cameraFocus.y;mirrorCam.up.set(0,-1,0);mirrorCam.lookAt(cameraFocus);
   mirrorCam.projectionMatrix.copy(cam.projectionMatrix);mirrorCam.projectionMatrix.elements[8]*=-1;
   mirrorCam.projectionMatrixInverse.copy(mirrorCam.projectionMatrix).invert();mirrorCam.updateMatrixWorld();
   mirrorProj.value.multiplyMatrices(mirrorCam.projectionMatrix,mirrorCam.matrixWorldInverse);
+  return true;
+}
+// Only step down after sustained pressure. A longer recovery window avoids
+// repeatedly reallocating GPU buffers when FPS hovers near the threshold.
+const renderScales=[1,.88,.76];
+let qualityStep=0,slowWindows=0,fastWindows=0;
+function adaptResolution(fps){
+  if(fps===undefined)return;
+  slowWindows=fps<42?slowWindows+1:0;
+  fastWindows=fps>55?fastWindows+1:0;
+  if(slowWindows>=4&&qualityStep<renderScales.length-1)qualityStep++;
+  else if(fastWindows>=14&&qualityStep>0)qualityStep--;
+  else return;
+  resize();
 }
 function resize(){
   const w=max(1,innerWidth),h=max(1,innerHeight),d=min(max(1.06,devicePixelRatio),2.17,sqrt(2820000/(w*h)));
-  const W=Math.round(w*d),V=Math.round(h*d);
+  const scale=d*renderScales[qualityStep],W=max(1,Math.round(w*scale)),V=max(1,Math.round(h*scale));
   renderer.setSize(W,V,false);screen.value.set(W,V);cam.aspect=w/h;
+  const samples=qualityStep===0?4:qualityStep===1?2:0;
+  if(buffer.samples!==samples)buffer.samples=samples;
   buffer.setSize(W,V);reflectRT.setSize(Math.ceil(W*.65),Math.ceil(V*.65));
   glowA.setSize(Math.ceil(W/4),Math.ceil(V/4));glowB.setSize(glowA.width,glowA.height);
   sunMist.setSize(glowA.width,glowA.height);
-  dirty=true;
+  reflectedAt=-Infinity;slowWindows=fastWindows=0;dirty=true;
 }
 function zoom(s,x,y){
   neighborhood.cancel();
@@ -266,8 +292,8 @@ addEventListener('keyup',e=>{if(e.code==='KeyQ')netGame?.endAttack('keyboard');i
 function clearCommands(){keys.clear();contact.clear();touchHUD.release();netGame?.endAttack();p.vx=p.vz=p.speed=ride.speed=ride.steer=0;netGame?.input();}
 addEventListener('blur',clearCommands);
 addEventListener('resize',resize);
-document.addEventListener('visibilitychange',()=>{dirty=true;last=performance.now();clearCommands();});
-canvas.addEventListener('webglcontextrestored',()=>{dirty=true;});
+document.addEventListener('visibilitychange',()=>{dirty=true;slowWindows=fastWindows=0;reflectedAt=-Infinity;last=performance.now();clearCommands();});
+canvas.addEventListener('webglcontextrestored',()=>{dirty=true;reflectedAt=-Infinity;});
 const lookRay=new T.Ray(), intersection=v();
 // Shelves fade as a unit in revealAisle. A default Vector4 has w=1 and cuts away pixels near the origin.
 const noAperture={value:new T.Vector4(0,0,0,0)};
@@ -358,9 +384,13 @@ const firstPersonWeapon=(()=>{
   return {prepare,muzzle,draw};
 })();
 let last=0,actorFrame=0;
+// Both cameras see the same transforms. Only visibility and uniforms change
+// between their passes, so traverse the scene graph once per world frame.
+scene.matrixWorldAutoUpdate=false;
 function render(now){
   requestAnimationFrame(render);
   if(document.hidden)return;
+  if(netGame.live)adaptResolution(gamePerf.frame(now));
   const dt=clamp((now-last)*.001,.001,.11);last=now;movie.value=now*.001;
   updatePerspective(dt);
   const ease=1-Math.exp(-(contact.size?33:19)*dt);
@@ -400,14 +430,19 @@ function render(now){
   dirty=dirty||p.riding||ride.blend>0||p.walk>.002||p.reach>0||p.vend>0||p.bell>0||p.till>0||now-actorFrame>83||abs(enter-indoorBlend)>.0004||p.door!==Number(p.open);
   if(dirty){
     const renderDt=clamp((now-actorFrame)*.001,.001,.12);
-    actorFrame=now;fit();ordnance.shake(cam);seaBreeze.update();weather.visible=false;foundation.visible=false;renderer.setClearColor(0x0c1531,1);
-    cover.value.w=0;canopy.visible=fronts.visible=sidewall.visible=true;
+    actorFrame=now;fit();const reflect=updateMirror(now);
+    ordnance.shake(cam);seaBreeze.update();weather.visible=false;
     const inEyes=eyeBlend>=.85;
     if(inEyes&&canUseWeapon(p))firstPersonWeapon.prepare();
     netGame.drawShots();
     for(const m of motorPool.all)m.roof.visible=overview||inEyes||p.vehicle!==m||(!eyeBlend&&pose.e<.39);
-    glassWings.forEach(m=>m.visible=true);
-    renderer.setRenderTarget(reflectRT);renderer.render(scene,mirrorCam);
+    scene.updateMatrixWorld();
+    if(reflect){
+      cover.value.w=0;canopy.visible=fronts.visible=sidewall.visible=true;
+      glassWings.forEach(m=>m.visible=true);
+      foundation.visible=false;renderer.setClearColor(0x0c1531,1);
+      renderer.setRenderTarget(reflectRT);renderer.render(scene,mirrorCam);
+    }
     foundation.visible=true;renderer.setClearColor(0,0);
     const cut=!overview&&!inEyes&&(p.inside||indoorBlend>.32);
     canopy.visible=!cut;

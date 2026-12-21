@@ -18,6 +18,7 @@
     {"name":"天穹六座双旋翼","model":"skybus6","x":17,"z":25,"w":2.34,"d":4.6,"speed":17,"rotor":3.95,"seats":[[-0.47,1.2],[0.47,1.2],[-0.47,0],[0.47,0],[-0.47,-1.2],[0.47,-1.2]],"pad":5,"paint":"#e4935d"},
     {"name":"天穹八座方舟","model":"skybus8","x":17,"z":36.5,"w":2.5,"d":5.2,"speed":15.5,"rotor":4.15,"seats":[[-0.54,1.85],[0.54,1.85],[-0.54,0.62],[0.54,0.62],[-0.54,-0.62],[0.54,-0.62],[-0.54,-1.85],[0.54,-1.85]],"pad":5,"paint":"#6d8fcc"}
   ],
+  "weaponsPerKind":10,
   "weapons":[
     {"id":"bat","name":"便利店球棒","kind":"bat","description":"枫木球棒 · 大范围横扫","reach":1.37,"arc":124,"damage":26,"push":3.5,"windup":15,"active":15,"cooldown":62},
     {"id":"pipe","name":"折叠金属管","kind":"pipe","description":"伸缩钢管 · 快速斜击","reach":1.18,"arc":88,"damage":18,"push":2.3,"windup":9,"active":11,"cooldown":42},

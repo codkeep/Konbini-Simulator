@@ -8,32 +8,66 @@ import (
 const maxHP = 100
 const respawnSeconds = 10
 
-// One roll per room. Each kind gets a slot, then distinct melee duplicates
-// fill the remaining zones. Ownership belongs to the slot rather than the kind.
+// Keep one randomised starter set near the shop, then deal the other copies
+// across shuffled city blocks. Every copy has its own stable pickup index.
 func (w *world) scatterWeapons() {
-	var pool, melee []*weaponSpec
-	for i := range district.Weapons {
-		s := &district.Weapons[i]
-		pool = append(pool, s)
-		if s.Speed == 0 {
-			melee = append(melee, s)
+	total := len(district.Weapons) * district.WeaponsPerKind
+	w.Weapons = make([]groundWeapon, 0, total)
+	w.weaponsDirty = true
+	place := func(q point, spacing float64) bool {
+		if !clearStreet(q, .6) || w.vehicleContact(&q, .6, nil, false) {
+			return false
 		}
+		for _, prop := range w.Props {
+			if math.Hypot(q.x-prop.X, q.z-prop.Z) < 1.05 {
+				return false
+			}
+		}
+		for _, other := range w.Weapons {
+			if math.Hypot(q.x-other.X, q.z-other.Z) < spacing {
+				return false
+			}
+		}
+		for _, rail := range line.Track {
+			if math.Abs(q.x-rail[0]) < 2.5 && math.Abs(q.z-rail[1]) < 2.5 {
+				return false
+			}
+		}
+		spec := &district.Weapons[len(w.Weapons)%len(district.Weapons)]
+		w.Weapons = append(w.Weapons, groundWeapon{ID: spec.ID, spec: spec, X: q.x, Z: q.z})
+		return true
 	}
-	zones := district.WeaponZones
-	for _, i := range rand.Perm(len(melee)) {
-		if len(pool) >= len(zones) {
+	for _, i := range rand.Perm(len(district.WeaponZones)) {
+		if len(w.Weapons) >= len(district.Weapons) || len(w.Weapons) == total {
 			break
 		}
-		pool = append(pool, melee[i])
+		zone := district.WeaponZones[i]
+		for _, j := range rand.Perm(len(zone)) {
+			if place(point{zone[j][0], zone[j][1]}, 1.5) {
+				break
+			}
+		}
 	}
-	if len(pool) != len(zones) {
-		panic("weapon pool must fill all zones")
+	const side = 11
+	edge := district.Half - 12
+	jitter := func(cell int) float64 {
+		return math.Round(((float64(cell)+rand.Float64())*2*edge/side-edge)*100) / 100
 	}
-	w.Weapons = make([]groundWeapon, len(pool))
-	for i, j := range rand.Perm(len(zones)) {
-		zone := zones[j]
-		spot := zone[rand.Intn(len(zone))]
-		w.Weapons[i] = groundWeapon{ID: pool[i].ID, spec: pool[i], X: spot[0], Z: spot[1]}
+	for pass := 0; pass < 4 && len(w.Weapons) < total; pass++ {
+		for _, cell := range rand.Perm(side * side) {
+			if len(w.Weapons) == total {
+				return
+			}
+			for try := 0; try < 16; try++ {
+				q := point{jitter(cell % side), jitter(cell / side)}
+				if math.Hypot(q.x, q.z) > 20 && place(q, 8) {
+					break
+				}
+			}
+		}
+	}
+	if len(w.Weapons) != total {
+		panic("insufficient open ground for weapons")
 	}
 }
 
@@ -49,17 +83,30 @@ func (w *world) ownedWeapon(p *player) *groundWeapon {
 	return nil
 }
 
-func (w *world) releaseWeapon(p *player) {
+func (w *world) releaseWeapon(p *player) *groundWeapon {
 	p.swing, p.Attack, p.aim = nil, 0, nil
-	if weapon := w.ownedWeapon(p); weapon != nil {
+	weapon := w.ownedWeapon(p)
+	if weapon != nil {
 		weapon.Owner = 0
+		w.weaponsDirty = true
 	}
 	p.Weapon = ""
+	return weapon
+}
+
+func (w *world) dropAtFeet(p *player) {
+	if weapon := w.releaseWeapon(p); weapon != nil {
+		weapon.X, weapon.Z, weapon.Deck = p.X, p.Z, p.Deck
+	}
 }
 
 func (w *world) canDropWeapon(p *player, q point) bool {
 	const clearance = .33
-	if p.Deck != 0 {
+	if p.Deck == bridgeDeck {
+		if !bridgeClear(q, clearance) || w.trafficContact(&q, clearance, nil, false, bridgeDeck) {
+			return false
+		}
+	} else if p.Deck > 0 {
 		if !rooftops[p.Deck-1].contains(q, clearance) || w.roofContact(&q, p.Deck, clearance) {
 			return false
 		}
@@ -117,8 +164,8 @@ func (w *world) dropWeapon(p *player) string {
 	if !ok {
 		return "这里放不下武器"
 	}
-	weapon.X, weapon.Z, weapon.Deck, weapon.Owner = spot.x, spot.z, p.Deck, 0
-	p.swing, p.Attack, p.Weapon, p.aim = nil, 0, "", nil
+	weapon.X, weapon.Z, weapon.Deck = spot.x, spot.z, p.Deck
+	w.releaseWeapon(p)
 	w.sound("drop", spot.x, spot.z)
 	return ""
 }
@@ -141,10 +188,13 @@ func (w *world) takeWeapon(p *player, index int) string {
 		w.shielded(point{p.X, p.Z}, point{weapon.X, weapon.Z}, p.Deck) {
 		return "再靠近一点"
 	}
-	w.releaseWeapon(p)
+	w.dropAtFeet(p)
 	weapon.Owner = p.ID
+	w.weaponsDirty = true
 	p.Weapon = weapon.ID
-	p.facing = math.Atan2(weapon.X-p.X, weapon.Z-p.Z)
+	if weapon.X != p.X || weapon.Z != p.Z {
+		p.facing = math.Atan2(weapon.X-p.X, weapon.Z-p.Z)
+	}
 	p.Lock, p.Reach = .2, .49
 	w.sound("pickup", weapon.X, weapon.Z)
 	return ""
@@ -357,7 +407,7 @@ func (w *world) strike(q *player, dir float64, spec *weaponSpec) {
 	q.HP -= spec.Damage
 	if q.HP <= 0 {
 		q.HP, q.DownUntil, q.Lock = 0, w.Tick+respawnSeconds/dt, respawnSeconds
-		w.releaseWeapon(q)
+		w.dropAtFeet(q)
 	}
 }
 

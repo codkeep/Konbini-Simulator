@@ -183,12 +183,14 @@ void main(){
  color=skyWash(color,wp);
  gl_FragColor=vec4(color+flashAt(wp,n),c.a);
 }`;
-function enamel(map,alpha=1){
-  let key=(map?.uuid||'-')+':'+alpha;
+// Printed panels have separate faces and must not dither through their casing.
+const solidPanelCover={value:new T.Vector4(0,0,0,0)};
+function enamel(map,alpha=1,solidPanel=false){
+  const key=(map?.uuid||'-')+':'+alpha+':'+solidPanel;
   if(!matCache.has(key))matCache.set(key,new T.ShaderMaterial({
     vertexShader:celVert,fragmentShader:celFrag,defines:map?{PRINT:1}:{},
-    uniforms:{decal:{value:map},alpha:{value:alpha},cover,...daylightUniforms,flashLights},transparent:alpha<1,depthWrite:alpha===1,
-    side:map?T.DoubleSide:T.FrontSide,forceSinglePass:true
+    uniforms:{decal:{value:map},alpha:{value:alpha},cover:solidPanel?solidPanelCover:cover,...daylightUniforms,flashLights},transparent:alpha<1,depthWrite:alpha===1,
+    side:map&&!solidPanel?T.DoubleSide:T.FrontSide,forceSinglePass:true
   }));
   return matCache.get(key);
 }

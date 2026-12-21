@@ -6,17 +6,19 @@ import (
 )
 
 const (
-	zombieMoonCycleTicks = int64(15 * 60 * 100)
-	zombieMoonTicks      = int64(120 * 100)
-	zombieSpawnTicks     = int64(7 * 100)
-	zombieRadius         = .28
-	zombieMaxCount       = 36
-	zombieMoonMaxCount   = 96
-	zombieNavCell        = 2.
-	zombieGatherRange    = 20.
-	zombieDayReserve     = 24
-	zombieRetireGrace    = int64(30 * 100)
-	zombieLifetime       = int64(6 * 60 * 100)
+	zombieMoonCycleTicks     = int64(15 * 60 * 100)
+	zombieMoonTicks          = int64(120 * 100)
+	zombieSpawnTicks         = int64(7 * 100)
+	zombieVehicleHitCooldown = int64(22)
+	zombieVehicleHitSpeed    = 1.15
+	zombieRadius             = .28
+	zombieMaxCount           = 36
+	zombieMoonMaxCount       = 96
+	zombieNavCell            = 2.
+	zombieGatherRange        = 20.
+	zombieDayReserve         = 24
+	zombieRetireGrace        = int64(30 * 100)
+	zombieLifetime           = int64(6 * 60 * 100)
 )
 
 // zombieState is embedded in world so its exported fields are included in the
@@ -46,13 +48,15 @@ type zombie struct {
 	Attack      int64 `json:",omitempty"`
 	Hit         int64 `json:",omitempty"`
 
-	deadUntil int64
-	stunUntil int64
-	steerAt   int64
-	steerYaw  float64
-	targetID  int
-	spawnedAt int64
-	moonBorn  bool
+	deadUntil    int64
+	stunUntil    int64
+	vehicleHitAt int64
+	steerAt      int64
+	steerYaw     float64
+	targetID     int
+	spawnedAt    int64
+	moonBorn     bool
+	motion       unitMotion
 }
 
 type zombieTuning struct {
@@ -550,7 +554,7 @@ func (w *world) attackZombie(z *zombie, target *player) {
 	w.strike(target, math.Atan2(target.X-z.X, target.Z-z.Z), &spec)
 }
 
-func (w *world) stepZombies() {
+func (w *world) moveZombies() {
 	w.updateMoon()
 	w.updateZombiePopulation()
 	if w.nextSpawn == 0 || w.Tick >= w.nextSpawn {
@@ -597,13 +601,20 @@ func (w *world) stepZombies() {
 				z.targetID = target.ID
 			}
 		}
+		x0, z0 := z.X, z.Z
 		w.moveZombie(z, target)
-		if target != nil {
-			w.attackZombie(z, target)
-		}
+		z.motion.step = vec(z.X-x0, z.Z-z0)
 		live = append(live, z)
 	}
 	w.Zombies = live
+}
+
+func (w *world) attackZombies() {
+	for _, z := range w.Zombies {
+		if z.alive() && z.targetID != 0 {
+			w.attackZombie(z, w.playerByID(z.targetID))
+		}
+	}
 }
 
 func (w *world) hurtZombie(z *zombie, dir float64, spec *weaponSpec) {
@@ -625,4 +636,62 @@ func (w *world) hurtZombie(z *zombie, dir float64, spec *weaponSpec) {
 	z.HP = 0
 	z.deadUntil = w.Tick + 90
 	w.Sounds = append(w.Sounds, sound{Kind: "zombie-death", Voice: z.Kind, X: z.X, Z: z.Z, Y: 1.2})
+}
+
+// hitZombieByVehicle keeps vehicle impacts separate from weapon damage. Vehicles
+// do not take damage here; only the zombie receives speed-based damage and force.
+func (w *world) hitZombieByVehicle(z *zombie, dir, speed float64) {
+	if z == nil || !z.alive() || speed < zombieVehicleHitSpeed || z.vehicleHitAt > 0 && w.Tick-z.vehicleHitAt < zombieVehicleHitCooldown {
+		return
+	}
+	z.vehicleHitAt = w.Tick
+
+	damage := int(clamp((speed-zombieVehicleHitSpeed)*14+10, 10, 60))
+	push := clamp(.3+speed*.18, .38, 1.25)
+	from := point{z.X, z.Z}
+	to := point{z.X + math.Sin(dir)*push, z.Z + math.Cos(dir)*push}
+	if w.zombieShoveClear(from, to, z.tuning().Radius) {
+		z.X, z.Z = to.x, to.z
+	}
+	z.Hit = w.Tick
+	z.stunUntil = w.Tick + int64(clamp(14+speed*5, 14, 32))
+	z.steerAt = 0
+	z.HP -= damage
+	w.sound("impact", z.X, z.Z)
+	if z.HP > 0 {
+		return
+	}
+	z.HP = 0
+	z.deadUntil = w.Tick + 90
+	w.Sounds = append(w.Sounds, sound{Kind: "zombie-death", Voice: z.Kind, X: z.X, Z: z.Z, Y: 1.2})
+}
+
+// Vehicle impacts may start with a zombie inside the vehicle footprint. The
+// normal navigation query treats every vehicle as an obstacle, so this shove
+// query deliberately checks only scene geometry and leaves vehicles untouched.
+func (w *world) zombieShoveClear(from, to point, bodyRadius float64) bool {
+	distance := math.Hypot(to.x-from.x, to.z-from.z)
+	steps := int(math.Ceil(distance / .18))
+	if steps < 1 {
+		steps = 1
+	}
+	for step := 1; step <= steps; step++ {
+		t := float64(step) / float64(steps)
+		q := point{from.x + (to.x-from.x)*t, from.z + (to.z-from.z)*t}
+		if math.Max(math.Abs(q.x), math.Abs(q.z))+bodyRadius >= district.Half-.035 || blocked(&q, bodyRadius, true) {
+			return false
+		}
+		for _, side := range [...]float64{-1, 1} {
+			panel := box{doorX + side*(.491+.952*w.Door), doorZ, .99, .114, 0}
+			if panel.push(&q, bodyRadius) {
+				return false
+			}
+		}
+		for _, prop := range w.Props {
+			if math.Hypot(q.x-prop.X, q.z-prop.Z) < bodyRadius+.41 {
+				return false
+			}
+		}
+	}
+	return true
 }

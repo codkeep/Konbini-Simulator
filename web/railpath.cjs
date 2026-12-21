@@ -62,6 +62,19 @@ module.exports=function layout({railway,blocks,groves,outerRoads,outerSigns=[],c
     const u=Math.min(1,Math.max(0,(89-Math.abs(i-bridge))/49));
     return [round(x),round(z),round(5.6*u*u*(3-2*u))];
   });
+  // One city-side contour per stop, shared by the mesh and all ground probes.
+  // Sample between sleepers, wrapping both ends of the first station.
+  const platforms=stops.map(stop=>{
+    const near=[],far=[];
+    for(let j=-19;j<=18;j++){
+      const i=(stop+j+size)%size,[x,z]=track[i],[a,b]=track[(i+1)%size];
+      const length=Math.hypot(a-x,b-z);
+      const edge=d=>[round((x+a)/2-d*(b-z)/length),round((z+b)/2+d*(a-x)/length)];
+      near.push(edge(1.60));far.push(edge(5.78));
+    }
+    const outline=near.concat(far.reverse()),xs=outline.map(p=>p[0]),zs=outline.map(p=>p[1]);
+    return {height:.14,bounds:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)],outline};
+  });
   const {streets,junctions}=streetPlan(outerRoads),runs=streets.flatMap(segments);
   const crossings=[];
   for(const {a,b,width} of runs)for(let j=0;j<size;j++){
@@ -125,5 +138,5 @@ module.exports=function layout({railway,blocks,groves,outerRoads,outerSigns=[],c
       add(x+(t*(u-x)+d*(v-z))/len,z+(t*(v-z)-d*(u-x))/len,yaw-side*Math.PI/2,lots.length%4===0?2:1);
     }
   }
-  return {track,stops,bridge,lots,crossings,water,streets,junctions};
+  return {track,stops,platforms,bridge,lots,crossings,water,streets,junctions};
 };

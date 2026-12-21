@@ -28,6 +28,31 @@
 #chat button{color:#11314a;background:#ffcf66;height:40px;min-width:42px}
 #notice{z-index:4;top:9%;left:50%;transform:translateX(-50%);background:#12304cea;padding:7px 14px;border-radius:6px;text-align:center;width:max-content;max-width:90vw}
 #names{pointer-events:none;inset:0;overflow:hidden;z-index:1}
+#game-perf:not([hidden]){
+  position:fixed;z-index:2;pointer-events:none;display:flex;align-items:center;gap:9px;
+  top:calc(env(safe-area-inset-top,0px) + 15px);right:calc(env(safe-area-inset-right,0px) + 18px);
+  padding:6px 10px;border-radius:7px;background:#0b2236c4;border:1px solid #b5efe547;
+  box-shadow:0 2px 6px #04182b26,inset 0 1px #ffffff12;color:#d5e5ed;
+  font:600 11px/16px system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;
+  --signal:#ffcf74;
+}
+#game-perf span{display:flex;align-items:center;gap:4px}
+#game-perf span+span{border-left:1px solid #c5edec52;padding-left:9px}
+#game-perf b{min-width:3ch;text-align:right;font-size:13px;color:#fff}
+#game-perf span+span b{min-width:4ch}
+#game-perf svg{width:16px;height:16px;stroke-width:2.5;color:#8ce9f5}
+#game-perf span+span svg{color:var(--signal)}
+#game-perf[data-link=good]:not([hidden]){--signal:#77f5bc}
+#game-perf:is([data-link=poor],[data-link=down]):not([hidden]){--signal:#ff918b}
+#game-perf:not([data-link=down]) svg+svg,#game-perf[data-link=down] span+span svg:first-child{display:none}
+.touch #game-perf:not([hidden]){right:var(--right);top:calc(var(--top) + 54px);padding:4px 7px;gap:6px}
+.touch #game-perf b{font-size:12px}
+.touch #game-perf span+span{padding-left:6px}
+.touch:has(#touch-info[open]) #game-perf{visibility:hidden}
+@media(max-width:560px){
+  .touch #game-perf:not([hidden]){top:calc(var(--top) + 87px)}
+  #game-perf span:first-child svg{display:none}
+}
 .tag{position:absolute;top:0;left:0;text-align:center;display:flex;flex-direction:column;align-items:center;width:max-content;max-width:calc(100vw - 22px);filter:drop-shadow(0 1px 3px #11173c70)}
 .tag b{display:block;padding:2px 9px;font-size:12px;line-height:18px;max-width:min(182px,75vw);white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#fff;background:#0a293eda;border-radius:5px;border:1px solid #fff6;box-sizing:border-box}
 .tag.mine b{background:#ffdb82;color:#142e41;border-color:#fff4b4}

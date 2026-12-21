@@ -1,7 +1,8 @@
 // A small procedural foley library: resonant impacts, filtered noise and decaying partials.
 const foley=(()=>{
-  let ctx,bus,master,room,noiseSample,rainBed,rainEq,fan,hum,drips,nextDrop=0,muted=false;
+  let ctx,bus,master,room,noiseSample,rainBed,rainEq,fan,hum,muted=false;
   let listenerX=0,listenerZ=0,listenerY=0,yaw=0,tyres,tyreEq,driveTone,driveGain,drivePan;
+  const lead=.012; // Queue the attack before the audio thread reaches it.
   function tap(source,target,gain){const g=ctx.createGain();g.gain.value=gain;source.connect(g);g.connect(target);return g;}
   function field(x,z,y=listenerY,sourceAngle=null,sourcePitch=0,reach=1){
     const dx=x-listenerX,dy=y-listenerY,dz=z-listenerZ,d=Math.hypot(dx,dy,dz),range=d/reach;
@@ -18,13 +19,13 @@ const foley=(()=>{
   function filter(type,hz,Q=.5){const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=hz;f.Q.value=Q;return f;}
   function bed(type,f,q,out){
     const s=ctx.createBufferSource();s.buffer=noiseSample;s.loop=true;const eq=filter(type,f,q);s.connect(eq);
-    const g=tap(eq,out,.00001);s.start(0,Math.random()*6);return [g.gain,eq.frequency];
+    const g=tap(eq,out,0);s.start(0,Math.random()*6);return [g.gain,eq.frequency];
   }
   function enable(){
     if(ctx){if(ctx.state==='suspended')ctx.resume().catch(()=>{});return;}
     if(!window.AudioContext)return;
     try{
-      ctx=new AudioContext();bus=ctx.createGain();master=ctx.createGain();
+      ctx=new AudioContext({latencyHint:'balanced'});bus=ctx.createGain();master=ctx.createGain();
       const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-14;limiter.ratio.value=4;limiter.attack.value=.002;limiter.release.value=.18;
       bus.connect(limiter);limiter.connect(master);master.connect(ctx.destination);master.gain.value=muted?0:.64;
       noiseSample=ctx.createBuffer(2,ctx.sampleRate*7,ctx.sampleRate);
@@ -35,7 +36,7 @@ const foley=(()=>{
         for(let j=0;j<b.length;j++)b[j]=(Math.random()*2-1)*pow(1-j/b.length,4.6);
       }
       room=ctx.createConvolver();room.buffer=ir;room.connect(bus);
-      [rainBed,rainEq]=bed('lowpass',4400,.54,bus);[drips]=bed('bandpass',5900,.8,bus);
+      [rainBed,rainEq]=bed('lowpass',3600,.54,bus);
       [fan]=bed('bandpass',326,.82,bus);
       [tyres,tyreEq]=bed('bandpass',860,.65,bus);
       if(tour){
@@ -48,20 +49,44 @@ const foley=(()=>{
   }
   function volume(){if(master)master.gain.setTargetAtTime(muted||document.hidden?0:.64,ctx.currentTime,.029);}
   document.addEventListener('visibilitychange',volume);
+  function envelope(source,out,start,dur,amp,attack){
+    const gain=tap(source,out,0).gain;
+    gain.setValueAtTime(0,start);
+    gain.linearRampToValueAtTime(amp,start+attack);
+    gain.exponentialRampToValueAtTime(.00004,start+dur);
+    gain.linearRampToValueAtTime(0,start+dur+.006);
+  }
   function pulse(out,hz,end,dur,amp,delay=0,type='sine',attack=.004){
-    const start=ctx.currentTime+delay;
+    const start=ctx.currentTime+lead+delay;
     const o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(hz,start);o.frequency.exponentialRampToValueAtTime(end,start+dur*.87);
-    const g=tap(o,out,0);g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(amp,start+attack);g.gain.exponentialRampToValueAtTime(.00003,start+dur);
+    envelope(o,out,start,dur,amp,attack);
     o.start(start);o.stop(start+dur+.012);
   }
   function rustle(out,hz,end,dur,amp,delay=0,q=.9,attack=.004){
-    const start=ctx.currentTime+delay,s=ctx.createBufferSource();s.buffer=noiseSample;
+    const start=ctx.currentTime+lead+delay,s=ctx.createBufferSource();s.buffer=noiseSample;
     const f=filter('bandpass',hz,q);f.frequency.setValueAtTime(hz,start);f.frequency.exponentialRampToValueAtTime(end,start+dur);s.connect(f);
-    const g=tap(f,out,0);g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(amp,start+attack);g.gain.exponentialRampToValueAtTime(.00005,start+dur);
-    s.start(start,Math.random()*5);s.stop(start+dur+.02);
+    envelope(f,out,start,dur,amp,attack);
+    s.start(start,Math.random()*max(0,noiseSample.duration-dur-.02));s.stop(start+dur+.012);
   }
   function ringOut(o,f,amp,dur,delay=0){
     for(const [ratio,g,d] of [[1,1,1],[2.031,.37,.59],[3.81,.114,.31]])pulse(o,f*ratio,f*ratio*.997,dur*d,amp*g,delay);
+  }
+  function railHorn(out){
+    const start=ctx.currentTime+lead;
+    rustle(out,1200,540,.34,.105,0,.73,.036);
+    for(const [hz,level,delay] of [[294,.12,0],[370,.095,.026],[588,.04,.012],[740,.031,.035],[882,.019,.009]]){
+      const tone=ctx.createOscillator(),gain=tap(tone,out,0).gain,t=start+delay;
+      tone.frequency.setValueAtTime(hz*.95,t);
+      tone.frequency.linearRampToValueAtTime(hz,t+.075);
+      tone.frequency.setValueAtTime(hz,t+.58);
+      tone.frequency.linearRampToValueAtTime(hz*.966,t+.83);
+      gain.setValueAtTime(0,t);
+      gain.linearRampToValueAtTime(level,t+.06);
+      gain.linearRampToValueAtTime(level*.85,t+.57);
+      gain.exponentialRampToValueAtTime(.00004,t+.87);
+      gain.linearRampToValueAtTime(0,t+.89);
+      tone.start(t);tone.stop(t+.9);
+    }
   }
   // A ragged glottal pulse and its subharmonic pass through moving vowel
   // resonances. Breath continues after the throat closes on a death rattle.
@@ -73,7 +98,7 @@ const foley=(()=>{
   };
   const voiceAfter=new Map();let idleAfter=0;
   function infectedVoice(kind,x,y,z,variant){
-    const call=cries[kind],t=ctx.currentTime,dist=Math.hypot(x-listenerX,y-listenerY,z-listenerZ);
+    const call=cries[kind],t=ctx.currentTime+lead,dist=Math.hypot(x-listenerX,y-listenerY,z-listenerZ);
     const idle=kind==='zombie-groan',dying=kind==='zombie-death';
     if(!call||dist>(idle?18:32)||t<(voiceAfter.get(kind)||0)||idle&&t<idleAfter)return;
     const size=variant==='brute'?.76:variant==='runner'?1.26:1;
@@ -84,6 +109,7 @@ const foley=(()=>{
     voice.gain.setValueAtTime(0,t);voice.gain.linearRampToValueAtTime(call.level,t+onset);
     voice.gain.linearRampToValueAtTime(call.level*(dying?.38:.78),t+duration*.56);
     voice.gain.exponentialRampToValueAtTime(.0001,t+duration);
+    voice.gain.linearRampToValueAtTime(0,t+duration+.006);
     const throat=ctx.createGain(),cord=ctx.createOscillator(),sub=ctx.createOscillator();
     cord.type='sawtooth';sub.type='triangle';cord.connect(throat);tap(sub,throat,.72);
     // Irregular pitch and breath breaks keep the horde from singing in unison.
@@ -130,13 +156,20 @@ const foley=(()=>{
       pulse(o,f*.49,f*.22,.043,.062,delay,'triangle',.002);
     }
   }
-  let nextBlastHit=0;
+  let nextBlastHit=0,lastImpact=null;
   function play(kind,x=listenerX,z=listenerZ,y=listenerY,angle=null,pitch=0,variant){
     if(!ctx||muted||document.hidden||ctx.state!=='running')return;
     if(kind.startsWith('zombie-'))return infectedVoice(kind,x,variant?y:floorAt(x,z)+1.2,z,variant);
     const hit=kind.startsWith('hit-'),swing=kind.startsWith('swing-');
-    const reach=kind==='explosion'?7:kind.startsWith('fire-')?4.2:kind.startsWith('impact-')?2.5:hit?2:swing?1.6:1;
-    if(reach>1&&Math.hypot(x-listenerX,y-listenerY,z-listenerZ)>reach*14)return;
+    const reach=kind==='rail-horn'?13:kind==='explosion'?7:kind.startsWith('fire-')?4.2:kind.startsWith('impact-')?2.5:hit?2:swing?1.6:1;
+    if(kind!=='moon-rise'&&Math.hypot(x-listenerX,y-listenerY,z-listenerZ)>max(22,reach*14))return;
+    // A vehicle pushing against a wall can report the same impact every 120 ms.
+    if(kind==='impact'){
+      const t=ctx.currentTime;
+      const sustained=lastImpact&&t-lastImpact.t<.26&&Math.hypot(x-lastImpact.x,z-lastImpact.z)<1.5;
+      lastImpact={x,z,t};
+      if(sustained)return;
+    }
     // Do not stack dozens of synchronous transient layers on an area hit.
     if(kind==='hit-rocket'){
       if(ctx.currentTime<nextBlastHit)return;
@@ -154,6 +187,7 @@ const foley=(()=>{
       ringOut(o,hz,.134,.75);pulse(o,hz/2,hz/2,.46,.069,.06,'triangle');return;
     }
     switch(kind){
+      case 'rail-horn':railHorn(o);break;
       case 'rail-chime':for(const [i,f] of [659,880,988,1318].entries())ringOut(o,f,.103,.67,i*.153);break;
       case 'crossing':ringOut(o,932,.058,.38);ringOut(o,1244,.023,.29,.027);break;
       case 'hoop':pulse(o,209,57,.26,.19);rustle(o,1030,470,.19,.15);break;
@@ -172,7 +206,7 @@ const foley=(()=>{
         rustle(o,(hard?2300:soft?432:950)*r,212,.098,soft?.12:.24);
         rustle(o,733*r,381,.09,.12,.067);
         if(hard)ringOut(o,870*r,.023,.089,.009);
-        if(wet){rustle(o,3650*r,910,.218,.211,.016,.64,.011);for(let i=0;i<5;i++)pulse(o,645+Math.random()*791,1750,.044,.014,.032+i*.014);}
+        if(wet)rustle(o,2850*r,810,.23,.18,.016,.64,.015);
         break;
       }
       case 'open':case 'close':{
@@ -273,28 +307,27 @@ const foley=(()=>{
     const inside=p.inside,under=p.awning||(p.borrowed&&!p.riding);
     const speed=p.vehicle?.spec?.rotor?0:min(1.6,abs(p.speed)/3.55),wet=p.floor===0;
     if(tour){
-      let best=0;
+      let best=0,engine=null;
       for(const m of motorPool.all){
         if(!m.seats[0]&&!m.speed)continue;
         const dx=m.x-p.x,dz=m.z-p.z,v=abs(m.speed),r=Math.hypot(dx,dz,m.alt-p.ground),air=m.spec.rotor;
-        const level=(air?.051:min(1,v)*.038)/(.91+.25*r*r);if(level<=best)continue;best=level;
-        driveTone.frequency.setTargetAtTime(air?62+sin(t*54)*13+v*3:91+v*22,t,.04);
-        drivePan.pan.setTargetAtTime(p.vehicle===m?0:clamp((dx*cos(a)-dz*sin(a))/max(r,1.1),-.84,.84),t,.09);
+        const level=(air?.051:min(1,v)*.038)/(.91+.25*r*r);
+        if(level>best){best=level;engine=m;}
+      }
+      if(engine){
+        const dx=engine.x-p.x,dz=engine.z-p.z,v=abs(engine.speed),r=Math.hypot(dx,dz,engine.alt-p.ground);
+        driveTone.frequency.setTargetAtTime(engine.spec.rotor?62+sin(t*54)*13+v*3:91+v*22,t,.04);
+        drivePan.pan.setTargetAtTime(p.vehicle===engine?0:clamp((dx*cos(a)-dz*sin(a))/max(r,1.1),-.84,.84),t,.09);
       }
       driveGain.setTargetAtTime(best,t,.073);
     }
     tyres.setTargetAtTime(speed*(wet?.142:.078),t,.066);tyreEq.setTargetAtTime((wet?1030:413)+speed*731,t,.08);
     const outside=inside?.094+.465*open/(1+door*.94):under?.561:1;
     const rain=outside*(1-summer.value),surf=summer.value*seaside.surf*(.55+.37*sin(t*1.18)+.08*sin(t*2.36+.4));
-    rainBed.setTargetAtTime(.112*rain+.115*surf,t,.154);rainEq.setTargetAtTime(542+rain*4210+surf*1480,t,.191);
-    drips.setTargetAtTime(.032*rain,t,.152);
+    // Keep rain on the continuous audio clock, without frame-triggered clicks.
+    rainBed.setTargetAtTime(.093*rain+.115*surf,t,.154);rainEq.setTargetAtTime(542+rain*3160+surf*1480,t,.191);
     const motor=inside?.72:.81/(1+Math.hypot(p.x+5.05,p.z-1.24)**2);
     fan.setTargetAtTime(.083*motor,t,.217);hum.setTargetAtTime(.0098*motor,t,.148);
-    if(t>=nextDrop&&rain>.01){
-      nextDrop=t+.064+Math.random()*.255;
-      const o=field(p.x+Math.random()*3-1.5,p.z+Math.random()*2-1),hz=(under?436:1037)+Math.random()*1701;
-      rustle(o,hz*1.9,hz,.074,.047*rain);pulse(o,hz*.74,hz,.073,.014*rain);
-    }
   }
   return {enable,update,play,get muted(){return muted},toggle(){muted=!muted;volume();}};
 })();

@@ -75,8 +75,17 @@ func (h *hub) tick() {
 			w.step()
 			w.step()
 			if w.Tick%4 == 0 {
-				data, err := json.Marshal(w)
+				// The reliable socket only needs the ground inventory on join or change.
+				frame := struct {
+					*world
+					Weapons []groundWeapon `json:",omitempty"`
+				}{world: w}
+				if w.weaponsDirty {
+					frame.Weapons = w.Weapons
+				}
+				data, err := json.Marshal(frame)
 				if err == nil {
+					w.weaponsDirty = false
 					for g := range h.clients {
 						g.send(data)
 					}
@@ -110,6 +119,7 @@ func (h *hub) handle(g *guest, m command) {
 			g.p, notice = h.w.join(m.Name)
 			if g.p != nil {
 				h.clients[g] = true
+				h.w.weaponsDirty = true
 				data, _ := json.Marshal(map[string]int{"You": g.p.ID})
 				g.send(data)
 			}
@@ -157,6 +167,13 @@ func (h *hub) socket(rw http.ResponseWriter, r *http.Request) {
 		last = now
 		if tokens < 0 || g.p == nil && now.Sub(start) > 12*time.Second {
 			return
+		}
+		// A probe uses the same socket and write queue as snapshots, but
+		// doesn't need the world lock or a simulation tick to reply.
+		if m.Type == "ping" && g.p != nil {
+			data, _ := json.Marshal(map[string]int64{"Pong": m.Tick})
+			g.send(data)
+			continue
 		}
 		h.handle(g, m)
 	}
