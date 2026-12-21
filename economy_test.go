@@ -29,16 +29,24 @@ func TestProfileRestart(t *testing.T) {
 	h := newHub(s)
 	guestFor := func() *guest { return &guest{out: make(chan []byte, 32)} }
 	g := guestFor()
-	if h.join(guestFor(), command{Type: "join", Username: "missing-nickname", Password: "restart-test", Register: true}) {
+	if h.login(guestFor(), command{Type: "login", Username: "missing-nickname", Password: "restart-test", Register: true}) {
 		t.Fatal("registration without nickname")
 	}
-	auth := command{Type: "join", Name: "游客", Username: "TestUser", Password: "restart-test", Register: true}
-	if h.join(guestFor(), command{Type: "join", Name: "游客"}) || !h.join(g, auth) || h.join(guestFor(), auth) {
+	auth := command{Type: "login", Name: "游客", Username: "TestUser", Password: "restart-test", Register: true}
+	if h.login(guestFor(), command{Type: "login", Name: "游客"}) || !h.login(g, auth) || h.login(guestFor(), auth) {
 		t.Fatal("registration check")
 	}
 	auth.Register = false
 	auth.Name = ""
-	if h.join(guestFor(), auth) {
+	if h.login(guestFor(), auth) || g.p != nil || len(h.clients) != 0 || len(h.w.Players) != 0 {
+		t.Fatal("account screen must reserve only the profile")
+	}
+	h.handleLobby(g, command{Type: "rename", Name: " 晚风  列车 "})
+	if inv, err := s.load("testuser"); err != nil || inv.Nickname != "晚风 列车" || g.p != nil {
+		t.Fatal("nickname not committed before joining", err, inv)
+	}
+	h.handleLobby(g, command{Type: "join"})
+	if g.p == nil || g.p.Name != "晚风 列车" || h.login(guestFor(), auth) {
 		t.Fatal("duplicate online login")
 	}
 	visit(g.p, "weaponShop")
@@ -74,7 +82,11 @@ func TestProfileRestart(t *testing.T) {
 	g = guestFor()
 	wrong := auth
 	wrong.Password = "wrong-pass"
-	if h.join(guestFor(), wrong) || !h.join(g, auth) || g.p.Name != "游客" || g.p.Inventory.Task.Progress != 1 || g.p.Weapon != "bat" || g.p.Inventory.Coins != 100 {
+	if h.login(guestFor(), wrong) || !h.login(g, auth) || g.lobby.Nickname != "晚风 列车" {
+		t.Fatal("relogin / nickname restore")
+	}
+	h.handleLobby(g, command{Type: "join"})
+	if g.p == nil || g.p.Name != "晚风 列车" || g.p.Inventory.Task.Progress != 1 || g.p.Weapon != "bat" || g.p.Inventory.Coins != 100 {
 		t.Fatal("relogin / restore")
 	}
 	if err := s.db.Close(); err != nil {
@@ -86,6 +98,55 @@ func TestProfileRestart(t *testing.T) {
 		t.Fatal("failed write changed inventory")
 	}
 }
+
+func TestAccountLobby(t *testing.T) {
+	s, err := openProfileStore(t.TempDir() + "/lobby.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.db.Close()
+	h := newHub(s)
+	login := func(username string, register bool) *guest {
+		g := &guest{out: make(chan []byte, 32)}
+		if !h.login(g, command{Type: "login", Username: username, Password: "test-pass", Name: "River", Register: register}) {
+			t.Fatal("login", username)
+		}
+		<-g.out
+		return g
+	}
+	a, b := login("first", true), login("second", true)
+	h.handleLobby(a, command{Type: "join"})
+	for _, m := range []command{
+		{Type: "economy", Action: "buy", Target: "weaponShop", Item: "bat"},
+		{Type: "rename", Name: "\u200b"}, {Type: "rename", Name: "1234567890123"},
+		{Type: "rename", Name: "RIVER"}, {Type: "join"}, {Type: "join", Name: "   "},
+	} {
+		h.handleLobby(b, m)
+		if b.p != nil || len(h.clients) != 1 || len(h.w.Players) != 1 || !bytes.Contains(<-b.out, []byte(`"Error"`)) {
+			t.Fatalf("invalid action accepted: %+v", m)
+		}
+	}
+	if inv, err := s.load("second"); err != nil || inv.Nickname != "River" || inv.Coins != 200 || len(inv.Weapons) != 0 {
+		t.Fatal("failed action changed profile", err, inv)
+	}
+	h.remove(b)
+	b = login("second", false)
+	h.handleLobby(b, command{Type: "join", Username: "first", Name: "旅人"})
+	if b.p == nil || b.p.Name != "旅人" || b.p.account != "second" || len(h.clients) != 2 {
+		t.Fatal("failed to retry with a different nickname")
+	}
+	h.remove(b)
+	b = login("second", false)
+	if b.lobby.Nickname != "旅人" || a.p.Name != "River" {
+		t.Fatal("save and join changed wrong account")
+	}
+	s.db.Close()
+	h.handleLobby(b, command{Type: "join", Name: "未保存"})
+	if b.p != nil || b.lobby.Nickname != "旅人" || !bytes.Contains(<-b.out, []byte(`"Error"`)) {
+		t.Fatal("failed save changed the name or joined the game")
+	}
+}
+
 func TestEconomyAuthority(t *testing.T) {
 	w := fresh()
 	p, _ := w.join("买家")

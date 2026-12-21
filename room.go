@@ -186,18 +186,22 @@ func (w *world) join(name string) (*player, string) {
 	return w.joinWithProfile(name, "", newInventory())
 }
 
-func (w *world) joinWithProfile(name string, account string, profile *playerInventory) (*player, string) {
-	name = clean(name, 12)
+func (w *world) checkName(name string) string {
 	if name == "" {
-		return nil, "请输入 1 至 12 个可见字符"
+		return "请输入 1 至 12 个可见字符"
 	}
 	for _, p := range w.Players {
-		if account != "" && p.account == account {
-			return nil, "这个账号已经在线"
-		}
 		if strings.EqualFold(p.Name, name) {
-			return nil, "这个昵称有人用了，换一个吧"
+			return "这个昵称有人用了，换一个吧"
 		}
+	}
+	return ""
+}
+
+func (w *world) joinWithProfile(name string, account string, profile *playerInventory) (*player, string) {
+	name = clean(name, 12)
+	if notice := w.checkName(name); notice != "" {
+		return nil, notice
 	}
 	w.nextID++
 	p := &player{ID: w.nextID, Name: name, Angle: .35, facing: .35, HP: maxHP, account: account, Inventory: profile}

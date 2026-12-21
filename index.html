@@ -238,33 +238,50 @@ const gameLoading=(()=>{
 @media(max-height:520px){#interaction:not([hidden]){min-height:54px;padding-block:4px;bottom:max(8px,env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:reduce){#interaction:not([hidden]),#interaction kbd{animation:none;transition:none}}
 #lobby,#names,#chat,#notice,#chat-history{font:14px/1.45 'Microsoft YaHei UI','PingFang SC',sans-serif;color:#fffbed;position:fixed;box-sizing:border-box}
-#lobby[hidden],#chat[hidden],#chat-history[hidden],#names [hidden]{display:none}
-#lobby{inset:0;display:grid;place-items:center;z-index:5;background:#08162929;overflow:auto;touch-action:pan-y}
+#lobby[hidden],#join [hidden],#chat[hidden],#chat-history[hidden],#names [hidden]{display:none}
+#lobby{inset:0;display:grid;place-items:safe center;z-index:5;background:#08162929;overflow:auto;touch-action:pan-y;padding:12px 0}
 #join,#chat{border-radius:8px;background:#102f41f2;border:1px solid #a2eadd8a;backdrop-filter:blur(13px);box-shadow:0 12px 34px #08133252,inset 0 0 0 2px #112e407a}
-#join{box-sizing:border-box;position:relative;left:min(17%,260px);width:min(350px,100vw - 32px);padding:25px 26px 26px;overflow:hidden}
+#join{box-sizing:border-box;position:relative;left:min(17%,260px);width:min(366px,100vw - 32px);padding:24px 25px 26px;overflow:hidden}
 #join:before{content:'';position:absolute;left:0;top:0;width:100%;height:4px;background:#22cec0;border-bottom:2px solid #fff5d7;box-shadow:0 2px #ffb64d}
-#join header{display:flex;align-items:center;gap:13px;margin:3px 0 22px}
+#join header{display:flex;align-items:center;gap:13px;margin:3px 0 17px}
 #join h1{font-size:23px;line-height:1.36}
 #join small{font:700 11px/1.6 Arial,sans-serif;color:#8ce1d6;display:block}
 #join label{display:flex;justify-content:space-between;color:#dcf5f1;font-weight:600;align-items:center;margin:0 0 7px}
 #count{font-size:12px;font-weight:400;color:#bcdee0}
 .name-row{display:flex;gap:9px}
 #join input,#chat input{box-sizing:border-box;min-width:0;flex:1;font:inherit;font-size:16px;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;outline:0;touch-action:manipulation}
-#join .account-input{display:block;width:100%;height:42px;margin:0 0 10px;padding:0 12px;border-radius:5px;border:2px solid transparent;background:#f3fbf6;color:#13384a;caret-color:#007f78}
-#join .account-input:focus{border-color:#5ae0cf}
-#nick{border-radius:5px;padding:0 13px;background:#f3fbf6;color:#13384a;border:2px solid transparent;caret-color:#007f78}
-#nick:focus{border-color:#5ae0cf}
+#credentials{display:grid;gap:12px}
+#nickname-field{margin-top:12px;min-width:0}
+#join input{width:100%;height:46px;padding:0 12px;border-radius:5px;border:2px solid transparent;background:#f3fbf6;color:#13384a;caret-color:#007f78}
+#join input:focus{border-color:#5ae0cf}
 #join button,#chat button{display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;height:46px;min-width:46px;font:inherit;font-weight:bold;border:0;border-radius:5px;touch-action:manipulation;transition:filter .14s,transform .14s}
 #join button:enabled:hover,#chat button:enabled:hover{filter:brightness(1.14)}
 #join button:active,#chat button:active{transform:translateY(1px)}
 #join button:focus-visible,#chat button:focus-visible{outline:2px solid #95fff3;outline-offset:3px}
 #join button:disabled,#chat button:disabled{opacity:.57;cursor:default}
-#join #roll{background:#215669;color:#b5fff0;border:1px solid #629caa}
+#auth-modes{display:grid;grid-template-columns:1fr 1fr;background:#071f2ec9;border-radius:7px;padding:4px;margin-bottom:16px}
+#auth-modes button,#join #logout{height:42px;gap:7px;background:none;color:#b8dadd}
+#auth-modes button[aria-pressed=true]{color:#07394a;background:#82e5cf;box-shadow:inset 0 1px #d9fff6}
+#auth-modes svg,#account svg,#save-nickname svg{width:17px;height:17px;flex:none}
+.account-heading,.account-user{display:flex;align-items:center;gap:8px;min-width:0}
+.account-heading{justify-content:space-between;border-top:1px solid #b4eae435}
+.account-heading h2{font-size:17px}
+#join #logout{font-size:13px;color:#9ee9de}
+.account-user{color:#c6e8e5;white-space:nowrap}
+#account-name{font-size:15px;white-space:normal;overflow-wrap:anywhere;color:#fffbed;margin-left:auto;text-align:right;user-select:text}
+.account-stats{display:grid;grid-template-columns:repeat(3,1fr);padding:12px 0;margin:14px 0 17px;border-block:1px solid #b4eae435;text-align:center}
+.account-stats div+div{border-left:1px solid #b4eae435}
+.account-stats dt{display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;color:#b9e7e3}
+.account-stats svg{color:#81ecda}
+.account-stats dd{margin-top:4px;font:700 21px/1.2 Arial,sans-serif;font-variant-numeric:tabular-nums}
+.account-stats div:first-child :is(svg,dd){color:#ffda85}
+#join #roll,#join #save-nickname{background:#215669;color:#b5fff0;border:1px solid #629caa;gap:6px}
 #roll svg{width:24px;height:24px}
-#issue{font-size:13px;color:#ffccae;line-height:21px;min-height:21px}
+#issue{font-size:13px;color:#ffccae;line-height:21px;min-height:21px;margin:4px 0}
+#issue.success{color:#93f5cb}
 #join #enter{width:100%;background:#ffcf66;color:#17334a;box-shadow:inset 0 1px #fff0ad,0 3px #b47637;font-size:16px}
-.login-actions{display:grid;grid-template-columns:1.4fr 1fr;gap:10px}
-#join #register{background:#215669;color:#d7fff4;border:1px solid #629caa}
+.login-actions{display:grid;gap:10px}
+#join[data-screen=account] .login-actions{grid-template-columns:1fr 1.35fr}
 #chat:not([hidden]){z-index:4;display:flex;width:min(460px,100vw - 24px);bottom:max(5.6vh,15px + env(safe-area-inset-bottom));align-items:center;padding:7px 8px 7px 16px;gap:12px;left:50%;transform:translateX(-50%);color:#97f5de}
 #chat input{border:0;background:transparent;color:#fffef1;height:42px}
 #chat input::placeholder{color:#b9ced2}
@@ -328,18 +345,20 @@ const gameLoading=(()=>{
 .say:after{content:'';position:absolute;left:calc(50% - 6px);bottom:-6px;border-top:7px solid #fffcf0;border-left:6px solid transparent;border-right:6px solid transparent}
 #interaction,#target-pin{z-index:2}
 @media(max-aspect-ratio:1/1),(max-width:680px) and (min-height:510px){
-  #lobby{align-items:end}
+  #lobby{align-items:safe end}
   #join{left:0;margin-bottom:max(4vh,14px + env(safe-area-inset-bottom));padding:20px 20px 21px}
   #join header{margin:0 0 12px}#join h1{font-size:20px}#join img{width:41px;height:41px}
 }
-@media(max-height:510px){#lobby{align-items:start;padding:10px 0}#join{left:15%;width:min(310px,68vw);padding:18px}#join header{margin:0 0 10px}#join h1{font-size:18px}#join img{width:40px;height:40px}#issue{font-size:12px}}
-@media(max-width:500px) and (max-height:510px){#join{left:0;width:calc(100vw - 24px);margin:8px 0}}
+@media(max-height:510px){#lobby{padding:8px 0}#join{left:0;padding:16px;margin:0}#join header{margin:0 0 10px}#join h1{font-size:18px}#join img{width:40px;height:40px}#issue{font-size:12px}}
+@media(max-width:360px),(max-width:640px) and (max-height:510px){#join #enter{font-size:14px;gap:4px}#save-nickname svg{display:none}}
 .city-overview :is(#game-help,#game-help-reopen){display:none}
-@media(min-width:560px) and (max-height:440px){
-  #join{left:0;width:min(580px,100vw - 36px);display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;align-items:center}
-  #join header,#issue{grid-column:1/-1;margin:0}#join label,#join input.account-input{margin:0}
-  #join label[for=password]{grid-column:2;grid-row:2}#join label[for=nick]{grid-column:1}
-  #join .name-row{grid-column:1;grid-row:5}#join #issue{grid-row:6}#join .login-actions{grid-row:5;grid-column:2}
+@media(min-width:560px) and (max-height:510px){
+  #join{width:min(620px,100vw - 36px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;align-items:center}
+  #join header,#auth-modes,#nickname-field,.account-stats,#issue{margin:0}
+  #credentials,#account{display:contents}
+  .account-heading{border:none}.account-stats{padding:6px 0}
+  #issue{grid-area:4/1/5/-1}#issue:empty{display:none}
+  .login-actions{align-self:end}#join[data-screen=login] .login-actions{grid-column:1/-1}
 }
 #touch-hud[hidden],#touch-hud [hidden],#touch-hud .disc[hidden],#chat #end-chat,#interaction button svg{display:none}
 #game-help[hidden],#game-help-reopen[hidden]{display:none}
@@ -609,17 +628,38 @@ THE SOFTWARE.
 </aside>
 <div id="names" lang="zh-CN"></div>
 <div id="lobby" lang="zh-CN" role="dialog" aria-modal="true" aria-labelledby="store-name" inert>
-  <form id="join" autocomplete="on">
+  <form id="join" autocomplete="on" data-screen="login">
     <header><img width="51" height="51" alt=""><h1 id="store-name">月见便利店<small>TSUKIMI MART</small></h1></header>
-    <label for="username">用户名</label>
-    <input id="username" class="account-input" autocomplete="username" required minlength="3" maxlength="24" placeholder="3 至 24 个字符" spellcheck="false" autocapitalize="none">
-    <label for="password">密码</label>
-    <input id="password" class="account-input" type="password" autocomplete="current-password" required minlength="8" maxlength="72" placeholder="至少 8 个字符">
-    <label for="nick">游戏昵称（注册时填写）<span id="count"></span></label>
-    <div class="name-row"><input id="nick" autocomplete="off" enterkeyhint="go" maxlength="24" placeholder="注册时输入昵称" spellcheck="false"><button id="roll" type="button" aria-label="随机昵称" title="随机昵称"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/></svg></button></div>
+    <div id="auth-modes" role="group" aria-label="账号操作">
+      <button type="button" id="login" aria-pressed="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></svg>登录</button>
+      <button type="button" id="register" aria-pressed="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 21a8 8 0 0 1 13.292-6"/><circle cx="10" cy="8" r="5"/><path d="M19 16v6"/><path d="M22 19h-6"/></svg>注册</button>
+    </div>
+    <div id="credentials">
+      <div><label for="username">用户名</label>
+      <input id="username" class="account-input" autocomplete="username" required minlength="3" maxlength="48" placeholder="3 至 24 个字符" spellcheck="false" autocapitalize="none" enterkeyhint="next"></div>
+      <div><label for="password">密码</label>
+      <input id="password" class="account-input" type="password" autocomplete="current-password" required minlength="8" maxlength="72" placeholder="至少 8 个字符" enterkeyhint="go"></div>
+    </div>
+    <section id="account" aria-labelledby="account-title" hidden>
+      <div class="account-heading"><h2 id="account-title">账户信息</h2>
+        <button type="button" id="logout" title="退出登录并清除本机记住的账号密码"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg>退出登录</button>
+      </div>
+      <div class="account-user"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>用户名<b id="account-name" dir="auto"></b></div>
+      <dl class="account-stats">
+        <div><dt><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.744 17.736a6 6 0 1 1-7.48-7.48"/><path d="M15 6h1v4"/><path d="m6.134 14.768.866-.5 2 3.464"/><circle cx="16" cy="8" r="6"/></svg>金币</dt><dd id="account-coins"></dd></div>
+        <div><dt><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/></svg>武器</dt><dd id="account-weapons"></dd></div>
+        <div><dt><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>载具</dt><dd id="account-vehicles"></dd></div>
+      </dl>
+    </section>
+    <div id="nickname-field" hidden>
+      <label for="nick">游戏昵称<span id="count"></span></label>
+      <div class="name-row"><input id="nick" autocomplete="off" disabled required enterkeyhint="go" maxlength="24" placeholder="1 至 12 个可见字符" spellcheck="false"><button id="roll" type="button" aria-label="随机昵称" title="随机昵称"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/></svg></button></div>
+    </div>
     <div id="issue" role="alert"></div>
-    <div class="login-actions"><button type="submit" id="enter" disabled><span>登录游戏</span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
-    <button type="submit" id="register" disabled>注册并进入</button></div>
+    <div class="login-actions">
+      <button type="button" id="save-nickname" hidden disabled><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>保存昵称</button>
+      <button type="submit" id="enter" disabled><span>登录</span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
+    </div>
   </form>
 </div>
 <form id="chat" hidden lang="zh-CN" autocomplete="off">
@@ -8514,6 +8554,139 @@ function townServices(send){
   },reset(){close();wallet.hidden=true;pending='';inv=own=car=null}};
 }
 
+function playerLobby(request,logout){
+  const $=id=>document.getElementById(id);
+  const root=$('lobby'),form=$('join'),login=$('login'),register=$('register');
+  const username=$('username'),password=$('password'),nick=$('nick'),roll=$('roll');
+  const issue=$('issue'),enter=$('enter'),save=$('save-nickname'),exit=$('logout');
+  const credentialsKey='tsukimi-online:credentials',nicknameKey='tsukimi-online:nickname';
+  const maxNicknameLength=12,rand=a=>a[Math.floor(Math.random()*a.length)];
+  let screen='login',savedName='',busy='',composing=false;
+  form.querySelector('img').src=badge.image.toDataURL();
+
+  function restoreLogin(){
+    username.value=password.value='';
+    try{
+      const value=JSON.parse(localStorage.getItem(credentialsKey)||'null');
+      if(typeof value?.username==='string'&&typeof value.password==='string'){
+        username.value=value.username;password.value=value.password;
+      }
+    }catch{} // Storage may be disabled.
+  }
+  function saveDraft(){
+    const name=nick.value.trim();
+    if(screen!=='register'||!name||Array.from(name).length>maxNicknameLength)return;
+    try{localStorage.setItem(nicknameKey,name)}catch{}
+  }
+  function reroll(){
+    let name;
+    do{name=rand(['小雨','夜行','柚子','晚风','月光','星野','半夏','云间','橘子','薄荷','浅草','凌晨','桃子','落日','晴天','海盐','花见','青空','雾岛','初雪'])+rand(['汽水','饭团','团子','布丁','列车','邮差','拿铁','面包','风铃','苏打','灯塔','电台','旅人','奶糖','乌龙','小丸','麻薯','可颂','草莓','泡芙'])+String(Math.floor(Math.random()*90+10));}while(name===nick.value);
+    nick.value=name;
+  }
+  function message(text,success=false){
+    issue.classList.toggle('success',success);issue.textContent=text;
+  }
+  function render(){
+    const account=screen==='account',creating=screen==='register';
+    form.dataset.screen=screen;
+    $('auth-modes').hidden=$('credentials').hidden=account;
+    $('account').hidden=save.hidden=!account;
+    $('nickname-field').hidden=screen==='login';
+    login.setAttribute('aria-pressed',String(!creating));
+    register.setAttribute('aria-pressed',String(creating));
+    login.disabled=register.disabled=exit.disabled=!!busy;
+    username.disabled=password.disabled=!!busy||account;
+    nick.disabled=roll.disabled=!!busy||screen==='login';
+    const count=Array.from(nick.value.trim()).length,changed=nick.value.trim()!==savedName;
+    $('count').textContent=count+' / '+maxNicknameLength;
+    const invalidNick=!count||count>maxNicknameLength;
+    const missing=Array.from(username.value.trim()).length<3||Array.from(password.value.trim()).length<8;
+    save.disabled=!!busy||!account||!changed||invalidNick;
+    enter.disabled=!!busy||(!account&&missing)||(screen!=='login'&&invalidNick);
+    enter.querySelector('span').textContent=busy||(account?(changed?'保存并进入':'进入游戏'):creating?'创建账号':'登录');
+  }
+  function showAuth(mode){
+    screen=mode;busy=savedName='';composing=false;nick.value='';message('');
+    for(const field of $('account').querySelectorAll('b,dd'))field.textContent='';
+    password.autocomplete=mode==='login'?'current-password':'new-password';
+    password.enterKeyHint=mode==='login'?'go':'next';
+    if(mode==='login')restoreLogin();
+    else{
+      username.value=password.value='';
+      try{nick.value=localStorage.getItem(nicknameKey)?.trim()||''}catch{}
+      if(!nick.value||Array.from(nick.value).length>maxNicknameLength)reroll();
+    }
+    render();
+  }
+  function showAccount(info){
+    const renamed=screen==='account';
+    if(!renamed){
+      try{localStorage.setItem(credentialsKey,JSON.stringify({username:username.value.trim(),password:password.value}))}catch{}
+      username.value=password.value='';
+    }
+    screen='account';busy='';
+    $('account-name').textContent=info.Username;
+    $('account-coins').textContent=info.Coins;
+    $('account-weapons').textContent=info.Weapons;
+    $('account-vehicles').textContent=info.Vehicles;
+    nick.value=savedName=info.Nickname;
+    message(renamed?'昵称已保存':'',true);render();
+    if(!matchMedia('(pointer:coarse)').matches)enter.focus();
+  }
+  function submit(saveOnly){
+    if(busy||composing||(saveOnly?save:enter).disabled)return;
+    if(!/^https?:$/.test(location.protocol)){message('请通过游戏服务器地址进入');return;}
+    const name=nick.value.trim();
+    let command;
+    if(screen==='account'){
+      command={type:saveOnly?'rename':'join',name:name!==savedName?name:undefined};
+      busy=saveOnly?'正在保存…':'正在加入…';
+    }else{
+      const creating=screen==='register';
+      if(creating)saveDraft();
+      command={type:'login',register:creating,username:username.value.trim(),password:password.value,name:creating?name:undefined};
+      busy=creating?'正在注册…':'正在登录…';
+    }
+    message('');render();request(command);
+  }
+  login.onclick=()=>{if(screen==='register')showAuth('login')};
+  register.onclick=()=>{if(screen==='login')showAuth('register')};
+  exit.onclick=()=>{
+    try{localStorage.removeItem(credentialsKey)}catch{}
+    logout();
+  };
+  form.onsubmit=e=>{e.preventDefault();submit(false)};
+  save.onclick=()=>submit(true);
+  roll.onclick=()=>{
+    reroll();saveDraft();message('');render();
+    roll.animate([{transform:'rotate(-15deg)'},{transform:'rotate(12deg)'},{transform:'none'}],{duration:225});
+  };
+  for(const field of [username,password,nick]){
+    field.addEventListener('compositionstart',()=>composing=true);
+    field.addEventListener('compositionend',()=>{composing=false;if(field===nick)saveDraft();render()});
+    field.oninput=e=>{
+      if(field===nick&&!e.isComposing&&!composing)saveDraft();
+      message('');render();
+    };
+  }
+  showAuth('login');
+  return {
+    ready(){
+      root.inert=false;
+      if(!matchMedia('(pointer:coarse)').matches)(username.value?password:username).focus();
+    },
+    showAccount,
+    error(text){busy='';message(text);render()},
+    reset(text,waiting){
+      root.hidden=false;showAuth('login');
+      if(waiting)busy='等待服务器…';
+      message(text);render();
+    },
+    hide(){root.hidden=true},
+    message
+  };
+}
+
 await gameLoading.stage(5,'正在绘制画面');
 const gameHelp=(()=>{
   const root=document.getElementById('game-help'),body=document.getElementById('game-help-body'),toggle=document.getElementById('game-help-toggle'),close=document.getElementById('game-help-close'),reopen=document.getElementById('game-help-reopen'),coarse=matchMedia('(pointer:coarse)');
@@ -8531,59 +8704,16 @@ const gameHelp=(()=>{
 })();
 const netGame=(()=>{
   const $=id=>document.getElementById(id);
-  const lobby=$('lobby'),form=$('join'),nick=$('nick'),roll=$('roll'),enter=$('enter'),issue=$('issue');
-  const username=$('username'),password=$('password'),register=$('register');
+  const lobby=playerLobby(lobbyRequest,()=>resetLobby(''));
   const chat=$('chat'),line=$('line'),notice=$('notice'),tags=$('names');
   const chatHistory=document.createElement('section');
   chatHistory.id='chat-history';chatHistory.hidden=true;chatHistory.setAttribute('aria-live','polite');chatHistory.setAttribute('aria-label','最近聊天记录');
   document.body.append(chatHistory);
-  const nicknameKey='tsukimi-online:nickname',credentialsKey='tsukimi-online:credentials',maxNicknameLength=12;
   const actors=new Map(),anchor=v(),buttons=['KeyW','KeyS','KeyA','KeyD','Space','KeyR','KeyF'];
   let socket=null,me=0,world=null,timeout,tip,receipt=0,lastInput=0,lastKeys=0,lastYaw=0,composing=false;
   let chatHistorySeq=0,chatHistoryTimer=0;
   let pendingReload=null,playerPoseTime=null;
   const live=()=>!!world,blocked=()=>!world||!chat.hidden||settingsHud.opened||business.open;
-  const rand=a=>a[Math.floor(Math.random()*a.length)];
-  function savedNickname(){
-    try{
-      const name=localStorage.getItem(nicknameKey)?.trim();
-      if(name&&Array.from(name).length<=maxNicknameLength)return name;
-    }catch{} // Storage can be disabled by the browser.
-    return '';
-  }
-  function saveNickname(){
-    const name=nick.value.trim();
-    if(!name||Array.from(name).length>maxNicknameLength)return;
-    try{localStorage.setItem(nicknameKey,name)}catch{}
-  }
-  function savedCredentials(){
-    try{
-      const value=JSON.parse(localStorage.getItem(credentialsKey)||'null');
-      if(value&&typeof value.username==='string'&&typeof value.password==='string'&&value.username.trim()&&value.password)return value;
-    }catch{} // Storage can be disabled or contain an older value.
-    return null;
-  }
-  function rememberCredentials(){
-    const value={username:username.value.trim(),password:password.value};
-    if(!value.username||!value.password)return;
-    try{localStorage.setItem(credentialsKey,JSON.stringify(value))}catch{}
-  }
-  function reroll(){
-    let name;
-    do{name=rand(['小雨','夜行','柚子','晚风','月光','星野','半夏','云间','橘子','薄荷','浅草','凌晨','桃子','落日','晴天','海盐','花见','青空','雾岛','初雪'])+rand(['汽水','饭团','团子','布丁','列车','邮差','拿铁','面包','风铃','苏打','灯塔','电台','旅人','奶糖','乌龙','小丸','麻薯','可颂','草莓','泡芙'])+String(Math.floor(Math.random()*90+10));}while(name===nick.value);
-    nick.value=name;issue.textContent='';validate();
-  }
-  function validate(){
-    const count=Array.from(nick.value.trim()).length;
-    const accountReady=Array.from(username.value.trim()).length>=3&&Array.from(password.value.trim()).length>=8;
-    const nicknameReady=count>0&&count<=maxNicknameLength;
-    $('count').textContent=count+' / '+maxNicknameLength;
-    enter.disabled=!!socket||!!pendingReload||!accountReady;
-    register.disabled=!!socket||!!pendingReload||!accountReady||!nicknameReady;
-  }
-  function waiting(value){
-    username.disabled=password.disabled=roll.disabled=nick.disabled=value;enter.querySelector('span').textContent=value?'正在加入…':'登录游戏';validate();
-  }
   function toast(text){
     clearTimeout(tip);notice.hidden=false;notice.textContent=text;tip=setTimeout(()=>notice.hidden=true,2050);
   }
@@ -8738,26 +8868,8 @@ const netGame=(()=>{
     if(Array.from(text).length>32){toast('每条消息最多 32 个字');return;}
     if(text)send({type:'chat',text});closeChat();
   }
-  form.querySelector('img').src=badge.image.toDataURL();
-  nick.addEventListener('input',e=>{
-    issue.textContent='';validate();
-    if(!e.isComposing&&!composing)saveNickname();
-  });
-  roll.onclick=()=>{
-    reroll();saveNickname();
-    roll.animate([{transform:'rotate(-15deg)'},{transform:'rotate(12deg)'},{transform:'none'}],{duration:225});
-  };
-  const credentials=savedCredentials();
-  if(credentials){username.value=credentials.username;password.value=credentials.password;}
-  const savedName=savedNickname();
-  if(savedName){nick.value=savedName;validate();}else reroll();
-  function ready(){
-    lobby.inert=false;
-    if(!matchMedia('(pointer:coarse)').matches){(username.value?password:username).focus();}
-  }
-  username.oncompositionstart=password.oncompositionstart=line.oncompositionstart=nick.oncompositionstart=()=>composing=true;
-  username.oncompositionend=password.oncompositionend=line.oncompositionend=()=>composing=false;
-  nick.oncompositionend=()=>{composing=false;saveNickname();};
+  line.addEventListener('compositionstart',()=>composing=true);
+  line.addEventListener('compositionend',()=>composing=false);
   line.oninput=()=>chat.querySelector('button').disabled=!line.value.trim();
   chat.onsubmit=e=>{e.preventDefault();if(!composing)submit()};
   // Let the camera see the blocked state before dismissing chat. A touch
@@ -8843,7 +8955,7 @@ const netGame=(()=>{
     business.tick(w,me);
     if(first){
       sampleLink(now);
-      gameHelp.enter();settingsHud.enter();clearTimeout(timeout);lobby.hidden=true;canvas.focus({preventScroll:true});
+      gameHelp.enter();settingsHud.enter();clearTimeout(timeout);lobby.hide();canvas.focus({preventScroll:true});
       lastInput=lastKeys=0;ride.follow=true;
     }
     killBoard(w.Players,me);
@@ -8943,8 +9055,8 @@ const netGame=(()=>{
     clearTimeout(timeout);const old=socket;socket=null;old?.close();
     for(const [id,a]of actors)remove(id,a);
     killBoard([],0);
-    me=0;world=null;business.reset();syncPersonalFleet(null,0);playerPoseTime=null;updateHorde(null);wounds.clear();gameHelp.leave();settingsHud.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;clearChatHistory();lobby.hidden=false;
-    waiting(false);issue.textContent=msg;composing=false;
+    me=0;world=null;business.reset();syncPersonalFleet(null,0);playerPoseTime=null;updateHorde(null);wounds.clear();gameHelp.leave();settingsHud.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;clearChatHistory();
+    lobby.reset(msg,!!pendingReload);composing=false;
     Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,weapon:'',attack:0,hit:0,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
     p.downUntil=p.guardUntil=p.crouch=p.jumpY=p.landing=p.run=0;syncWeapons();drawProjectiles();
     p.seat=-1;p.vehicle=null;p.rail=null;Object.assign(ride,{heading:-.94,blend:0,bank:0,speed:0,steer:0,phase:.43,spin:0,vehicle:null});
@@ -8959,8 +9071,6 @@ const netGame=(()=>{
     if(pendingReload)return;
     const pending={timer:0};pendingReload=pending;
     resetLobby(message);
-    nick.disabled=roll.disabled=true;
-    enter.querySelector('span').textContent='等待服务器…';
     async function refresh(){
       const controller=new AbortController();
       const timeout=setTimeout(()=>controller.abort(),4000);
@@ -8971,7 +9081,7 @@ const netGame=(()=>{
       }catch{}finally{clearTimeout(timeout);}
       if(pendingReload!==pending)return;
       if(!ready){
-        issue.textContent='连接已断开，等待服务器恢复后自动刷新…';
+        lobby.message('连接已断开，等待服务器恢复后自动刷新…');
         pending.timer=setTimeout(refresh,1500);
         return;
       }
@@ -8981,30 +9091,41 @@ const netGame=(()=>{
     }
     pending.timer=setTimeout(refresh,900);
   }
-  form.onsubmit=e=>{
-    e.preventDefault();if(socket||pendingReload||enter.disabled||composing)return;
-    if(!/^https?:$/.test(location.protocol)){issue.textContent='请通过游戏服务器地址进入';return;}
-    const creating=e.submitter===register;
-    if(creating&&!nick.value.trim()){issue.textContent='注册时请输入游戏昵称';return;}
-    if(creating)saveNickname();foley.enable();issue.textContent='';
-    const ws=socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');waiting(true);gameLoading.join();
-    timeout=setTimeout(()=>{if(socket===ws&&!world)refreshAfterDisconnect('连接超时，正在刷新页面…')},14000);
-    ws.onopen=()=>{if(ws===socket){gameLoading.connected();send({type:'join',name:creating?nick.value.trim():'',register:creating,username:username.value.trim(),password:password.value});}};
+  function lobbyRequest(command){
+    if(pendingReload||world)return;
+    clearTimeout(timeout);
+    timeout=setTimeout(()=>refreshAfterDisconnect('连接超时，正在刷新页面…'),14000);
+    if(command.type!=='login'){
+      if(socket?.readyState!==1){resetLobby('连接已断开，请重新登录');return;}
+      if(command.type==='join'){foley.enable();gameLoading.join();gameLoading.connected()}
+      send(command);return;
+    }
+    const ws=socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');
+    let authenticated=false;
+    ws.onopen=()=>{if(ws===socket)send(command);command=null};
     ws.onmessage=e=>{
       if(socket!==ws)return;const data=JSON.parse(e.data);
       if(data.Pong!==undefined){
         if(sentAt&&data.Pong===probe){rttMs=performance.now()-sentAt;sentAt=0;}
         return;
       }
-      if(data.Error){if(!me)resetLobby(data.Error);else if(!business.error(data.Error))toast(data.Error);return;}
-      if(data.You){rememberCredentials();me=data.You;password.value='';gameLoading.sync();}
+      if(data.Error){
+        if(!me){
+          clearTimeout(timeout);gameLoading.cancel();
+          if(!authenticated){socket=null;ws.close()}
+          lobby.error(data.Error);
+        }else if(!business.error(data.Error))toast(data.Error);
+        return;
+      }
+      if(data.Account){
+        clearTimeout(timeout);authenticated=true;lobby.showAccount(data.Account);return;
+      }
+      if(data.You){me=data.You;gameLoading.sync();}
       if(data.Inventory)business.receive(data);
       if(data.Players)receive(data);
     };
-    ws.onclose=()=>{if(ws===socket)refreshAfterDisconnect(world?'连接中断，正在刷新页面…':'连接失败，正在刷新页面…')};
-  };
-  for(const field of [username,password])field.addEventListener('input',()=>{issue.textContent='';validate()});
-  validate();
+    ws.onclose=()=>{if(ws===socket)refreshAfterDisconnect(authenticated?'连接中断，正在刷新页面…':'连接失败，正在刷新页面…')};
+  }
   addEventListener('pagehide',()=>{
     if(pendingReload){clearTimeout(pendingReload.timer);pendingReload=null;resetLobby('');}
     else if(socket)resetLobby('');
@@ -9197,7 +9318,7 @@ const netGame=(()=>{
       if(talking!==label.front){label.front=talking;tag.style.zIndex=talking?'2':'1';}
     }
   }
-  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},ready,step,drawShots,labels,use,attack,beginAttack,endAttack,weaponAim,drop,jump,input,toast};
+  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},ready:lobby.ready,step,drawShots,labels,use,attack,beginAttack,endAttack,weaponAim,drop,jump,input,toast};
 })();
 
 // Embedded browsers can expose capture but reject it for a live touch.

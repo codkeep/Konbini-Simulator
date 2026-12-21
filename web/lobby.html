@@ -1,16 +1,37 @@
 <div id="names" lang="zh-CN"></div>
 <div id="lobby" lang="zh-CN" role="dialog" aria-modal="true" aria-labelledby="store-name" inert>
-  <form id="join" autocomplete="on">
+  <form id="join" autocomplete="on" data-screen="login">
     <header><img width="51" height="51" alt=""><h1 id="store-name">月见便利店<small>TSUKIMI MART</small></h1></header>
-    <label for="username">用户名</label>
-    <input id="username" class="account-input" autocomplete="username" required minlength="3" maxlength="24" placeholder="3 至 24 个字符" spellcheck="false" autocapitalize="none">
-    <label for="password">密码</label>
-    <input id="password" class="account-input" type="password" autocomplete="current-password" required minlength="8" maxlength="72" placeholder="至少 8 个字符">
-    <label for="nick">游戏昵称（注册时填写）<span id="count"></span></label>
-    <div class="name-row"><input id="nick" autocomplete="off" enterkeyhint="go" maxlength="24" placeholder="注册时输入昵称" spellcheck="false"><button id="roll" type="button" aria-label="随机昵称" title="随机昵称">{{Dices}}</button></div>
+    <div id="auth-modes" role="group" aria-label="账号操作">
+      <button type="button" id="login" aria-pressed="true">{{LogIn}}登录</button>
+      <button type="button" id="register" aria-pressed="false">{{UserRoundPlus}}注册</button>
+    </div>
+    <div id="credentials">
+      <div><label for="username">用户名</label>
+      <input id="username" class="account-input" autocomplete="username" required minlength="3" maxlength="48" placeholder="3 至 24 个字符" spellcheck="false" autocapitalize="none" enterkeyhint="next"></div>
+      <div><label for="password">密码</label>
+      <input id="password" class="account-input" type="password" autocomplete="current-password" required minlength="8" maxlength="72" placeholder="至少 8 个字符" enterkeyhint="go"></div>
+    </div>
+    <section id="account" aria-labelledby="account-title" hidden>
+      <div class="account-heading"><h2 id="account-title">账户信息</h2>
+        <button type="button" id="logout" title="退出登录并清除本机记住的账号密码">{{LogOut}}退出登录</button>
+      </div>
+      <div class="account-user">{{UserRound}}用户名<b id="account-name" dir="auto"></b></div>
+      <dl class="account-stats">
+        <div><dt>{{Coins}}金币</dt><dd id="account-coins"></dd></div>
+        <div><dt>{{Swords}}武器</dt><dd id="account-weapons"></dd></div>
+        <div><dt>{{Car}}载具</dt><dd id="account-vehicles"></dd></div>
+      </dl>
+    </section>
+    <div id="nickname-field" hidden>
+      <label for="nick">游戏昵称<span id="count"></span></label>
+      <div class="name-row"><input id="nick" autocomplete="off" disabled required enterkeyhint="go" maxlength="24" placeholder="1 至 12 个可见字符" spellcheck="false"><button id="roll" type="button" aria-label="随机昵称" title="随机昵称">{{Dices}}</button></div>
+    </div>
     <div id="issue" role="alert"></div>
-    <div class="login-actions"><button type="submit" id="enter" disabled><span>登录游戏</span>{{ArrowRight}}</button>
-    <button type="submit" id="register" disabled>注册并进入</button></div>
+    <div class="login-actions">
+      <button type="button" id="save-nickname" hidden disabled>{{Save}}保存昵称</button>
+      <button type="submit" id="enter" disabled><span>登录</span>{{ArrowRight}}</button>
+    </div>
   </form>
 </div>
 <form id="chat" hidden lang="zh-CN" autocomplete="off">

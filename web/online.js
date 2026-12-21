@@ -14,59 +14,16 @@ const gameHelp=(()=>{
 })();
 const netGame=(()=>{
   const $=id=>document.getElementById(id);
-  const lobby=$('lobby'),form=$('join'),nick=$('nick'),roll=$('roll'),enter=$('enter'),issue=$('issue');
-  const username=$('username'),password=$('password'),register=$('register');
+  const lobby=playerLobby(lobbyRequest,()=>resetLobby(''));
   const chat=$('chat'),line=$('line'),notice=$('notice'),tags=$('names');
   const chatHistory=document.createElement('section');
   chatHistory.id='chat-history';chatHistory.hidden=true;chatHistory.setAttribute('aria-live','polite');chatHistory.setAttribute('aria-label','最近聊天记录');
   document.body.append(chatHistory);
-  const nicknameKey='tsukimi-online:nickname',credentialsKey='tsukimi-online:credentials',maxNicknameLength=12;
   const actors=new Map(),anchor=v(),buttons=['KeyW','KeyS','KeyA','KeyD','Space','KeyR','KeyF'];
   let socket=null,me=0,world=null,timeout,tip,receipt=0,lastInput=0,lastKeys=0,lastYaw=0,composing=false;
   let chatHistorySeq=0,chatHistoryTimer=0;
   let pendingReload=null,playerPoseTime=null;
   const live=()=>!!world,blocked=()=>!world||!chat.hidden||settingsHud.opened||business.open;
-  const rand=a=>a[Math.floor(Math.random()*a.length)];
-  function savedNickname(){
-    try{
-      const name=localStorage.getItem(nicknameKey)?.trim();
-      if(name&&Array.from(name).length<=maxNicknameLength)return name;
-    }catch{} // Storage can be disabled by the browser.
-    return '';
-  }
-  function saveNickname(){
-    const name=nick.value.trim();
-    if(!name||Array.from(name).length>maxNicknameLength)return;
-    try{localStorage.setItem(nicknameKey,name)}catch{}
-  }
-  function savedCredentials(){
-    try{
-      const value=JSON.parse(localStorage.getItem(credentialsKey)||'null');
-      if(value&&typeof value.username==='string'&&typeof value.password==='string'&&value.username.trim()&&value.password)return value;
-    }catch{} // Storage can be disabled or contain an older value.
-    return null;
-  }
-  function rememberCredentials(){
-    const value={username:username.value.trim(),password:password.value};
-    if(!value.username||!value.password)return;
-    try{localStorage.setItem(credentialsKey,JSON.stringify(value))}catch{}
-  }
-  function reroll(){
-    let name;
-    do{name=rand(['小雨','夜行','柚子','晚风','月光','星野','半夏','云间','橘子','薄荷','浅草','凌晨','桃子','落日','晴天','海盐','花见','青空','雾岛','初雪'])+rand(['汽水','饭团','团子','布丁','列车','邮差','拿铁','面包','风铃','苏打','灯塔','电台','旅人','奶糖','乌龙','小丸','麻薯','可颂','草莓','泡芙'])+String(Math.floor(Math.random()*90+10));}while(name===nick.value);
-    nick.value=name;issue.textContent='';validate();
-  }
-  function validate(){
-    const count=Array.from(nick.value.trim()).length;
-    const accountReady=Array.from(username.value.trim()).length>=3&&Array.from(password.value.trim()).length>=8;
-    const nicknameReady=count>0&&count<=maxNicknameLength;
-    $('count').textContent=count+' / '+maxNicknameLength;
-    enter.disabled=!!socket||!!pendingReload||!accountReady;
-    register.disabled=!!socket||!!pendingReload||!accountReady||!nicknameReady;
-  }
-  function waiting(value){
-    username.disabled=password.disabled=roll.disabled=nick.disabled=value;enter.querySelector('span').textContent=value?'正在加入…':'登录游戏';validate();
-  }
   function toast(text){
     clearTimeout(tip);notice.hidden=false;notice.textContent=text;tip=setTimeout(()=>notice.hidden=true,2050);
   }
@@ -221,26 +178,8 @@ const netGame=(()=>{
     if(Array.from(text).length>32){toast('每条消息最多 32 个字');return;}
     if(text)send({type:'chat',text});closeChat();
   }
-  form.querySelector('img').src=badge.image.toDataURL();
-  nick.addEventListener('input',e=>{
-    issue.textContent='';validate();
-    if(!e.isComposing&&!composing)saveNickname();
-  });
-  roll.onclick=()=>{
-    reroll();saveNickname();
-    roll.animate([{transform:'rotate(-15deg)'},{transform:'rotate(12deg)'},{transform:'none'}],{duration:225});
-  };
-  const credentials=savedCredentials();
-  if(credentials){username.value=credentials.username;password.value=credentials.password;}
-  const savedName=savedNickname();
-  if(savedName){nick.value=savedName;validate();}else reroll();
-  function ready(){
-    lobby.inert=false;
-    if(!matchMedia('(pointer:coarse)').matches){(username.value?password:username).focus();}
-  }
-  username.oncompositionstart=password.oncompositionstart=line.oncompositionstart=nick.oncompositionstart=()=>composing=true;
-  username.oncompositionend=password.oncompositionend=line.oncompositionend=()=>composing=false;
-  nick.oncompositionend=()=>{composing=false;saveNickname();};
+  line.addEventListener('compositionstart',()=>composing=true);
+  line.addEventListener('compositionend',()=>composing=false);
   line.oninput=()=>chat.querySelector('button').disabled=!line.value.trim();
   chat.onsubmit=e=>{e.preventDefault();if(!composing)submit()};
   // Let the camera see the blocked state before dismissing chat. A touch
@@ -326,7 +265,7 @@ const netGame=(()=>{
     business.tick(w,me);
     if(first){
       sampleLink(now);
-      gameHelp.enter();settingsHud.enter();clearTimeout(timeout);lobby.hidden=true;canvas.focus({preventScroll:true});
+      gameHelp.enter();settingsHud.enter();clearTimeout(timeout);lobby.hide();canvas.focus({preventScroll:true});
       lastInput=lastKeys=0;ride.follow=true;
     }
     killBoard(w.Players,me);
@@ -426,8 +365,8 @@ const netGame=(()=>{
     clearTimeout(timeout);const old=socket;socket=null;old?.close();
     for(const [id,a]of actors)remove(id,a);
     killBoard([],0);
-    me=0;world=null;business.reset();syncPersonalFleet(null,0);playerPoseTime=null;updateHorde(null);wounds.clear();gameHelp.leave();settingsHud.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;clearChatHistory();lobby.hidden=false;
-    waiting(false);issue.textContent=msg;composing=false;
+    me=0;world=null;business.reset();syncPersonalFleet(null,0);playerPoseTime=null;updateHorde(null);wounds.clear();gameHelp.leave();settingsHud.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;clearChatHistory();
+    lobby.reset(msg,!!pendingReload);composing=false;
     Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,weapon:'',attack:0,hit:0,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
     p.downUntil=p.guardUntil=p.crouch=p.jumpY=p.landing=p.run=0;syncWeapons();drawProjectiles();
     p.seat=-1;p.vehicle=null;p.rail=null;Object.assign(ride,{heading:-.94,blend:0,bank:0,speed:0,steer:0,phase:.43,spin:0,vehicle:null});
@@ -442,8 +381,6 @@ const netGame=(()=>{
     if(pendingReload)return;
     const pending={timer:0};pendingReload=pending;
     resetLobby(message);
-    nick.disabled=roll.disabled=true;
-    enter.querySelector('span').textContent='等待服务器…';
     async function refresh(){
       const controller=new AbortController();
       const timeout=setTimeout(()=>controller.abort(),4000);
@@ -454,7 +391,7 @@ const netGame=(()=>{
       }catch{}finally{clearTimeout(timeout);}
       if(pendingReload!==pending)return;
       if(!ready){
-        issue.textContent='连接已断开，等待服务器恢复后自动刷新…';
+        lobby.message('连接已断开，等待服务器恢复后自动刷新…');
         pending.timer=setTimeout(refresh,1500);
         return;
       }
@@ -464,30 +401,41 @@ const netGame=(()=>{
     }
     pending.timer=setTimeout(refresh,900);
   }
-  form.onsubmit=e=>{
-    e.preventDefault();if(socket||pendingReload||enter.disabled||composing)return;
-    if(!/^https?:$/.test(location.protocol)){issue.textContent='请通过游戏服务器地址进入';return;}
-    const creating=e.submitter===register;
-    if(creating&&!nick.value.trim()){issue.textContent='注册时请输入游戏昵称';return;}
-    if(creating)saveNickname();foley.enable();issue.textContent='';
-    const ws=socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');waiting(true);gameLoading.join();
-    timeout=setTimeout(()=>{if(socket===ws&&!world)refreshAfterDisconnect('连接超时，正在刷新页面…')},14000);
-    ws.onopen=()=>{if(ws===socket){gameLoading.connected();send({type:'join',name:creating?nick.value.trim():'',register:creating,username:username.value.trim(),password:password.value});}};
+  function lobbyRequest(command){
+    if(pendingReload||world)return;
+    clearTimeout(timeout);
+    timeout=setTimeout(()=>refreshAfterDisconnect('连接超时，正在刷新页面…'),14000);
+    if(command.type!=='login'){
+      if(socket?.readyState!==1){resetLobby('连接已断开，请重新登录');return;}
+      if(command.type==='join'){foley.enable();gameLoading.join();gameLoading.connected()}
+      send(command);return;
+    }
+    const ws=socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');
+    let authenticated=false;
+    ws.onopen=()=>{if(ws===socket)send(command);command=null};
     ws.onmessage=e=>{
       if(socket!==ws)return;const data=JSON.parse(e.data);
       if(data.Pong!==undefined){
         if(sentAt&&data.Pong===probe){rttMs=performance.now()-sentAt;sentAt=0;}
         return;
       }
-      if(data.Error){if(!me)resetLobby(data.Error);else if(!business.error(data.Error))toast(data.Error);return;}
-      if(data.You){rememberCredentials();me=data.You;password.value='';gameLoading.sync();}
+      if(data.Error){
+        if(!me){
+          clearTimeout(timeout);gameLoading.cancel();
+          if(!authenticated){socket=null;ws.close()}
+          lobby.error(data.Error);
+        }else if(!business.error(data.Error))toast(data.Error);
+        return;
+      }
+      if(data.Account){
+        clearTimeout(timeout);authenticated=true;lobby.showAccount(data.Account);return;
+      }
+      if(data.You){me=data.You;gameLoading.sync();}
       if(data.Inventory)business.receive(data);
       if(data.Players)receive(data);
     };
-    ws.onclose=()=>{if(ws===socket)refreshAfterDisconnect(world?'连接中断，正在刷新页面…':'连接失败，正在刷新页面…')};
-  };
-  for(const field of [username,password])field.addEventListener('input',()=>{issue.textContent='';validate()});
-  validate();
+    ws.onclose=()=>{if(ws===socket)refreshAfterDisconnect(authenticated?'连接中断，正在刷新页面…':'连接失败，正在刷新页面…')};
+  }
   addEventListener('pagehide',()=>{
     if(pendingReload){clearTimeout(pendingReload.timer);pendingReload=null;resetLobby('');}
     else if(socket)resetLobby('');
@@ -680,5 +628,5 @@ const netGame=(()=>{
       if(talking!==label.front){label.front=talking;tag.style.zIndex=talking?'2':'1';}
     }
   }
-  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},ready,step,drawShots,labels,use,attack,beginAttack,endAttack,weaponAim,drop,jump,input,toast};
+  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},ready:lobby.ready,step,drawShots,labels,use,attack,beginAttack,endAttack,weaponAim,drop,jump,input,toast};
 })();

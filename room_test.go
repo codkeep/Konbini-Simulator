@@ -239,7 +239,23 @@ func TestGameEndpoint(t *testing.T) {
 		}
 		t.Cleanup(func() { c.Close() })
 		c.SetReadDeadline(time.Now().Add(16 * time.Second))
-		if err := c.WriteJSON(command{Type: "join", Name: name, Username: fmt.Sprintf("test%d", time.Now().UnixNano()), Password: "test-pass-123", Register: true}); err != nil {
+		username := fmt.Sprintf("test%d", time.Now().UnixNano())
+		if err := c.WriteJSON(command{Type: "login", Name: name, Username: username, Password: "test-pass-123", Register: true}); err != nil {
+			t.Fatal(err)
+		}
+		var lobby struct {
+			Account struct {
+				Username, Nickname       string
+				Coins, Weapons, Vehicles int
+			}
+			You                          int
+			Players, Inventory, Password json.RawMessage
+		}
+		if err := c.ReadJSON(&lobby); err != nil || lobby.You != 0 || lobby.Players != nil || lobby.Inventory != nil || lobby.Password != nil ||
+			lobby.Account.Username != username || lobby.Account.Nickname != name || lobby.Account.Coins != 200 || lobby.Account.Weapons != 0 || lobby.Account.Vehicles != 0 {
+			t.Fatal("account screen", err, lobby)
+		}
+		if err := c.WriteJSON(command{Type: "join"}); err != nil {
 			t.Fatal(err)
 		}
 		var msg struct {

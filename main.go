@@ -23,20 +23,23 @@ var page []byte
 var version = "dev"
 
 type guest struct {
-	conn  *websocket.Conn
-	out   chan []byte
-	p     *player
-	saved []byte
+	conn    *websocket.Conn
+	out     chan []byte
+	account string
+	lobby   *playerInventory
+	p       *player
+	saved   []byte
 }
 type hub struct {
 	sync.Mutex
-	w       *world
-	clients map[*guest]bool
-	store   *profileStore
+	w        *world
+	clients  map[*guest]bool // Only players who have entered receive the world.
+	sessions map[string]bool // One writer per profile, including the account screen.
+	store    *profileStore
 }
 
 func newHub(store *profileStore) *hub {
-	return &hub{w: fresh(), clients: make(map[*guest]bool), store: store}
+	return &hub{w: fresh(), clients: make(map[*guest]bool), sessions: make(map[string]bool), store: store}
 }
 func (g *guest) send(data []byte) {
 	select {
@@ -110,6 +113,7 @@ func (h *hub) tick() {
 func (h *hub) remove(g *guest) {
 	h.Lock()
 	defer h.Unlock()
+	delete(h.sessions, g.account)
 	if g.p != nil {
 		h.save(g)
 		delete(h.clients, g)
@@ -147,8 +151,17 @@ func (h *hub) save(g *guest) (bool, error) {
 	g.saved = data
 	return true, nil
 }
-func (h *hub) join(g *guest, m command) bool {
-	if m.Type != "join" {
+func (g *guest) showAccount() {
+	inv := g.lobby
+	data, _ := json.Marshal(map[string]any{"Account": map[string]any{
+		"Username": g.account, "Nickname": inv.Nickname, "Coins": inv.Coins,
+		"Weapons": len(inv.Weapons), "Vehicles": len(inv.Vehicles),
+	}})
+	g.send(data)
+}
+
+func (h *hub) login(g *guest, m command) bool {
+	if m.Type != "login" {
 		g.fail("请先登录")
 		return false
 	}
@@ -159,33 +172,70 @@ func (h *hub) join(g *guest, m command) bool {
 	}
 	h.Lock()
 	defer h.Unlock()
+	if h.sessions[account] {
+		g.fail("这个账号已经在线")
+		return false
+	}
 	inv, err := h.store.load(account)
 	if err != nil {
 		log.Print("profile load: ", err)
 		g.fail("无法读取个人存档")
 		return false
 	}
-	name := inv.Nickname
-	if name == "" {
+	if inv.Nickname == "" {
 		// Profiles created before nickname persistence need a stable one-time migration.
-		name = fallbackNickname(account)
-		inv.Nickname = name
+		inv.Nickname = fallbackNickname(account)
 		if err := h.store.save(account, encodeProfile(inv)); err != nil {
 			log.Print("nickname migration: ", err)
 			g.fail("无法保存个人存档")
 			return false
 		}
 	}
-	g.p, notice = h.w.joinWithProfile(name, account, inv)
-	if g.p == nil {
-		g.fail(notice)
-		return false
+	g.account, g.lobby = account, inv
+	h.sessions[account] = true
+	g.showAccount()
+	return true
+}
+
+func (h *hub) handleLobby(g *guest, m command) {
+	h.Lock()
+	defer h.Unlock()
+	if g.lobby == nil || (m.Type != "rename" && m.Type != "join") {
+		g.fail("请先进入游戏")
+		return
 	}
+	inv := g.lobby
+	if m.Type == "rename" || m.Name != "" {
+		name := clean(m.Name, 12)
+		if notice := h.w.checkName(name); notice != "" {
+			g.fail(notice)
+			return
+		}
+		if name != inv.Nickname {
+			updated := *inv
+			updated.Nickname = name
+			if err := h.store.save(g.account, encodeProfile(&updated)); err != nil {
+				log.Print("nickname save: ", err)
+				g.fail("昵称保存失败，请重试")
+				return
+			}
+			inv.Nickname = name
+		}
+		if m.Type == "rename" {
+			g.showAccount()
+			return
+		}
+	}
+	p, notice := h.w.joinWithProfile(inv.Nickname, g.account, inv)
+	if p == nil {
+		g.fail(notice)
+		return
+	}
+	g.p, g.lobby = p, nil
 	g.saved = encodeProfile(inv)
 	h.clients[g] = true
 	h.w.weaponsDirty = true
 	g.profile("", true)
-	return true
 }
 func (h *hub) handle(g *guest, m command) {
 	h.Lock()
@@ -238,7 +288,7 @@ func (h *hub) socket(rw http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	c.SetReadDeadline(start.Add(12 * time.Second))
 	c.SetPongHandler(func(string) error {
-		if g.p != nil {
+		if g.account != "" {
 			return c.SetReadDeadline(time.Now().Add(23 * time.Second))
 		}
 		return nil
@@ -252,13 +302,18 @@ func (h *hub) socket(rw http.ResponseWriter, r *http.Request) {
 		now := time.Now()
 		tokens = clamp(tokens+now.Sub(last).Seconds()*55, 0, 60) - 1
 		last = now
-		if tokens < 0 || g.p == nil && now.Sub(start) > 12*time.Second {
+		if tokens < 0 {
 			return
 		}
-		if g.p == nil {
-			if !h.join(g, m) {
+		if g.account == "" {
+			if !h.login(g, m) {
 				return
 			}
+			c.SetReadDeadline(time.Now().Add(23 * time.Second))
+			continue
+		}
+		if g.p == nil {
+			h.handleLobby(g, m)
 			continue
 		}
 		// A probe uses the same socket and write queue as snapshots, but
