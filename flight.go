@@ -171,7 +171,7 @@ func (w *world) skyClear(c *shuttle, x, z, h float64) bool {
 	}
 	for i, otherSpec := range district.Fleet {
 		other := w.at(i)
-		if other == c || math.Abs(other.Alt-h) > 3 {
+		if other.index == c.index || math.Abs(other.Alt-h) > 3 {
 			continue
 		}
 		if otherSpec.Rotor > 0 {
