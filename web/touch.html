@@ -50,6 +50,37 @@
     <i data-action="leave">{{LogOut}}</i><i data-action="sit">{{Armchair}}</i><i data-action="stand">{{PersonStanding}}</i>
   </div>
 </div>
+<div id="pc-hud" lang="zh-CN" hidden>
+  <button id="settings-key" type="button" aria-label="打开设置" title="设置" aria-expanded="false">{{Settings2}}</button>
+  <div id="settings-scrim" hidden></div>
+  <section id="settings-panel" role="dialog" aria-modal="false" aria-labelledby="settings-title" hidden>
+    <header>
+      <strong id="settings-title">设置</strong>
+      <button id="settings-close" type="button" aria-label="关闭设置" title="关闭">{{X}}</button>
+    </header>
+    <div class="settings-section">
+      <h3>画质</h3>
+      <div class="settings-row settings-row-stack">
+        <span>渲染质量</span>
+        <div id="settings-quality" class="settings-choice" role="radiogroup" aria-label="渲染质量">
+          <button type="button" data-quality="0">高</button>
+          <button type="button" data-quality="1">均衡</button>
+          <button type="button" data-quality="2">流畅</button>
+        </div>
+      </div>
+      <label class="settings-switch"><input id="settings-auto" type="checkbox"><span>自动调整画质</span></label>
+      <label class="settings-switch"><input id="settings-effects" type="checkbox"><span>光效与泛光</span></label>
+      <label class="settings-switch"><input id="settings-reflections" type="checkbox"><span>水面反射</span></label>
+      <label class="settings-switch"><input id="settings-rain" type="checkbox"><span>雨面涟漪</span></label>
+    </div>
+    <div class="settings-section">
+      <h3>声音</h3>
+      <label class="settings-volume"><span>总音量</span><output id="settings-volume-value">64%</output><input id="settings-volume" type="range" min="0" max="100" step="1"></label>
+      <label class="settings-switch"><input id="settings-muted" type="checkbox"><span>静音</span></label>
+    </div>
+    <footer><button id="settings-reset" type="button">{{RotateCcw}}<span>恢复默认</span></button></footer>
+  </section>
+</div>
 <aside id="game-help" hidden lang="zh-CN" aria-label="游戏说明">
   <div class="game-help-head"><strong>游戏说明</strong><div class="game-help-actions"><button id="game-help-toggle" type="button" aria-controls="game-help-body" aria-expanded="true">收起</button><button id="game-help-close" class="game-help-close" type="button" aria-label="关闭游戏说明">×</button></div></div>
   <div id="game-help-body">

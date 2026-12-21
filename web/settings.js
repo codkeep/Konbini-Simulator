@@ -1,0 +1,55 @@
+const settingsHud=(()=>{
+  const root=document.getElementById('pc-hud'),button=document.getElementById('settings-key');
+  const panel=document.getElementById('settings-panel'),scrim=document.getElementById('settings-scrim');
+  const close=document.getElementById('settings-close'),reset=document.getElementById('settings-reset');
+  const qualityButtons=[...document.querySelectorAll('#settings-quality [data-quality]')];
+  const auto=document.getElementById('settings-auto'),effects=document.getElementById('settings-effects');
+  const reflections=document.getElementById('settings-reflections'),rain=document.getElementById('settings-rain');
+  const volume=document.getElementById('settings-volume'),volumeValue=document.getElementById('settings-volume-value');
+  const muted=document.getElementById('settings-muted'),coarse=matchMedia('(pointer:coarse)');
+  const storageKey='tsukimi-online:settings';
+  const defaults={quality:0,auto:true,effects:true,reflections:true,rain:true,volume:.64,muted:false};
+  let state={...defaults},joined=false,open=false;
+  try{state={...state,...JSON.parse(localStorage.getItem(storageKey)||'{}')}}catch{}
+  function normalize(){
+    state.quality=clamp(Math.round(Number(state.quality)),0,2);
+    state.auto=!!state.auto;state.effects=!!state.effects;state.reflections=!!state.reflections;state.rain=!!state.rain;
+    state.volume=clamp(Number(state.volume),0,1);state.muted=!!state.muted;
+  }
+  function save(){try{localStorage.setItem(storageKey,JSON.stringify(state))}catch{}}
+  function apply(){
+    normalize();
+    graphicsSettings.setQuality(state.quality);graphicsSettings.setAuto(state.auto);
+    graphicsSettings.setEffects(state.effects);graphicsSettings.setReflections(state.reflections);graphicsSettings.setRainDetails(state.rain);
+    foley.setLevel(state.volume);foley.setMuted(state.muted);
+  }
+  function render(){
+    const available=joined&&!coarse.matches;
+    root.hidden=!available;
+    if(!available)open=false;
+    button.setAttribute('aria-expanded',String(open));
+    panel.hidden=!available||!open;scrim.hidden=!available||!open;
+    for(const option of qualityButtons)option.setAttribute('aria-pressed',String(Number(option.dataset.quality)===state.quality));
+    auto.checked=state.auto;effects.checked=state.effects;reflections.checked=state.reflections;rain.checked=state.rain;muted.checked=state.muted;
+    volume.value=String(Math.round(state.volume*100));volumeValue.textContent=`${volume.value}%`;
+  }
+  function suspendInput(){desktopLook.release();clearCommands();}
+  function openPanel(){if(!joined||coarse.matches)return;open=true;suspendInput();render();close.focus({preventScroll:true});}
+  function closePanel(){if(!open)return;open=false;render();button.focus({preventScroll:true});}
+  button.onclick=()=>open?closePanel():openPanel();close.onclick=closePanel;scrim.onclick=closePanel;
+  for(const option of qualityButtons)option.onclick=()=>{state.quality=Number(option.dataset.quality);state.auto=false;apply();save();render()};
+  auto.onchange=()=>{state.auto=auto.checked;apply();save();render()};
+  effects.onchange=()=>{state.effects=effects.checked;apply();save();render()};
+  reflections.onchange=()=>{state.reflections=reflections.checked;apply();save();render()};
+  rain.onchange=()=>{state.rain=rain.checked;apply();save();render()};
+  volume.oninput=()=>{state.volume=Number(volume.value)/100;foley.setLevel(state.volume);save();render()};
+  muted.onchange=()=>{state.muted=muted.checked;foley.setMuted(state.muted);save();render()};
+  reset.onclick=()=>{state={...defaults};apply();save();render()};
+  document.addEventListener('keydown',e=>{
+    if(!open)return;
+    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closePanel();}
+  },true);
+  coarse.addEventListener?.('change',render);
+  normalize();apply();render();
+  return {enter(){joined=true;render()},leave(){joined=false;open=false;render()},get opened(){return open}};
+})();

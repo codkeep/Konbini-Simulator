@@ -1,6 +1,6 @@
 // A small procedural foley library: resonant impacts, filtered noise and decaying partials.
 const foley=(()=>{
-  let ctx,bus,master,room,noiseSample,rainBed,rainEq,fan,hum,muted=false;
+  let ctx,bus,master,room,noiseSample,rainBed,rainEq,fan,hum,muted=false,level=.64;
   let listenerX=0,listenerZ=0,listenerY=0,yaw=0,tyres,tyreEq,driveTone,driveGain,drivePan;
   const lead=.012; // Queue the attack before the audio thread reaches it.
   function tap(source,target,gain){const g=ctx.createGain();g.gain.value=gain;source.connect(g);g.connect(target);return g;}
@@ -27,7 +27,7 @@ const foley=(()=>{
     try{
       ctx=new AudioContext({latencyHint:'balanced'});bus=ctx.createGain();master=ctx.createGain();
       const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-14;limiter.ratio.value=4;limiter.attack.value=.002;limiter.release.value=.18;
-      bus.connect(limiter);limiter.connect(master);master.connect(ctx.destination);master.gain.value=muted?0:.64;
+      bus.connect(limiter);limiter.connect(master);master.connect(ctx.destination);master.gain.value=muted?0:level;
       noiseSample=ctx.createBuffer(2,ctx.sampleRate*7,ctx.sampleRate);
       const ir=ctx.createBuffer(2,Math.floor(ctx.sampleRate*.39),ctx.sampleRate);
       for(let i=0;i<2;i++){
@@ -47,7 +47,7 @@ const foley=(()=>{
       ctx.resume().catch(()=>{});
     }catch(e){ctx=null;console.warn('Audio unavailable:',e.message);}
   }
-  function volume(){if(master)master.gain.setTargetAtTime(muted||document.hidden?0:.64,ctx.currentTime,.029);}
+  function volume(){if(master)master.gain.setTargetAtTime(muted||document.hidden?0:level,ctx.currentTime,.029);}
   document.addEventListener('visibilitychange',volume);
   function envelope(source,out,start,dur,amp,attack){
     const gain=tap(source,out,0).gain;
@@ -329,5 +329,5 @@ const foley=(()=>{
     const motor=inside?.72:.81/(1+Math.hypot(p.x+5.05,p.z-1.24)**2);
     fan.setTargetAtTime(.083*motor,t,.217);hum.setTargetAtTime(.0098*motor,t,.148);
   }
-  return {enable,update,play,get muted(){return muted},toggle(){muted=!muted;volume();}};
+  return {enable,update,play,get muted(){return muted},get level(){return level},setLevel(value){level=clamp(Number(value),0,1);volume();},setMuted(value){muted=!!value;volume();},toggle(){muted=!muted;volume();}};
 })();

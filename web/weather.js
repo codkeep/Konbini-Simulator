@@ -53,8 +53,8 @@ const shafts=pass(`varying vec2 st;uniform sampler2D glow;uniform vec4 sunFrame;
    gl_FragColor=vec4(rays,veil,0.,1.);
  }`,{glow:{value:glowB.texture},sunFrame,screen});
 shaftScene.add(shafts);
-const moonLight={value:0};
-const grade=pass(`varying vec2 st;uniform sampler2D feed,bloom,shafts,depth;uniform vec4 sunFrame;uniform vec2 screen;uniform float moonLight,summer,sunPower,twilight,lampsOn;
+const moonLight={value:0},postEffects={value:1},rainDetails={value:1},rainLayers=[];
+const grade=pass(`varying vec2 st;uniform sampler2D feed,bloom,shafts,depth;uniform vec4 sunFrame;uniform vec2 screen;uniform float moonLight,summer,sunPower,twilight,lampsOn,postEffects;
  void main(){
   vec4 scene=texture2D(feed,st);
   vec2 q=st-.5;q.x*=screen.x/screen.y;
@@ -65,7 +65,7 @@ const grade=pass(`varying vec2 st;uniform sampler2D feed,bloom,shafts,depth;unif
   bg-=.08*exp(-dot(q*vec2(1.67,12.)+vec2(0.,4.26),q*vec2(1.67,12.)+vec2(0.,4.26)));
   vec3 c=scene.rgb+bg*(1.-scene.a);
   c+=moonLight*vec3(.095,-.013,.012)*(.32+.68*scene.rgb);
-  vec3 halo=texture2D(bloom,st).rgb;
+  vec3 halo=texture2D(bloom,st).rgb*postEffects;
   c+=halo*mix(.074,.213,lampsOn)*(1.-summer);
   if(summer>.001){
     float lum=dot(c,vec3(.23,.68,.09));
@@ -81,7 +81,7 @@ const grade=pass(`varying vec2 st;uniform sampler2D feed,bloom,shafts,depth;unif
       float distanceToEye=sunFrame.w/max(.00001,1.-z);
       float volume=smoothstep(.45,10.,distanceToEye);
       float radiance=(.27*beam.x*volume+.118*beam.y)*sunFrame.z;
-      pale+=vec3(1.,.824,.589)*radiance*(1.-.59*light);
+      pale+=vec3(1.,.824,.589)*radiance*(1.-.59*light)*postEffects;
     }
     pale*=1.-.076*smoothstep(.25,1.,length(st-.5)*1.46);
     c=mix(c,pale,summer);
@@ -98,9 +98,10 @@ const grade=pass(`varying vec2 st;uniform sampler2D feed,bloom,shafts,depth;unif
   float n=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   c+=(n-.5)*.010;
   gl_FragColor=vec4(c,1.);
- }`,{feed:{value:buffer.texture},bloom:{value:glowB.texture},shafts:{value:sunMist.texture},depth:{value:buffer.depthTexture},sunFrame,screen,moonLight,summer,sunPower,twilight,lampsOn});
+ }`,{feed:{value:buffer.texture},bloom:{value:glowB.texture},shafts:{value:sunMist.texture},depth:{value:buffer.depthTexture},sunFrame,screen,moonLight,summer,sunPower,twilight,lampsOn,postEffects});
 const film=new T.Scene();film.add(grade);postScene.add(bloom);
 function lightBlur(){
+  if(postEffects.value<.5){sunFrame.value.z=0;return;}
   const u=bloom.material.uniforms;
   u.feed.value=buffer.texture;u.threshold.value=1;
   u.delta.value.set(1.14/glowA.width,0);renderer.setRenderTarget(glowA);renderer.render(postScene,screenCam);
@@ -176,6 +177,10 @@ function rainfield(ripples){
        gl_FragColor=vec4(tint,a*opacity);
       }`
   });
-  const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;weather.add(mesh);
+  const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;weather.add(mesh);rainLayers.push({mesh,ripples});
 }
 rainfield(false);rainfield(true);
+function setRainDetails(enabled){
+  rainDetails.value=Number(!!enabled);
+  for(const layer of rainLayers)if(layer.ripples)layer.mesh.visible=rainDetails.value>.5;
+}

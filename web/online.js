@@ -24,7 +24,7 @@ const netGame=(()=>{
   let socket=null,me=0,world=null,timeout,tip,receipt=0,lastInput=0,lastKeys=0,lastYaw=0,composing=false;
   let chatHistorySeq=0,chatHistoryTimer=0;
   let pendingReload=null,playerPoseTime=null;
-  const live=()=>!!world,blocked=()=>!world||!chat.hidden;
+  const live=()=>!!world,blocked=()=>!world||!chat.hidden||settingsHud.opened;
   const rand=a=>a[Math.floor(Math.random()*a.length)];
   function savedNickname(){
     try{
@@ -236,7 +236,7 @@ const netGame=(()=>{
   addEventListener('keydown',e=>{
     if(!world||e.isComposing||composing||e.keyCode===229)return;
     if(e.key==='Escape'&&!chat.hidden){e.preventDefault();closeChat();return;}
-    if(e.key!=='Enter'||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('#game-help, #game-help-reopen, #touch-hud'))return;
+    if(e.key!=='Enter'||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('#game-help, #game-help-reopen, #touch-hud, #pc-hud'))return;
     e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
     if(!chat.hidden){submit();return;}
     openChat();
@@ -306,7 +306,7 @@ const netGame=(()=>{
     world=w;receipt=now;dirty=true;showChatHistory(w.ChatHistory,!chat.hidden);
     if(first){
       sampleLink(now);
-      gameHelp.enter();clearTimeout(timeout);lobby.hidden=true;canvas.focus({preventScroll:true});
+      gameHelp.enter();settingsHud.enter();clearTimeout(timeout);lobby.hidden=true;canvas.focus({preventScroll:true});
       lastInput=lastKeys=0;ride.follow=true;
     }
     killBoard(w.Players,me);
@@ -406,7 +406,7 @@ const netGame=(()=>{
     clearTimeout(timeout);const old=socket;socket=null;old?.close();
     for(const [id,a]of actors)remove(id,a);
     killBoard([],0);
-    me=0;world=null;playerPoseTime=null;updateHorde(null);wounds.clear();gameHelp.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;clearChatHistory();lobby.hidden=false;
+    me=0;world=null;playerPoseTime=null;updateHorde(null);wounds.clear();gameHelp.leave();settingsHud.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;clearChatHistory();lobby.hidden=false;
     waiting(false);issue.textContent=msg;composing=false;
     Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,weapon:'',attack:0,hit:0,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
     p.downUntil=p.guardUntil=p.crouch=p.jumpY=p.landing=p.run=0;syncWeapons();drawProjectiles();

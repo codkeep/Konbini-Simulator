@@ -16,6 +16,7 @@ const online=true;
 const modules=['scene','print','ground','shop','street',...(online?['fleet']:[]),'garden','weather','actor','sound','play','ride','prompt',...(online?['infected','zombies','player-motion','online','touch']:[]),'viewer'];
 modules.splice(modules.indexOf('weather'),0,'district','armory','weapons','ordnance','city','road-coach','motors');
 modules.splice(modules.indexOf('online'),0,'suburbs','coast','breeze','commuter','railway','perf','scoreboard');
+modules.push('settings');
 const district=JSON.parse(text('district.json'));
 district.line=require('./railpath.cjs')(district);
 fs.writeFileSync('line.json',JSON.stringify(district.line)+'\n');

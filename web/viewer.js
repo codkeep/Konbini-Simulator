@@ -106,9 +106,10 @@ function fit(){
 }
 // Keep the projection paired with its texture between water updates. Refresh
 // immediately on a camera cut or zoom, even inside the reflection budget.
-let reflectedAt=-Infinity,reflectedFov=0;
+let reflectedAt=-Infinity,reflectedFov=0,reflectionsEnabled=true;
 const reflectedFrom=v(),reflectedRotation=new T.Quaternion(),reflectionIntervals=[31,46,62];
 function updateMirror(now){
+  if(!reflectionsEnabled){reflectedAt=now;return false;}
   if(now-reflectedAt<reflectionIntervals[qualityStep]&&cam.position.distanceToSquared(reflectedFrom)<.16&&
     abs(cam.quaternion.dot(reflectedRotation))>.9998&&abs(reflectedFov-cam.fov)<.7&&
     abs(mirrorCam.projectionMatrix.elements[8]+cam.projectionMatrix.elements[8])<.015&&
@@ -125,9 +126,9 @@ function updateMirror(now){
 // Only step down after sustained pressure. A longer recovery window avoids
 // repeatedly reallocating GPU buffers when FPS hovers near the threshold.
 const renderScales=[1,.88,.76];
-let qualityStep=0,slowWindows=0,fastWindows=0;
+let qualityStep=0,slowWindows=0,fastWindows=0,autoQuality=true;
 function adaptResolution(fps){
-  if(fps===undefined)return;
+  if(fps===undefined||!autoQuality)return;
   slowWindows=fps<42?slowWindows+1:0;
   fastWindows=fps>55?fastWindows+1:0;
   if(slowWindows>=4&&qualityStep<renderScales.length-1)qualityStep++;
@@ -146,6 +147,23 @@ function resize(){
   sunMist.setSize(glowA.width,glowA.height);
   reflectedAt=-Infinity;slowWindows=fastWindows=0;dirty=true;
 }
+function setQualityLevel(value){
+  const next=clamp(Math.round(Number(value)),0,renderScales.length-1);
+  if(next===qualityStep){slowWindows=fastWindows=0;dirty=true;return;}
+  qualityStep=next;resize();
+}
+const graphicsSettings={
+  get quality(){return qualityStep},
+  get auto(){return autoQuality},
+  setQuality(value){setQualityLevel(value)},
+  setAuto(value){autoQuality=!!value;slowWindows=fastWindows=0},
+  get effects(){return postEffects.value>.5},
+  setEffects(value){postEffects.value=Number(!!value);dirty=true},
+  get reflections(){return reflectionsEnabled},
+  setReflections(value){reflectionsEnabled=!!value;reflectionLevel.value=Number(reflectionsEnabled);reflectedAt=-Infinity;dirty=true},
+  get rainDetails(){return rainDetails.value>.5},
+  setRainDetails(value){setRainDetails(value);dirty=true}
+};
 function zoom(s,x,y){
   neighborhood.cancel();
   if(isFirstPerson())return;

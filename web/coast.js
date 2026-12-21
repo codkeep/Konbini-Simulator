@@ -1,5 +1,5 @@
 const seaside=(()=>{
-  const waterLevel=-.62,shore=district.coast;
+  const waterLevel=-.62,shore=district.coast,reflectionLevel={value:1};
   const previousSeed=seed;
   seed=84213;
 
@@ -175,7 +175,7 @@ const seaside=(()=>{
   const bend=left.lerp(right,.5).sub(center).dot(across)/(38*38);
   // The sea is in the ground pass, never in its own reflection target.
   const sea=new T.Mesh(plane,new T.ShaderMaterial({
-    uniforms:{grain:{value:noise},time:movie,ref:{value:reflectRT.texture},texMat:mirrorProj,
+    uniforms:{grain:{value:noise},time:movie,ref:{value:reflectRT.texture},texMat:mirrorProj,reflectionLevel,
       span:{value:new T.Vector4(center.x,center.y,axis.x,axis.y)},bend:{value:bend},
       ...daylightUniforms,moonLight,edges:{value:edges},extent:{value:half}},
     vertexShader:`varying vec3 wp;varying vec4 clipCoord;uniform mat4 texMat;
@@ -184,7 +184,7 @@ const seaside=(()=>{
         gl_Position=projectionMatrix*viewMatrix*world;
       }`,
     fragmentShader:`varying vec4 clipCoord;varying vec3 wp;
-      uniform sampler2D grain,ref;uniform float time,extent,bend,moonLight;uniform vec4 span;
+      uniform sampler2D grain,ref;uniform float time,extent,bend,moonLight,reflectionLevel;uniform vec4 span;
       ${daylightShader}
       uniform vec4 edges[${edges.length}];
       vec3 brush(vec2 p){return texture2D(grain,p/512.).rgb-.5;}
@@ -231,6 +231,7 @@ const seaside=(()=>{
         float fresnel=pow(1.-clamp(-view.y,0.,1.),3.);
         float nearBay=(1.-outer)*smoothstep(0.,3.6,d);
         float refl=(.105+.18*fresnel+.36*nearBay)*smoothstep(-.24,1.3,d);
+        refl*=reflectionLevel;
         vec3 water=mix(depth,reflection,refl);
         vec2 sight=view.xz/max(.001,length(view.xz));
         float bearing=dot(sight,normalize(sunlight.xz));
