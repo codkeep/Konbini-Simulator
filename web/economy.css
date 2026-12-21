@@ -1,0 +1,32 @@
+#counter,#wallet{box-sizing:border-box;color:#f4fbef;font:14px/1.5 'Microsoft YaHei UI','PingFang SC',sans-serif;background:#102f41f5;border:1px solid #8ee7d287;border-radius:8px;box-shadow:0 8px 30px #03172955}
+#wallet:not([hidden]){position:fixed;z-index:3;top:calc(env(safe-area-inset-top) + 62px);left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:5px 12px;cursor:pointer;max-width:calc(100vw - 160px);white-space:nowrap;touch-action:manipulation}
+#wallet b,#wallet svg:first-child,#counter header span,#counter .reward{color:#ffda7a}
+#wallet span{overflow:hidden;text-overflow:ellipsis;font-size:13px}
+#wallet svg:last-child{color:#76ecd5}
+#wallet svg,#counter header span svg{width:17px;flex-shrink:0}
+#counter{position:fixed;margin:auto;width:min(445px,100vw - 26px);max-height:min(660px,100dvh - 36px);overflow:hidden;border-top:4px solid #3bd8bc}
+#counter[open]{display:flex;flex-direction:column}
+#counter::backdrop{background:#03142368}
+#counter header,#counter header span,#counter .stock-row,#counter button{display:flex;align-items:center;gap:8px}
+#counter header{padding:8px 10px 8px 18px;border-bottom:1px solid #88e7d336;justify-content:space-between}
+#counter h2{font-size:19px;margin-right:auto}
+#counter h3{font-size:14px;color:#9ce8dc;padding:12px 0 5px}
+#counter p{margin:7px 0 12px;line-height:1.8;color:#d7edea}
+#counter button{font:inherit;font-weight:600;justify-content:center;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer;touch-action:manipulation;border:1px solid #78dacc65;border-radius:5px;background:#235668;color:#dcfff6}
+#counter button:hover:enabled{filter:brightness(1.18)}
+#counter button:disabled{opacity:.59;cursor:default}
+#counter header button{background:transparent;padding:0;border:0}
+#counter button.primary{background:#ffd373;color:#142e44;border:0}
+#counter .sell{color:#ffbfa5;border-color:#ffa79988;background:#542f39}
+#counter :focus-visible,#wallet:focus-visible{outline:2px solid #fff3ac;outline-offset:1px}
+#stock{padding:4px 18px 14px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;min-height:0}
+#counter .stock-row{padding:9px 0;justify-content:space-between;border-bottom:1px solid #9de9ed24;flex-wrap:wrap}
+#counter .stock-row:last-child{border-bottom:0}
+#counter .stock-row div{min-width:100px;flex:1}
+#counter small{display:block;color:#b1d3d2;font-size:12px}
+#counter footer{background:#0a2334;padding:11px 18px;color:#94e5d8;font-size:13px}
+#counter footer.error{color:#ffb494}
+@media(max-width:680px){#wallet:not([hidden]){top:calc(env(safe-area-inset-top) + 103px);max-width:calc(100vw - 48px);font-size:12px}#wallet span{font-size:12px}}
+@media(max-width:560px){.touch #wallet:not([hidden]){top:calc(var(--top) + 121px);min-height:38px}}
+@media(max-height:510px){#counter{max-height:calc(100dvh - 14px)}#counter header,#counter footer{padding-block:4px}}
+@media(max-height:510px) and (min-width:681px){.touch #wallet:not([hidden]){top:calc(var(--top) + 52px);min-height:35px;max-width:calc(100vw - 330px)}}

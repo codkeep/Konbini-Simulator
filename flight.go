@@ -64,7 +64,8 @@ func (w *world) playerInAir(p *player) bool {
 func (w *world) roofContact(q *point, deck int, padding float64) bool {
 	d := rooftops[deck-1]
 	hit := false
-	for i, s := range district.Fleet {
+	for i := 0; i <= len(w.Fleet); i++ {
+		s := w.at(i).spec()
 		if s.Rotor == 0 {
 			continue
 		}
@@ -169,9 +170,10 @@ func (w *world) skyClear(c *shuttle, x, z, h float64) bool {
 			}
 		}
 	}
-	for i, otherSpec := range district.Fleet {
+	for i := 0; i <= len(w.Fleet); i++ {
+		otherSpec := w.at(i).spec()
 		other := w.at(i)
-		if other.index == c.index || math.Abs(other.Alt-h) > 3 {
+		if other.index == c.index && other.Proprietor == c.Proprietor || math.Abs(other.Alt-h) > 3 {
 			continue
 		}
 		if otherSpec.Rotor > 0 {
@@ -271,7 +273,7 @@ func (w *world) recoverAircraft(c *shuttle) {
 			a := float64(j) * math.Pi / 6
 			x, z := s.X+float64(ring)*4*math.Sin(a), s.Z+float64(ring)*4*math.Cos(a)
 			if w.skyClear(c, x, z, 0) {
-				*c = shuttle{X: x, Z: z, index: c.index}
+				*c = shuttle{X: x, Z: z, index: c.index, Proprietor: c.Proprietor, Variant: c.Variant}
 				return
 			}
 		}

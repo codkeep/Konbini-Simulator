@@ -15,6 +15,11 @@ func (w *world) scatterWeapons() {
 	w.Weapons = make([]groundWeapon, 0, total)
 	w.weaponsDirty = true
 	place := func(q point, spacing float64) bool {
+		for _, bay := range district.DeliveryBays {
+			if math.Hypot(q.x-bay[0], q.z-bay[1]) < 4.8 {
+				return false
+			}
+		}
 		if !clearStreet(q, .6) || w.vehicleContact(&q, .6, nil, false) {
 			return false
 		}
@@ -80,11 +85,22 @@ func (w *world) ownedWeapon(p *player) *groundWeapon {
 			return &w.Weapons[i]
 		}
 	}
+	if p.Inventory != nil && p.Inventory.ActiveWeapon == p.Weapon {
+		for i := range district.Weapons {
+			if spec := &district.Weapons[i]; spec.ID == p.Weapon {
+				return &groundWeapon{ID: p.Weapon, spec: spec, Owner: p.ID}
+			}
+		}
+	}
 	return nil
 }
 
 func (w *world) releaseWeapon(p *player) *groundWeapon {
 	p.swing, p.Attack, p.aim = nil, 0, nil
+	if p.Inventory != nil && p.Inventory.ActiveWeapon != "" {
+		p.Weapon, p.Inventory.ActiveWeapon = "", ""
+		return nil
+	}
 	weapon := w.ownedWeapon(p)
 	if weapon != nil {
 		weapon.Owner = 0
@@ -155,6 +171,10 @@ func (w *world) dropWeapon(p *player) string {
 	if p.swing != nil {
 		return "攻击结束后才能丢下武器"
 	}
+	if p.Inventory != nil && p.Inventory.ActiveWeapon != "" {
+		w.releaseWeapon(p)
+		return ""
+	}
 	weapon := w.ownedWeapon(p)
 	if weapon == nil {
 		w.releaseWeapon(p)
@@ -192,6 +212,7 @@ func (w *world) takeWeapon(p *player, index int) string {
 	weapon.Owner = p.ID
 	w.weaponsDirty = true
 	p.Weapon = weapon.ID
+	advanceTask(p, "collect")
 	if weapon.X != p.X || weapon.Z != p.Z {
 		p.facing = math.Atan2(weapon.X-p.X, weapon.Z-p.Z)
 	}
@@ -239,38 +260,36 @@ func (w *world) attackCommand(p *player, m command) string {
 	if !w.canFight(p) {
 		return "驾驶位不能使用武器"
 	}
-	for i := range w.Weapons {
-		if w.Weapons[i].Owner != p.ID || w.Weapons[i].ID != p.Weapon {
-			continue
-		}
-		spec := w.Weapons[i].spec
-		if aim != nil && (firstPerson || spec.Speed > 0 || w.car(p.ID) != nil) {
-			if math.IsNaN(*aim) || math.Abs(*aim) > math.Pi {
-				return ""
-			}
-			p.facing = *aim
-		} else {
-			p.facing = p.Angle
-			if x, z := p.direction(); x != 0 || z != 0 {
-				p.facing = math.Atan2(x, z)
-			}
-			if spec.Speed > 0 {
-				p.facing = w.aimBubble(p, spec.Reach)
-			}
-		}
-		p.swing, p.struck = spec, false
-		p.Attack = w.Tick + 1
-		p.attackAfter = w.Tick + spec.Cooldown
-		p.GuardUntil, p.Reach = 0, 0
-		p.healAt = w.Tick + 600
-		p.Angle = p.facing
-		if spec.Speed > 0 {
-			w.queueShot(p, spec, p.Attack+spec.Windup, pitch, m.Sight)
-		}
-		return ""
+	weapon := w.ownedWeapon(p)
+	if weapon == nil || weapon.spec == nil {
+		w.releaseWeapon(p)
+		return "请先拾取武器"
 	}
-	w.releaseWeapon(p)
-	return "请先拾取武器"
+	spec := weapon.spec
+	if aim != nil && (firstPerson || spec.Speed > 0 || w.car(p.ID) != nil) {
+		if math.IsNaN(*aim) || math.Abs(*aim) > math.Pi {
+			return ""
+		}
+		p.facing = *aim
+	} else {
+		p.facing = p.Angle
+		if x, z := p.direction(); x != 0 || z != 0 {
+			p.facing = math.Atan2(x, z)
+		}
+		if spec.Speed > 0 {
+			p.facing = w.aimBubble(p, spec.Reach)
+		}
+	}
+	p.swing, p.struck = spec, false
+	p.Attack = w.Tick + 1
+	p.attackAfter = w.Tick + spec.Cooldown
+	p.GuardUntil, p.Reach = 0, 0
+	p.healAt = w.Tick + 600
+	p.Angle = p.facing
+	if spec.Speed > 0 {
+		w.queueShot(p, spec, p.Attack+spec.Windup, pitch, m.Sight)
+	}
+	return ""
 }
 
 type weaponContact struct {
@@ -440,7 +459,8 @@ func (w *world) shieldedFor(p, q point, deck int, shooter *player) bool {
 	if shooter != nil {
 		carrier = w.car(shooter.ID)
 	}
-	for i, s := range district.Fleet {
+	for i := 0; i <= len(w.Fleet); i++ {
+		s := w.at(i).spec()
 		c := w.at(i)
 		if c == carrier {
 			continue

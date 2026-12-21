@@ -15,7 +15,7 @@ const imports = {
 const online=true;
 const modules=['scene','print','ground','shop','street',...(online?['fleet']:[]),'garden','weather','actor','sound','play','ride','prompt',...(online?['infected','zombies','player-motion','online','touch']:[]),'viewer'];
 modules.splice(modules.indexOf('weather'),0,'district','armory','weapons','ordnance','city','road-coach','motors');
-modules.splice(modules.indexOf('online'),0,'suburbs','coast','breeze','commuter','railway','perf','scoreboard');
+modules.splice(modules.indexOf('online'),0,'suburbs','coast','breeze','commuter','railway','perf','scoreboard','economy');
 modules.push('settings');
 const district=JSON.parse(text('district.json'));
 district.line=require('./railpath.cjs')(district);
@@ -30,7 +30,7 @@ let lobby='',loading=text('loading.html');
 if(online){
   const dir=path.resolve('node_modules/lucide');
   const icons=require(dir);
-  const lobbySource=(text('lobby.html')+text('touch.html')).replaceAll('__GAME_VERSION__',gameVersion);
+  const lobbySource=(text('lobby.html')+text('touch.html')+text('economy.html')).replaceAll('__GAME_VERSION__',gameVersion);
   const withIcons=source=>source.replace(/\{\{(\w+)\}\}/g,(_,key)=>`<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icons[key].map(([tag,props])=>`<${tag} ${Object.entries(props).map(([k,v])=>`${k}="${v}"`).join(' ')}/>`).join('')}</svg>`);
   lobby=withIcons(lobbySource);
   loading=withIcons(loading);
@@ -43,7 +43,7 @@ const html = `<!doctype html>
 ${text('loading.css')}</style></head><body>
 ${loading}
 <script>${text('loading.js')}</script>
-<style>${text('prompt.css')}${online?text('lobby.css')+text('touch.css')+text('moon.css'):''}</style>
+<style>${text('prompt.css')}${online?text('lobby.css')+text('touch.css')+text('moon.css')+text('economy.css'):''}</style>
 <!-- ${text(three+'LICENSE')} -->
 <script type="importmap">${JSON.stringify({imports})}</script>
 <canvas tabindex="0" aria-label="雨の夜、街角の月見マート"></canvas>

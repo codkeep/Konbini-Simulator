@@ -1,4 +1,22 @@
 const deckLevels=district.helipads.map(([x,z])=>district.blocks.find(([bx,bz])=>bx===x&&bz===z)[4]+.125);
+// Reuse baked geometry and materials, but remap every animated joint to this instance.
+function cloneVehicle(source){
+  const nodes=new Map();
+  for(const root of [source.body||source.cycleFrame,source.shade]){
+    if(!root)continue;
+    const clone=root.clone(true),order=[];
+    root.traverse(node=>order.push(node));
+    let i=0;clone.traverse(node=>nodes.set(order[i++],node));
+    island.add(clone);
+  }
+  function copy(value){
+    if(nodes.has(value))return nodes.get(value);
+    if(Array.isArray(value))return value.map(copy);
+    if(value?.constructor===Object)return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,copy(v)]));
+    return value;
+  }
+  return copy(source);
+}
 const motorPool=(()=>{
   Object.assign(tour,{index:0,spec:district.fleet[0],alt:0,ground:0});
   const finishes={
@@ -156,7 +174,7 @@ const motorPool=(()=>{
     }
     const k=1-Math.exp(-dt*36);
     m.pitch=(m.pitch||0)*(1-k)+pitch*k;m.bank=(m.bank||0)*(1-k)+bank*k;
-    if(m===tour){positionCart();return;}
+    if(m.spec.model==='tour'){positionCart(m);return;}
     const {body,x,z,alt,heading,steer,spin,shade}=m;
     body.position.set(x,alt,z);
     body.rotation.set(m.airborne?m.speed*.005:m.pitch,heading,m.airborne?-steer*.1:m.bank,'YXZ');

@@ -10,7 +10,7 @@ type prop struct{ X, Z, Angle float64 }
 type simulation struct {
 	space       b2.B2World
 	cars, props []*b2.B2Body
-	bikes       [4]*b2.B2Body
+	bikes       []*b2.B2Body
 	rail        [railCars]*b2.B2Body
 	feet        map[*player]*b2.B2Body
 	units       []unitBody
@@ -65,6 +65,19 @@ func (s *simulation) PostSolve(c b2.B2ContactInterface, i *b2.B2ContactImpulse) 
 	s.room.sound("impact", m.Points[0].X, m.Points[0].Y)
 	s.soundAfter = s.room.Tick + 12
 }
+func (s *simulation) addCar(c *shuttle) {
+	m := c.spec()
+	density := 1.6
+	if m.Rotor > 0 {
+		density = -1
+	} else if len(m.Seats) >= 6 {
+		density = 1.88
+	}
+	s.cars = append(s.cars, s.body(box{c.X, c.Z, m.W, m.D, c.Angle}, density))
+}
+func (s *simulation) addBike(b bicycle) {
+	s.bikes = append(s.bikes, s.body(box{b.X, b.Z, .39, 1.85, b.Angle}, -1))
+}
 func (w *world) initPhysics() {
 	s := &simulation{space: b2.MakeB2World(vec(0, 0)), feet: make(map[*player]*b2.B2Body), room: w}
 	w.physics = s
@@ -85,19 +98,11 @@ func (w *world) initPhysics() {
 		s.body(box{sign * (h + .5), 0, 1, 2 * h, 0}, 0)
 		s.body(box{0, sign * (h + .5), 2 * h, 1, 0}, 0)
 	}
-	for i, m := range district.Fleet {
-		density := 1.6
-		if m.Rotor > 0 {
-			density = -1
-		} else if len(m.Seats) >= 6 {
-			// Long multi-seat bodies should carry more momentum through contact.
-			density = 1.88
-		}
-		s.cars = append(s.cars, s.body(box{m.X, m.Z, m.W, m.D, 0}, density))
-		w.at(i).index = i
+	for i := 0; i <= len(w.Fleet); i++ {
+		s.addCar(w.at(i))
 	}
-	for i, b := range w.Bikes {
-		s.bikes[i] = s.body(box{b.X, b.Z, .39, 1.85, b.Angle}, -1)
+	for _, b := range w.Bikes {
+		s.addBike(b)
 	}
 	for i, c := range w.Rail.Cars {
 		s.rail[i] = s.body(box{c.X, c.Z, c.spec().W, c.spec().D, c.Angle}, -1)

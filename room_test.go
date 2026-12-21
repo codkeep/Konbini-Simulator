@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -179,7 +180,12 @@ func TestChatTimestampUsesUnixMilliseconds(t *testing.T) {
 func TestGameEndpoint(t *testing.T) {
 	origin := strings.TrimSuffix(os.Getenv("TSUKIMI_TEST_URL"), "/")
 	if origin == "" {
-		h := newHub()
+		store, err := openProfileStore(t.TempDir() + "/game.db")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { store.db.Close() })
+		h := newHub(store)
 		server := httptest.NewServer(h.handler())
 		defer server.Close()
 		origin = server.URL
@@ -205,6 +211,23 @@ func TestGameEndpoint(t *testing.T) {
 			}
 		}()
 	}
+	// A failed join must deliver its error before the writer closes the socket.
+	unauth, _, err := websocket.DefaultDialer.Dial("ws"+origin[4:]+"/ws", http.Header{"Origin": {origin}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unauth.Close()
+	unauth.SetReadDeadline(time.Now().Add(12 * time.Second))
+	if err := unauth.WriteJSON(command{Type: "join", Name: "visitor"}); err != nil {
+		t.Fatal(err)
+	}
+	var rejection struct {
+		Error string
+		You   int
+	}
+	if err := unauth.ReadJSON(&rejection); err != nil || rejection.Error == "" || rejection.You != 0 {
+		t.Fatal("anonymous join", err, rejection)
+	}
 	connect := func(name string) *websocket.Conn {
 		dial := websocket.Dialer{HandshakeTimeout: 12 * time.Second, Proxy: http.ProxyFromEnvironment}
 		c, res, err := dial.Dial("ws"+origin[4:]+"/ws", http.Header{"Origin": {origin}})
@@ -216,7 +239,7 @@ func TestGameEndpoint(t *testing.T) {
 		}
 		t.Cleanup(func() { c.Close() })
 		c.SetReadDeadline(time.Now().Add(16 * time.Second))
-		if err := c.WriteJSON(command{Type: "join", Name: name}); err != nil {
+		if err := c.WriteJSON(command{Type: "join", Name: name, Username: fmt.Sprintf("test%d", time.Now().UnixNano()), Password: "test-pass-123", Register: true}); err != nil {
 			t.Fatal(err)
 		}
 		var msg struct {

@@ -6,6 +6,8 @@ services:
     ports:
       - "${BIND_IP:-0.0.0.0}:${GAME_PORT:-18276}:8080"
     read_only: true
+    volumes:
+      - saves:/data
     user: "65532:65532"
     cap_drop: [ALL]
     security_opt:
@@ -17,3 +19,5 @@ services:
       options:
         max-size: 5m
         max-file: "2"
+volumes:
+  saves:

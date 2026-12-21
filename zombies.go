@@ -649,6 +649,9 @@ func (w *world) hurtZombie(z *zombie, dir float64, spec *weaponSpec, owner int) 
 
 func (w *world) killZombie(z *zombie, owner int) {
 	w.awardKill(owner)
+	if p := w.playerByID(owner); p != nil {
+		advanceTask(p, "kill")
+	}
 	z.HP = 0
 	z.deadUntil = w.Tick + 90
 	w.Sounds = append(w.Sounds, sound{Kind: "zombie-death", Voice: z.Kind, X: z.X, Z: z.Z, Y: 1.2})

@@ -99,7 +99,7 @@ function rideStep(dt){
 
 function positionBike(dt,active=p.riding,model=bikeTarget,b=ride){
   const {x,z,cycleFrame,handlebars,frontHub,wheels,crank,pedals,stand,bikeLight}=model,fx=sin(b.heading),fz=cos(b.heading);
-  cycleBeam.value[model.index].set(x,z,active?fx:0,active?fz:0);
+  if(!model.proprietor)cycleBeam.value[model.index].set(x,z,active?fx:0,active?fz:0);
   bikeLight.visible=active;
   const front=floorAt(x+fx*.577,z+fz*.577,model.deck),back=floorAt(x-fx*.577,z-fz*.577,model.deck);
   const k=1-Math.exp(-dt*30);
@@ -114,11 +114,12 @@ function positionBike(dt,active=p.riding,model=bikeTarget,b=ride){
 }
 for(const model of bikes)positionBike(1,false,model,model);
 
-function positionCart(){
-  const {body,tyres,seats,heading,x,z,wheel,spin,steer,headlamps}=tour;
-  body.position.set(x,tour.ground,z);body.rotation.set(tour.pitch||0,heading,tour.bank||0,'YXZ');headlamps.visible=!!seats[0];
+function positionCart(model=tour){
+  const {body,tyres,seats,heading,x,z,wheel,spin,steer,headlamps}=model;
+  body.position.set(x,model.ground,z);body.rotation.set(model.pitch||0,heading,model.bank||0,'YXZ');headlamps.visible=!!seats[0];
   for(const {hub,t,front} of tyres){if(front)hub.rotation.y=steer*.42;t.rotation.x=spin;}
   wheel.rotation.z=-steer*1.115;
+  if(model.proprietor)return;
   const s=sin(heading),c=cos(heading);
   for(let i=0;i<2;i++){
     const u=i?.462:-.462;

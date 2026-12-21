@@ -11,6 +11,8 @@
 #count{font-size:12px;font-weight:400;color:#bcdee0}
 .name-row{display:flex;gap:9px}
 #join input,#chat input{box-sizing:border-box;min-width:0;flex:1;font:inherit;font-size:16px;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;outline:0;touch-action:manipulation}
+#join .account-input{display:block;width:100%;height:42px;margin:0 0 10px;padding:0 12px;border-radius:5px;border:2px solid transparent;background:#f3fbf6;color:#13384a;caret-color:#007f78}
+#join .account-input:focus{border-color:#5ae0cf}
 #nick{border-radius:5px;padding:0 13px;background:#f3fbf6;color:#13384a;border:2px solid transparent;caret-color:#007f78}
 #nick:focus{border-color:#5ae0cf}
 #join button,#chat button{display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;height:46px;min-width:46px;font:inherit;font-weight:bold;border:0;border-radius:5px;touch-action:manipulation;transition:filter .14s,transform .14s}
@@ -22,6 +24,8 @@
 #roll svg{width:24px;height:24px}
 #issue{font-size:13px;color:#ffccae;line-height:21px;min-height:21px}
 #join #enter{width:100%;background:#ffcf66;color:#17334a;box-shadow:inset 0 1px #fff0ad,0 3px #b47637;font-size:16px}
+.login-actions{display:grid;grid-template-columns:1.4fr 1fr;gap:10px}
+#join #register{background:#215669;color:#d7fff4;border:1px solid #629caa}
 #chat:not([hidden]){z-index:4;display:flex;width:min(460px,100vw - 24px);bottom:max(5.6vh,15px + env(safe-area-inset-bottom));align-items:center;padding:7px 8px 7px 16px;gap:12px;left:50%;transform:translateX(-50%);color:#97f5de}
 #chat input{border:0;background:transparent;color:#fffef1;height:42px}
 #chat input::placeholder{color:#b9ced2}
@@ -89,6 +93,12 @@
   #join{left:0;margin-bottom:max(4vh,14px + env(safe-area-inset-bottom));padding:20px 20px 21px}
   #join header{margin:0 0 12px}#join h1{font-size:20px}#join img{width:41px;height:41px}
 }
-@media(max-height:510px){#join{left:15%;width:min(310px,68vw);padding:18px}#join header{margin:0 0 10px}#join h1{font-size:18px}#join img{width:40px;height:40px}#issue{font-size:12px}}
+@media(max-height:510px){#lobby{align-items:start;padding:10px 0}#join{left:15%;width:min(310px,68vw);padding:18px}#join header{margin:0 0 10px}#join h1{font-size:18px}#join img{width:40px;height:40px}#issue{font-size:12px}}
 @media(max-width:500px) and (max-height:510px){#join{left:0;width:calc(100vw - 24px);margin:8px 0}}
 .city-overview :is(#game-help,#game-help-reopen){display:none}
+@media(min-width:560px) and (max-height:440px){
+  #join{left:0;width:min(580px,100vw - 36px);display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;align-items:center}
+  #join header,#issue{grid-column:1/-1;margin:0}#join label,#join input.account-input{margin:0}
+  #join label[for=password]{grid-column:2;grid-row:2}#join label[for=nick]{grid-column:1}
+  #join .name-row{grid-column:1;grid-row:5}#join #issue{grid-row:6}#join .login-actions{grid-row:5;grid-column:2}
+}

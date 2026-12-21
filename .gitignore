@@ -3,6 +3,7 @@
 /Multiplayer.png
 *.exe
 *.exe~
+*.db
 *.log
 *.tar
 *.tar.gz

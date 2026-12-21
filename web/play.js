@@ -17,6 +17,8 @@ for(const [x,z,w,d,a]of [
   [-.435,-5.787,2.112,.627],[-4.80,-6.193,.739,.526,.05],[2.836,-5.908,.739,.526,-.176],
   [1.547,-5.792,1.408,.599],[-4.31,-5.741,1.442,.604]
 ])obstacle(x,z,w,d,a);
+for(const [x,z,w,d,,kind] of district.blocks)if(kind>=10)obstacle(x,z,w,d);
+post(npcX,npcZ,.24);
 for(const r of racks)obstacle(r.x,r.z,r.width,.442,r.rot);
 for(const args of [[-6.281,1.044,.323],[-6.636,.376,.21],[2.782,1.093,.373],[2.981,.421,.255],[3.827,2.066,.19],[3.846,-2.028,.098],
   [3.92,-3.73,.118],[3.72,-4.893,.171],[-6.482,-5.855,.173],[3.14,-4.121,.179],[-5.45,2.488,.179]])post(...args);
@@ -43,6 +45,7 @@ function canUseWeapon(s){
   return !s.riding||!!s.rail||!!(s.vehicle?.spec&&Number.isInteger(s.seat)&&s.seat>0&&s.seat<s.vehicle.spec.seats.length);
 }
 const bikeTarget=bikes[0];
+const facilitySpots=district.facilities;
 const targets=[
   ...Object.entries(district.targets).map(([id,[x,z,reach]])=>({id,x,z,reach})),
   {id:'door',x:entryX,z:entryZ,reach:1.52},
@@ -51,6 +54,7 @@ const targets=[
   ...bikes,...motorPool.all,...weaponModels,
   {id:'bin',x:-3.886,z:1.021,reach:.939},
   {id:'till',x:-1.453,z:-2.711,reach:1.161,inside:true},
+  ...Object.entries(facilitySpots).map(([id,[x,z,reach]])=>({id,x,z,reach,inside:id==='taskNpc'})),
   ...racks.map(s=>({id:'rack',x:s.x,z:s.z,reach:.983,inside:true,rack:s}))
 ];
 function insideShop(x,z){return x> -5.67&&x<2.47&&z<entryZ&&z> -5.231;}
@@ -61,6 +65,7 @@ function proximity(){
   let winner=null,score=Infinity;
   const facingX=sin(p.angle),facingZ=cos(p.angle);
   for(const it of targets){
+    if(it.reserved||it.id==='taskNpc'&&(p.z< -2.5||p.basket))continue;
     if(it.id!=='door'&&!!it.inside!==p.inside)continue;
     if(it.id==='weapon'){
       if(!it.root.visible||it.deck!==(p.deck||0))continue;
@@ -84,6 +89,7 @@ function proximity(){
     let rank=d-.168*look;
     if(it.id==='door'&&abs(p.x-entryX)<.767)rank-=.43;
     if(it.id==='till'&&abs(p.x-it.x)<.677)rank-=.335;
+    if(it.id==='taskNpc'&&abs(p.x-it.x)<.77)rank-=.86;
     if(it.owner||it.seats?.every(Boolean))rank+=.32;
     if(rank<score){score=rank;winner=it.id==='bike'||it.id==='cart'||it.id==='weapon'?it:{id:it.id,x,z,rack:it.rack};}
   }

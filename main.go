@@ -23,18 +23,20 @@ var page []byte
 var version = "dev"
 
 type guest struct {
-	conn *websocket.Conn
-	out  chan []byte
-	p    *player
+	conn  *websocket.Conn
+	out   chan []byte
+	p     *player
+	saved []byte
 }
 type hub struct {
 	sync.Mutex
 	w       *world
 	clients map[*guest]bool
+	store   *profileStore
 }
 
-func newHub() *hub {
-	return &hub{w: fresh(), clients: make(map[*guest]bool)}
+func newHub(store *profileStore) *hub {
+	return &hub{w: fresh(), clients: make(map[*guest]bool), store: store}
 }
 func (g *guest) send(data []byte) {
 	select {
@@ -74,6 +76,15 @@ func (h *hub) tick() {
 		if len(h.clients) > 0 {
 			w.step()
 			w.step()
+			if w.Tick%100 == 0 {
+				for g := range h.clients {
+					if changed, err := h.save(g); err != nil {
+						g.fail("自动存档失败，将在下次重试")
+					} else if changed {
+						g.profile("", false)
+					}
+				}
+			}
 			if w.Tick%4 == 0 {
 				// The reliable socket only needs the ground inventory on join or change.
 				frame := struct {
@@ -100,6 +111,7 @@ func (h *hub) remove(g *guest) {
 	h.Lock()
 	defer h.Unlock()
 	if g.p != nil {
+		h.save(g)
 		delete(h.clients, g)
 		h.w.leave(g.p)
 		if len(h.clients) == 0 {
@@ -108,28 +120,92 @@ func (h *hub) remove(g *guest) {
 	}
 	close(g.out)
 }
+func (g *guest) fail(notice string) {
+	data, _ := json.Marshal(map[string]string{"Error": notice})
+	g.send(data)
+}
+func (g *guest) profile(open string, joining bool) {
+	msg := map[string]any{"Inventory": g.p.Inventory, "ActiveVehicle": g.p.activeVehicle, "OpenFacility": open}
+	if joining {
+		msg["You"] = g.p.ID
+		msg["Catalog"] = catalog()
+	}
+	data, _ := json.Marshal(msg)
+	g.send(data)
+}
+func (h *hub) save(g *guest) (bool, error) {
+	inv := g.p.Inventory
+	inv.Prizes, inv.Baskets, inv.Toys = g.p.Prizes, g.p.Baskets, g.p.Toys
+	data := encodeProfile(inv)
+	if bytes.Equal(data, g.saved) {
+		return false, nil
+	}
+	if err := h.store.save(g.p.account, data); err != nil {
+		log.Print("profile save: ", err)
+		return false, err
+	}
+	g.saved = data
+	return true, nil
+}
+func (h *hub) join(g *guest, m command) bool {
+	if m.Type != "join" || clean(m.Name, 12) == "" {
+		g.fail("请先登录并填写昵称")
+		return false
+	}
+	account, notice := h.store.authenticate(m)
+	if notice != "" {
+		g.fail(notice)
+		return false
+	}
+	h.Lock()
+	defer h.Unlock()
+	inv, err := h.store.load(account)
+	if err != nil {
+		log.Print("profile load: ", err)
+		g.fail("无法读取个人存档")
+		return false
+	}
+	g.p, notice = h.w.joinWithProfile(m.Name, account, inv)
+	if g.p == nil {
+		g.fail(notice)
+		return false
+	}
+	g.saved = encodeProfile(inv)
+	h.clients[g] = true
+	h.w.weaponsDirty = true
+	g.profile("", true)
+	return true
+}
 func (h *hub) handle(g *guest, m command) {
 	h.Lock()
 	defer h.Unlock()
-	var notice string
-	if g.p == nil {
-		if m.Type != "join" {
-			notice = "请先填写昵称"
-		} else {
-			g.p, notice = h.w.join(m.Name)
-			if g.p != nil {
-				h.clients[g] = true
-				h.w.weaponsDirty = true
-				data, _ := json.Marshal(map[string]int{"You": g.p.ID})
-				g.send(data)
+	_, facility := district.Facilities[m.Target]
+	opening := m.Type == "use" && facility
+	if m.Type == "economy" {
+		// Roll back the personal transaction if the durable write fails.
+		before := encodeProfile(g.p.Inventory)
+		held, aim := g.p.Weapon, g.p.aim
+		if notice := h.w.apply(g.p, m); notice != "" {
+			g.fail(notice)
+			return
+		}
+		if !bytes.Equal(before, encodeProfile(g.p.Inventory)) {
+			if _, err := h.save(g); err != nil {
+				json.Unmarshal(before, g.p.Inventory)
+				g.p.Weapon, g.p.aim = held, aim
+				g.fail("保存失败，交易未生效")
+				return
 			}
 		}
-	} else {
-		notice = h.w.apply(g.p, m)
+		g.profile("", false)
+		return
 	}
-	if notice != "" {
-		data, _ := json.Marshal(map[string]string{"Error": notice})
-		g.send(data)
+	if notice := h.w.apply(g.p, m); notice != "" {
+		g.fail(notice)
+		return
+	}
+	if opening && h.w.facilityAt(g.p, m.Target) {
+		g.profile(m.Target, false)
 	}
 }
 
@@ -143,7 +219,7 @@ func (h *hub) socket(rw http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	defer c.Close()
+	// The writer owns Close: let it drain the final login error before disconnecting.
 	g := &guest{conn: c, out: make(chan []byte, 32)}
 	defer h.remove(g)
 	go g.write()
@@ -167,6 +243,12 @@ func (h *hub) socket(rw http.ResponseWriter, r *http.Request) {
 		last = now
 		if tokens < 0 || g.p == nil && now.Sub(start) > 12*time.Second {
 			return
+		}
+		if g.p == nil {
+			if !h.join(g, m) {
+				return
+			}
+			continue
 		}
 		// A probe uses the same socket and write queue as snapshots, but
 		// doesn't need the world lock or a simulation tick to reply.
@@ -214,8 +296,10 @@ func (h *hub) handler() http.Handler {
 		}
 	})
 }
+
 func main() {
 	addr := flag.String("listen", "127.0.0.1:18274", "game HTTP and WS address")
+	dbPath := flag.String("db", "tsukimi.db", "bbolt profile database path")
 	check := flag.Bool("healthcheck", false, "check local container readiness")
 	flag.Parse()
 	if *check {
@@ -227,7 +311,12 @@ func main() {
 		res.Body.Close()
 		return
 	}
-	h := newHub()
+	store, err := openProfileStore(*dbPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer store.db.Close()
+	h := newHub(store)
 	go h.tick()
 	srv := http.Server{Addr: *addr, Handler: h.handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 45 * time.Second, MaxHeaderBytes: 16384}
 	log.Printf("Tsukimi Online: http://%s/", *addr)

@@ -56,7 +56,7 @@ const city=(()=>{
     }
   }
   for(const [x,z,w,d,h,k] of district.blocks){
-    if(k===7||k===9)continue;
+    if(k===7||k===9||k>=10)continue;
     const pad=district.helipads.some(([hx,hz])=>hx===x&&hz===z);
     site(x,0,z,0,()=>{shadow(0,.008,0,w*1.41,d*1.51,.88);facade(w,d,h,k,pad)});
   }
@@ -206,6 +206,53 @@ const city=(()=>{
       ring(0,.019,0,1.22,.03,neon[i],[-PI/2,0,0]);glow(0,1.33,0,2.2,2.2,'#ffbc62',.31);
     });
   });
+  const storefronts=[
+    ['赤羽武器店','ARMORY','#8b3741','!ff925b'],
+    ['海风车行','MOTORS','#116479','!6cfff4'],
+    ['月见仓库','STORAGE','#50465c','!ffcb58']
+  ];
+  for(const [x,z,w,d,h,k] of district.blocks){
+    if(k<10)continue;
+    const [title,subtitle,paint,accent]=storefronts[k-10];
+    const fascia=label(title,'#132944',accent.replace('!','#'),600,122,86);
+    site(x,0,z,x>0?-PI/2:PI/2,()=>{
+      shadow(0,.009,0,d*1.6,w*1.4,.8);
+      box(0,h/2,0,d,h,w,paint);
+      box(0,.18,0,d+.04,.36,w+.04,steel);
+      box(0,h-.14,0,d+.15,.28,w+.15,ink);
+      box(0,h-.29,0,d+.16,.053,w+.16,accent);
+      for(const side of [-1,1]){
+        box(side*1.85,1.45,2.51,.23,2.9,.14,dark);
+        slat(side*1.85,1.5,2.59,.05,2.38,.03,accent);
+        card(side*2.016,3.24,0,3.9,.79,fascia,side*PI/2);
+        for(let i=-2;i<=2;i++){
+          box(side*2.012,1.66,i*.93,.04,1.76,.84,ink);
+          for(let j=0;j<3;j++)box(side*2.04,1.13+j*.52,i*.93,.025,.46,.72,k===12?steel:j===2?accent:'#5a8995');
+        }
+      }
+      card(0,3.32,2.52,3.77,.76,fascia);
+      box(0,2.72,2.81,3.63,.16,.79,dark);
+      slat(0,2.63,3.18,3.64,.048,.04,accent);
+      box(0,1.29,2.528,3.34,2.58,.061,ink);
+      if(k===12){
+        for(let i=0;i<12;i++)box(0,.11+i*.196,2.59,3.09,.182,.06,i===4?accent:steel);
+      }else{
+        for(const n of [-1,1]){
+          box(n*.8,1.27,2.57,1.52,2.41,.04,'#245265');
+          slat(n*.8,1.46,2.603,1.52,.086,.025,accent);
+          box(n*.14,1.08,2.628,.044,.49,.047,silver);
+        }
+      }
+      card(0,1.85,2.65,1.78,.42,label(subtitle,'#163346','#fff1bd',432,102,69));
+      ring(0,.032,3.29,.73,.04,accent,[-PI/2,0,0]);
+      glow(0,2.54,2.99,3.15,1.6,accent.replace('!','#'),.38);
+    });
+  }
+  district.deliveryBays.forEach(([x,z],i)=>site(x,0,z,0,()=>{
+    ring(0,.022,0,3.98,.042,gold,[-PI/2,0,0],48);
+    for(const side of [-1,1])slat(side*1.87,.018,0,.084,.025,6.74,cream);
+    card(0,.038,-2.42,2.7,.63,label('交付区  0'+(i+1),'#264354','#ffdc86',480,112,69),[-PI/2,0,0]);
+  }));
   const barrels=district.pucks.map(([x,z],i)=>make(x,0,z,()=>{
     cyl(0,.45,0,.36,.9,i<9?'#e55830':'#27adc0',14,.34,0,true);
     for(const y of [.1,.78])cyl(0,y,0,.366,.084,ink,14);
@@ -213,6 +260,8 @@ const city=(()=>{
   }));
   bake();
   function update(t,w){
+    clerkHead.rotation.y=.16*sin(t*1.35);
+    clerkHead.rotation.x=.042*cos(2.1*t);
     const events=w?.Street||{},age=k=>events[k]?max(0,t-events[k].Start*.01):0;
     const a=age('wheel')*TAU/16;wheel.rotation.z=a;for(const g of cabins)g.rotation.z=-a;
     train.position.x=sin(age('train')*TAU/9)*1.03;

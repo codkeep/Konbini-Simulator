@@ -7,6 +7,7 @@ type shuttle struct {
 	X, Z, Angle, Speed, Steer, Spin float64
 	Alt, Ground, Lift               float64 `json:",omitempty"`
 	index                           int
+	Proprietor, Variant             int `json:",omitempty"`
 	Deck                            int `json:",omitempty"`
 	Seats                           [8]int
 }
@@ -15,13 +16,13 @@ func (w *world) at(i int) *shuttle {
 	if i == 0 {
 		return &w.Cart
 	}
-	return &w.Fleet[i-1]
+	return w.Fleet[i-1]
 }
 func (w *world) car(id int) *shuttle {
 	if rider := w.Rail.Riders[id]; rider != nil {
 		return &w.Rail.Cars[rider.Car]
 	}
-	for i := range district.Fleet {
+	for i := 0; i <= len(w.Fleet); i++ {
 		c := w.at(i)
 		if c.seat(id) >= 0 {
 			return c
@@ -110,7 +111,8 @@ func (w *world) trafficContact(q *point, r float64, ignore *bicycle, skipCart bo
 			hit = true
 		}
 	}
-	for i, s := range district.Fleet {
+	for i := 0; i <= len(w.Fleet); i++ {
+		s := w.at(i).spec()
 		c := w.at(i)
 		if skipCart && i == 0 || c.Deck != deck || c.Alt > 2 {
 			continue

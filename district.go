@@ -29,6 +29,8 @@ type weaponSpec struct {
 var district struct {
 	Railway                 struct{ Car vehicleSpec }
 	Fleet                   []vehicleSpec
+	Facilities              map[string][3]float64
+	DeliveryBays            [][2]float64
 	Weapons                 []weaponSpec
 	WeaponsPerKind          int
 	WeaponZones             [][][2]float64

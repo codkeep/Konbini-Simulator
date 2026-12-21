@@ -52,6 +52,8 @@ var walls = append([]box{
 }, shelves...)
 var poles = []post{{-6.281, 1.044, .323}, {-6.636, .376, .21}, {2.782, 1.093, .373}, {2.981, .421, .255}, {3.827, 2.066, .19}, {3.846, -2.028, .098}, {3.92, -3.73, .118}, {3.72, -4.893, .171}, {-6.482, -5.855, .173}, {3.14, -4.121, .179}, {-5.45, 2.488, .179}}
 
+func init() { poles = append(poles, post{-1.45, -3.78, .24}) }
+
 func repel(p *point, x, z, r float64) bool {
 	dx, dz := p.x-x, p.z-z
 	d2 := dx*dx + dz*dz
@@ -147,6 +149,7 @@ func (w *world) canRidePath(b *bicycle, x, z, a float64) bool {
 }
 
 type bicycle struct {
+	Proprietor, Variant                          int     `json:",omitempty"`
 	Deck                                         int     `json:",omitempty"`
 	Bell                                         float64 `json:",omitempty"`
 	X, Z, Angle, Steer, Speed, Bank, Phase, Spin float64

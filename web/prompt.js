@@ -49,6 +49,10 @@ function describe(target){
       if(p.basket)return ['收银台','手卷饭团 · 共 128 日元','结账'];
       if(p.till>0)return ['收银台',p.paid?'已结账 · 128 日元':'手卷饭团 · 128 日元','查价'];
       return ['收银台','今日特价 · 手卷饭团','查价'];
+    case 'taskNpc': return ['店员 · 美香','便利店委托与金币奖励','对话'];
+    case 'weaponShop': return ['赤羽武器店','武器买卖 · 半价回收','交易'];
+    case 'vehicleShop': return ['海风车行','单车、汽车与飞行器','选购'];
+    case 'warehouse': return ['月见仓库','存取武器与私人载具','打开'];
   }
 }
 
@@ -65,6 +69,8 @@ const hotspots={
   weapon:[[0,0,0]]
 };
 for(const [id,[x,z,,y]] of Object.entries(district.targets))hotspots[id]=[[x,y,z],[x+.29,y,z]];
+for(const [id,[x,z]] of Object.entries(facilitySpots))hotspots[id]=[[x,2.25,z],[x-.35,1.65,z]];
+hotspots.taskNpc=[[npcX,2.39,npcZ],[npcX,1.84,npcZ]];
 const meter=document.createElement('div');meter.id='timing';meter.hidden=true;detailText.after(meter);
 for(const rack of racks){
   rack.pins=[-.36,.36,0].map(s=>[rack.x+s*rack.width*cos(rack.rot),rack.bounds.max.y+.06,rack.z-s*rack.width*sin(rack.rot)]);

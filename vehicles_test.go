@@ -112,7 +112,7 @@ func TestFleet(t *testing.T) {
 	if c.Speed != 0 || c.Angle != 0 {
 		t.Fatal("passenger steered")
 	}
-	start := w.Bikes
+	start := append([]bicycle(nil), w.Bikes...)
 	driver := players[4]
 	for _, p := range players[:5] {
 		w.apply(p, command{Type: "input", Keys: forward})

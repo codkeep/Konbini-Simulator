@@ -290,7 +290,8 @@ func (w *world) sweepObstacles(b projectile, dx, dy, dz, r float64) float64 {
 	for _, pole := range poles {
 		best = math.Min(best, shotCylinder(b, dx, dy, dz, pole.x, pole.z, pole.r+r, -r, 5.5+r))
 	}
-	for i, s := range district.Fleet {
+	for i := 0; i <= len(w.Fleet); i++ {
+		s := w.at(i).spec()
 		c := w.at(i)
 		if c == b.carrier {
 			continue

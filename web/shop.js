@@ -1,4 +1,5 @@
 const beam='#42556b', trim='#96a9b4',wall='#d2ced0', tileC='#d7d5ca', teal='#087a86';
+const npcX=-1.45,npcZ=-3.78;
 const autoTex=label('◀  自動ドア  ▶','#1c7a83','#f5ffef',512,90,59), openTex=label('営業中','#db3f30','#fffbc3',220,85,62);
 const coffeeTex=label('M O O N   C A F É','#733c37','#ffefa7',608,93,57);
 const priceTex=label('お買得　¥128','#ffdb58','#ad2225',384,95,64);
@@ -294,3 +295,39 @@ function service(){
   });
 }
 interior();facade();parts(canopy,()=>{roof();roofGear();});service();
+const missionNPC=group(island,npcX,.202,npcZ),clerkHead=group(missionNPC,0,1.38,.01);
+parts(missionNPC,()=>{
+  const uniform='#118780',skin='#ffceaa';
+  shadow(0,.01,0,.76,.5,.5);
+  for(const side of [-1,1]){
+    const x=side*.11;
+    cyl(x,.36,0,.098,.64,dark,10);
+    oval(x,.076,.04,.101,.074,.16,ink);
+    bar([side*.21,1.08,0],[side*.29,.89,.07],.087,'#fff3c5');
+    bar([side*.29,.89,.07],[side*.19,.93,.25],.068,skin);
+    oval(side*.18,.94,.25,.074,.06,.071,skin);
+  }
+  oval(0,.91,0,.25,.354,.167,'#fff2d1');
+  cyl(0,.81,.012,.22,.44,uniform,16,.253);
+  box(0,.995,.143,.34,.22,.049,uniform);
+  for(const side of [-1,1])bar([side*.13,1.06,.15],[side*.13,1.18,0],.033,uniform);
+  box(.08,1.042,.175,.112,.052,.015,cream);
+  cyl(0,1.204,0,.093,.133,skin);
+  card(0,2.01,0,1.17,.248,label('★  美香  ·  委托','#124657','#ffec98',500,105,66));
+});
+parts(clerkHead,()=>{
+  const hair='#582f43';
+  oval(0,.015,-.052,.259,.278,.226,hair);
+  oval(0,0,.033,.221,.226,.214,'#ffd3b3');
+  for(const s of [-1,1]){
+    oval(s*.082,.005,.232,.022,.047,.013,ink);
+    oval(s*.082,.021,.244,.009,.011,.006,cream);
+    oval(s*.139,-.053,.197,.038,.017,.01,'#ff9687');
+    oval(s*.216,-.06,.056,.051,.203,.091,hair);
+    oval(s*.094,.148,.166,.126,.084,.066,hair);
+  }
+  arc([[-.042,-.073,.23],[0,-.089,.23],[.042,-.073,.23]],.009,hair,8);
+  oval(0,.24,-.04,.267,.117,.244,'#139e93');
+  oval(0,.221,.19,.26,.024,.177,'#21beaa');
+  oval(0,.282,.193,.046,.046,.02,gold);
+});

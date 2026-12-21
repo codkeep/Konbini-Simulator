@@ -2,10 +2,15 @@
 <div id="lobby" lang="zh-CN" role="dialog" aria-modal="true" aria-labelledby="store-name" inert>
   <form id="join" autocomplete="off">
     <header><img width="51" height="51" alt=""><h1 id="store-name">月见便利店<small>TSUKIMI MART</small></h1></header>
-    <label for="nick">你的昵称<span id="count"></span></label>
+    <label for="username">用户名</label>
+    <input id="username" class="account-input" autocomplete="username" required minlength="3" maxlength="24" placeholder="3 至 24 个字符" spellcheck="false" autocapitalize="none">
+    <label for="password">密码</label>
+    <input id="password" class="account-input" type="password" autocomplete="current-password" required minlength="8" maxlength="72" placeholder="至少 8 个字符">
+    <label for="nick">游戏昵称<span id="count"></span></label>
     <div class="name-row"><input id="nick" autocomplete="off" required enterkeyhint="go" maxlength="24" placeholder="输入昵称" spellcheck="false"><button id="roll" type="button" aria-label="随机昵称" title="随机昵称">{{Dices}}</button></div>
     <div id="issue" role="alert"></div>
-    <button type="submit" id="enter" disabled><span>加入游戏</span>{{ArrowRight}}</button>
+    <div class="login-actions"><button type="submit" id="enter" disabled><span>登录游戏</span>{{ArrowRight}}</button>
+    <button type="submit" id="register" disabled>注册并进入</button></div>
   </form>
 </div>
 <form id="chat" hidden lang="zh-CN" autocomplete="off">

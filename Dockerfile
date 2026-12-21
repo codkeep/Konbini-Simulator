@@ -11,10 +11,13 @@ ARG TARGETOS TARGETARCH
 ARG VERSION=dev
 RUN GOOS=$TARGETOS GOARCH=$TARGETARCH go build -mod=vendor -trimpath -buildvcs=false -ldflags="-s -w -X main.version=$VERSION" -o /tsukimi .
 
+RUN mkdir /data
+
 FROM scratch
+COPY --from=build --chown=65532:65532 /data /data
 COPY --from=build /tsukimi /tsukimi
 USER 65532:65532
 EXPOSE 8080
 HEALTHCHECK --interval=20s --timeout=3s --start-period=3s --retries=3 CMD ["/tsukimi", "-healthcheck"]
 ENTRYPOINT ["/tsukimi"]
-CMD ["-listen", "0.0.0.0:8080"]
+CMD ["-listen", "0.0.0.0:8080", "-db", "/data/tsukimi.db"]

@@ -11,8 +11,11 @@ import (
 
 type player struct {
 	ID                                     int
+	account                                string
 	Name                                   string
 	Score, Rank                            int
+	Inventory                              *playerInventory `json:"-"`
+	activeVehicle                          string
 	X, Z, Angle, Walk, Stride, Reach, Lock float64
 	Crouching                              bool    `json:",omitempty"`
 	JumpY                                  float64 `json:",omitempty"`
@@ -68,10 +71,10 @@ type world struct {
 	Players                []*player
 	ChatHistory            []chatMessage `json:",omitempty"`
 	nextChatID             int64
-	Bikes                  [4]bicycle
+	Bikes                  []bicycle
 	Cart                   shuttle
 	Rail                   railwayState
-	Fleet                  []shuttle
+	Fleet                  []*shuttle
 	Props                  []prop
 	Weapons                []groundWeapon
 	weaponsDirty           bool
@@ -90,15 +93,17 @@ type world struct {
 const inputMask = forward | back | left | right | brake | ascend | descend | sprint | crouch
 
 type command struct {
-	Type, Name, Text, Target string
-	Keys, Vehicle            int
-	Yaw                      float64
-	Aim                      *float64    `json:",omitempty"`
-	Pitch                    *float64    `json:",omitempty"`
-	Sight                    *sightRay   `json:",omitempty"`
-	FirstPerson              bool        `json:",omitempty"`
-	Stick                    *stickInput `json:",omitempty"`
-	Tick                     int64
+	Type, Name, Text, Target         string
+	Action, Item, Username, Password string
+	Register                         bool
+	Keys, Vehicle                    int
+	Yaw                              float64
+	Aim                              *float64    `json:",omitempty"`
+	Pitch                            *float64    `json:",omitempty"`
+	Sight                            *sightRay   `json:",omitempty"`
+	FirstPerson                      bool        `json:",omitempty"`
+	Stick                            *stickInput `json:",omitempty"`
+	Tick                             int64
 }
 
 // Screen-relative axes, positive right and down. Never trust client magnitude.
@@ -112,13 +117,16 @@ func (p *player) axes() (float64, float64) {
 }
 
 func fresh() *world {
-	w := &world{Bikes: [4]bicycle{
+	w := &world{Bikes: []bicycle{
 		{X: 1.225, Z: 1.39, Angle: -.94, Phase: .43},
 		{X: -6.03, Z: 4.83, Angle: .35, Phase: 1.7},
 		{X: -4.84, Z: 4.83, Angle: .35, Phase: 2.3},
 		{X: -3.65, Z: 4.83, Angle: .35, Phase: -.6},
-	}, Fleet: make([]shuttle, len(district.Fleet)-1)}
+	}}
 	for i, s := range district.Fleet {
+		if i > 0 {
+			w.Fleet = append(w.Fleet, &shuttle{})
+		}
 		*w.at(i) = shuttle{X: s.X, Z: s.Z, index: i}
 	}
 	w.stepRailway()
@@ -175,17 +183,28 @@ func clean(s string, n int) string {
 	return s
 }
 func (w *world) join(name string) (*player, string) {
+	return w.joinWithProfile(name, "", newInventory())
+}
+
+func (w *world) joinWithProfile(name string, account string, profile *playerInventory) (*player, string) {
 	name = clean(name, 12)
 	if name == "" {
 		return nil, "请输入 1 至 12 个可见字符"
 	}
 	for _, p := range w.Players {
+		if account != "" && p.account == account {
+			return nil, "这个账号已经在线"
+		}
 		if strings.EqualFold(p.Name, name) {
 			return nil, "这个昵称有人用了，换一个吧"
 		}
 	}
 	w.nextID++
-	p := &player{ID: w.nextID, Name: name, Angle: .35, facing: .35, HP: maxHP}
+	p := &player{ID: w.nextID, Name: name, Angle: .35, facing: .35, HP: maxHP, account: account, Inventory: profile}
+	p.Prizes, p.Baskets, p.Toys = profile.Prizes, profile.Baskets, profile.Toys
+	if hasItem(profile.Weapons, profile.ActiveWeapon) {
+		p.Weapon = profile.ActiveWeapon
+	}
 	// Fill the centre of the crossing first, keeping the parked bike clear.
 	spawned := false
 	for i := 0; i < 28; i++ {
@@ -264,6 +283,7 @@ func (w *world) leave(p *player) {
 			}
 		}
 	}
+	w.recall(p)
 	w.physics.remove(p)
 	w.releaseWeapon(p)
 	if w.Umbrella == p.ID {
@@ -352,7 +372,7 @@ func (w *world) step() {
 // and ridden bicycles. The enlarged footprint catches fast crossings without
 // making parked, airborne, or autonomous vehicles harmful.
 func (w *world) hitZombiesWithVehicles() {
-	for i := range district.Fleet {
+	for i := 0; i <= len(w.Fleet); i++ {
 		c := w.at(i)
 		if c == nil || c.spec().Rotor > 0 || c.Deck != 0 || c.airborne() || c.Seats[0] == 0 {
 			continue
@@ -449,9 +469,14 @@ func (w *world) apply(p *player, m command) string {
 		return w.attackCommand(p, m)
 	case "drop":
 		return w.dropWeapon(p)
+	case "economy":
+		return w.economyCommand(p, m)
 	case "use":
 		if p.HP == 0 || w.Tick < p.stunUntil || p.swing != nil {
 			return ""
+		}
+		if _, ok := district.Facilities[m.Target]; ok {
+			return w.useFacility(p, m.Target)
 		}
 		if _, ok := district.Targets[m.Target]; ok {
 			if p.Deck != 0 || w.car(p.ID) != nil {
@@ -527,6 +552,9 @@ func (w *world) useVehicle(p *player, id string, index int) string {
 			return "无效的车辆"
 		}
 		c := w.at(index)
+		if c.Proprietor != 0 && c.Proprietor != p.ID {
+			return "这是其他玩家的私人载具"
+		}
 		if car != nil && car != c || w.mount(p.ID) != nil {
 			return "请先下车"
 		}
@@ -546,6 +574,9 @@ func (w *world) useVehicle(p *player, id string, index int) string {
 		return "无效的车辆"
 	}
 	b := &w.Bikes[index]
+	if (id == "bike" || id == "bell") && b.Proprietor != 0 && b.Proprietor != p.ID {
+		return "这是其他玩家的自行车"
+	}
 	if (id == "bike" || id == "bell") && b.Deck != p.Deck {
 		return "再靠近一点"
 	}
@@ -623,6 +654,9 @@ func (w *world) useVehicle(p *player, id string, index int) string {
 			return ""
 		}
 	case "bin":
+		if p.Can {
+			advanceTask(p, "recycle")
+		}
 		p.Can = false
 		play("bin")
 	case "rack":
