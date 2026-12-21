@@ -148,8 +148,8 @@ func (h *hub) save(g *guest) (bool, error) {
 	return true, nil
 }
 func (h *hub) join(g *guest, m command) bool {
-	if m.Type != "join" || clean(m.Name, 12) == "" {
-		g.fail("请先登录并填写昵称")
+	if m.Type != "join" {
+		g.fail("请先登录")
 		return false
 	}
 	account, notice := h.store.authenticate(m)
@@ -165,7 +165,18 @@ func (h *hub) join(g *guest, m command) bool {
 		g.fail("无法读取个人存档")
 		return false
 	}
-	g.p, notice = h.w.joinWithProfile(m.Name, account, inv)
+	name := inv.Nickname
+	if name == "" {
+		// Profiles created before nickname persistence need a stable one-time migration.
+		name = fallbackNickname(account)
+		inv.Nickname = name
+		if err := h.store.save(account, encodeProfile(inv)); err != nil {
+			log.Print("nickname migration: ", err)
+			g.fail("无法保存个人存档")
+			return false
+		}
+	}
+	g.p, notice = h.w.joinWithProfile(name, account, inv)
 	if g.p == nil {
 		g.fail(notice)
 		return false

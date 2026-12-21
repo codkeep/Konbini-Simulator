@@ -29,12 +29,15 @@ func TestProfileRestart(t *testing.T) {
 	h := newHub(s)
 	guestFor := func() *guest { return &guest{out: make(chan []byte, 32)} }
 	g := guestFor()
+	if h.join(guestFor(), command{Type: "join", Username: "missing-nickname", Password: "restart-test", Register: true}) {
+		t.Fatal("registration without nickname")
+	}
 	auth := command{Type: "join", Name: "游客", Username: "TestUser", Password: "restart-test", Register: true}
 	if h.join(guestFor(), command{Type: "join", Name: "游客"}) || !h.join(g, auth) || h.join(guestFor(), auth) {
 		t.Fatal("registration check")
 	}
 	auth.Register = false
-	auth.Name = "另一昵称"
+	auth.Name = ""
 	if h.join(guestFor(), auth) {
 		t.Fatal("duplicate online login")
 	}
@@ -71,7 +74,7 @@ func TestProfileRestart(t *testing.T) {
 	g = guestFor()
 	wrong := auth
 	wrong.Password = "wrong-pass"
-	if h.join(guestFor(), wrong) || !h.join(g, auth) || g.p.Inventory.Task.Progress != 1 || g.p.Weapon != "bat" || g.p.Inventory.Coins != 100 {
+	if h.join(guestFor(), wrong) || !h.join(g, auth) || g.p.Name != "游客" || g.p.Inventory.Task.Progress != 1 || g.p.Weapon != "bat" || g.p.Inventory.Coins != 100 {
 		t.Fatal("relogin / restore")
 	}
 	if err := s.db.Close(); err != nil {

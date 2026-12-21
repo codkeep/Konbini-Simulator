@@ -12,6 +12,7 @@ type taskState struct {
 	Completed              bool
 }
 type playerInventory struct {
+	Nickname              string
 	Coins                 int
 	Prizes, Baskets, Toys int
 	Weapons, Vehicles     []string

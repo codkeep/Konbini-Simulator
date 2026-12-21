@@ -20,7 +20,7 @@ const netGame=(()=>{
   const chatHistory=document.createElement('section');
   chatHistory.id='chat-history';chatHistory.hidden=true;chatHistory.setAttribute('aria-live','polite');chatHistory.setAttribute('aria-label','最近聊天记录');
   document.body.append(chatHistory);
-  const nicknameKey='tsukimi-online:nickname',maxNicknameLength=12;
+  const nicknameKey='tsukimi-online:nickname',credentialsKey='tsukimi-online:credentials',maxNicknameLength=12;
   const actors=new Map(),anchor=v(),buttons=['KeyW','KeyS','KeyA','KeyD','Space','KeyR','KeyF'];
   let socket=null,me=0,world=null,timeout,tip,receipt=0,lastInput=0,lastKeys=0,lastYaw=0,composing=false;
   let chatHistorySeq=0,chatHistoryTimer=0;
@@ -39,6 +39,18 @@ const netGame=(()=>{
     if(!name||Array.from(name).length>maxNicknameLength)return;
     try{localStorage.setItem(nicknameKey,name)}catch{}
   }
+  function savedCredentials(){
+    try{
+      const value=JSON.parse(localStorage.getItem(credentialsKey)||'null');
+      if(value&&typeof value.username==='string'&&typeof value.password==='string'&&value.username.trim()&&value.password)return value;
+    }catch{} // Storage can be disabled or contain an older value.
+    return null;
+  }
+  function rememberCredentials(){
+    const value={username:username.value.trim(),password:password.value};
+    if(!value.username||!value.password)return;
+    try{localStorage.setItem(credentialsKey,JSON.stringify(value))}catch{}
+  }
   function reroll(){
     let name;
     do{name=rand(['小雨','夜行','柚子','晚风','月光','星野','半夏','云间','橘子','薄荷','浅草','凌晨','桃子','落日','晴天','海盐','花见','青空','雾岛','初雪'])+rand(['汽水','饭团','团子','布丁','列车','邮差','拿铁','面包','风铃','苏打','灯塔','电台','旅人','奶糖','乌龙','小丸','麻薯','可颂','草莓','泡芙'])+String(Math.floor(Math.random()*90+10));}while(name===nick.value);
@@ -46,8 +58,11 @@ const netGame=(()=>{
   }
   function validate(){
     const count=Array.from(nick.value.trim()).length;
+    const accountReady=Array.from(username.value.trim()).length>=3&&Array.from(password.value.trim()).length>=8;
+    const nicknameReady=count>0&&count<=maxNicknameLength;
     $('count').textContent=count+' / '+maxNicknameLength;
-    enter.disabled=register.disabled=!!socket||!!pendingReload||!count||count>maxNicknameLength||Array.from(username.value.trim()).length<3||Array.from(password.value.trim()).length<8;
+    enter.disabled=!!socket||!!pendingReload||!accountReady;
+    register.disabled=!!socket||!!pendingReload||!accountReady||!nicknameReady;
   }
   function waiting(value){
     username.disabled=password.disabled=roll.disabled=nick.disabled=value;enter.querySelector('span').textContent=value?'正在加入…':'登录游戏';validate();
@@ -215,6 +230,8 @@ const netGame=(()=>{
     reroll();saveNickname();
     roll.animate([{transform:'rotate(-15deg)'},{transform:'rotate(12deg)'},{transform:'none'}],{duration:225});
   };
+  const credentials=savedCredentials();
+  if(credentials){username.value=credentials.username;password.value=credentials.password;}
   const savedName=savedNickname();
   if(savedName){nick.value=savedName;validate();}else reroll();
   function ready(){
@@ -451,10 +468,11 @@ const netGame=(()=>{
     e.preventDefault();if(socket||pendingReload||enter.disabled||composing)return;
     if(!/^https?:$/.test(location.protocol)){issue.textContent='请通过游戏服务器地址进入';return;}
     const creating=e.submitter===register;
-    saveNickname();foley.enable();issue.textContent='';
+    if(creating&&!nick.value.trim()){issue.textContent='注册时请输入游戏昵称';return;}
+    if(creating)saveNickname();foley.enable();issue.textContent='';
     const ws=socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');waiting(true);gameLoading.join();
     timeout=setTimeout(()=>{if(socket===ws&&!world)refreshAfterDisconnect('连接超时，正在刷新页面…')},14000);
-    ws.onopen=()=>{if(ws===socket){gameLoading.connected();send({type:'join',name:nick.value.trim(),register:creating,username:username.value.trim(),password:password.value});}};
+    ws.onopen=()=>{if(ws===socket){gameLoading.connected();send({type:'join',name:creating?nick.value.trim():'',register:creating,username:username.value.trim(),password:password.value});}};
     ws.onmessage=e=>{
       if(socket!==ws)return;const data=JSON.parse(e.data);
       if(data.Pong!==undefined){
@@ -462,7 +480,7 @@ const netGame=(()=>{
         return;
       }
       if(data.Error){if(!me)resetLobby(data.Error);else if(!business.error(data.Error))toast(data.Error);return;}
-      if(data.You){me=data.You;password.value='';gameLoading.sync();}
+      if(data.You){rememberCredentials();me=data.You;password.value='';gameLoading.sync();}
       if(data.Inventory)business.receive(data);
       if(data.Players)receive(data);
     };

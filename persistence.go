@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"hash/crc32"
 	"log"
 	"strings"
 	"time"
@@ -56,6 +58,10 @@ func (s *profileStore) authenticate(m command) (string, string) {
 	key, pass := []byte(name), []byte(m.Password)
 	var err error
 	if m.Register {
+		nickname := clean(m.Name, 12)
+		if nickname == "" {
+			return "", "注册时请输入 1 至 12 个字符的游戏昵称"
+		}
 		var hash []byte
 		hash, err = bcrypt.GenerateFromPassword(pass, bcrypt.DefaultCost)
 		if err == nil {
@@ -67,7 +73,9 @@ func (s *profileStore) authenticate(m command) (string, string) {
 				if err := users.Put(key, hash); err != nil {
 					return err
 				}
-				return tx.Bucket(profiles).Put(key, encodeProfile(newInventory()))
+				profile := newInventory()
+				profile.Nickname = nickname
+				return tx.Bucket(profiles).Put(key, encodeProfile(profile))
 			})
 		}
 		if err == duplicateName {
@@ -88,6 +96,13 @@ func (s *profileStore) authenticate(m command) (string, string) {
 		return "", "账号服务暂不可用"
 	}
 	return name, ""
+}
+
+func fallbackNickname(account string) string {
+	if nickname := clean(account, 12); nickname != "" {
+		return nickname
+	}
+	return fmt.Sprintf("P%010x", crc32.ChecksumIEEE([]byte(account)))
 }
 
 func encodeProfile(inv *playerInventory) []byte {

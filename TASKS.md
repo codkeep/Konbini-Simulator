@@ -1,5 +1,17 @@
 # 任务记录
 
+## 2026-12-22 - 记住登录凭据并让昵称仅在注册时填写
+
+- 目标：成功登录后自动记住账号密码；注册时填写昵称，后续登录不再要求昵称。
+- 变更文件：`persistence.go`、`economy.go`、`main.go`、`web/lobby.html`、`web/online.js`、`index.html`、`economy_test.go`
+- 变更内容：账号存档持久化注册昵称，兼容旧账号迁移；登录校验不再依赖客户端昵称；浏览器本地存储成功认证后的账号密码并自动回填；注册与登录分别校验昵称要求。
+- PC 端：登录按钮只要求用户名和密码，注册按钮额外要求昵称。
+- 手机端：复用同一套登录表单与服务端协议，保持输入和持久化行为一致。
+- 物理/碰撞检查：本次不涉及物理与碰撞变更。
+- 验证：`go test -mod=vendor -count=1 ./...`、`go vet -mod=vendor ./...`、`node web/build.cjs`、`node --test web/player-motion.test.cjs` 和 `git diff --check` 均通过。
+- 未完成事项或风险：浏览器本地存储包含登录密码，仅应在受信设备并通过 HTTPS 使用。
+- 提交：`feat: remember login credentials and persist registration nickname`
+
 ## 2026-12-22
 - 目标：加入登录账号、持久化个人存档、便利店随机委托金币奖励、武器/载具商店、仓库出入库和私人载具。
 - 变更文件：服务端认证与存档、经济系统、仓库与车库、地图配置、客户端界面、测试、部署配置、生成的 index.html 和 README.md。
