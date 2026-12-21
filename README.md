@@ -75,9 +75,44 @@ docker compose up -d --wait
 
 ## 自动发布
 
-[Release 工作流](.github/workflows/release.yml) 在推送到 `main` 或手动运行时触发：重建前端、执行 Go 测试、启动容器检查健康状态和嵌入页面，再推送 `ghcr.io/<owner>/<repo>` 的双架构镜像，创建 GitHub Release 并附上 `compose.yaml`、`nginx.conf.example` 和 `SHA256SUMS`。
+[Release 工作流](.github/workflows/release.yml) 在推送到 `main` 或手动运行时触发：重建前端、执行 Go 测试、启动容器检查健康状态和嵌入页面，再推送 `ghcr.io/<owner>/<repo>` 的双架构镜像，创建 GitHub Release 并附上 `compose.yaml`、`nginx.conf.example` 和 `SHA256SUMS`。配置自动部署后，发布成功会继续执行 Docker 服务器更新。
 
-首次运行使用 `v1.0.0`，之后按工作流运行号递增，同一次重跑沿用原版本号。另提供 `sha-<12位提交号>` 和指向主分支的 `latest` 标签。仓库需启用 Actions，允许工作流令牌写入 `contents` 和 `packages`。不需要在项目中保存个人令牌。部署到服务器由管理员执行，不会自动重启游戏。
+每次推送到 `main` 会自动生成一个版本号 `v1.0.x`，其中 `x` 来自 GitHub Actions 工作流运行号；同一次运行重试会沿用同一个版本号。另提供 `sha-<12位提交号>` 和指向主分支的 `latest` 标签。仓库需启用 Actions，允许工作流令牌写入 `contents` 和 `packages`。不需要在项目中保存个人令牌。未配置自动部署时，部署到服务器仍由管理员执行。
+
+以后发布新版本只需要提交并推送 `main`：
+
+```sh
+git add .
+git commit -m "更新游戏内容"
+git push origin main
+```
+
+推送完成后，GitHub Actions 会自动构建镜像、创建版本 Release；如果 `DEPLOY_ENABLED=true`，随后还会自动更新 Docker 服务器。
+
+### 发布后自动部署到 Docker 服务器
+
+自动部署默认关闭。要启用它，在仓库的 **Settings -> Secrets and variables -> Actions** 中创建仓库变量 `DEPLOY_ENABLED=true`，再配置以下 Secrets：
+
+- `DEPLOY_HOST`：服务器域名或 IP。
+- `DEPLOY_USER`：可执行 Docker 命令的 SSH 用户。该用户应已加入 `docker` 组，部署流程不使用远程 `sudo`；由于 Docker 权限等同于较高的主机控制权限，建议使用专用部署账号。
+- `DEPLOY_SSH_KEY`：仅用于该部署账号的 SSH 私钥，不要复用个人登录密钥。
+- `DEPLOY_KNOWN_HOSTS`：服务器的固定 SSH 主机指纹，例如在可信机器执行 `ssh-keyscan -H your-server.example.com` 后人工核对的输出。工作流严格校验指纹，不使用不安全的自动接受。
+- `DEPLOY_PORT`：可选，SSH 端口，默认 `22`。
+- `DEPLOY_PATH`：可选，部署目录，默认 `/opt/tsukimi-online`。
+- `DEPLOY_REGISTRY_USERNAME`：可选，访问私有 GHCR 包的 GitHub 用户名，默认使用仓库所有者。
+- `DEPLOY_REGISTRY_TOKEN`：可选，具有 `read:packages` 权限的只读令牌。公开 GHCR 包不需要这两个 Registry 配置。
+
+服务器需要安装 Docker Engine、Docker Compose v2 和 `curl`，并提前创建部署目录。例如：
+
+```sh
+sudo install -d -o deploy -g docker /opt/tsukimi-online
+docker compose version
+curl --version
+```
+
+如果需要 HTTPS 反向代理，可在部署目录的 `.env` 中设置 `BIND_IP=127.0.0.1` 和所需的 `GAME_PORT`；自动部署会复用该配置。每次发布成功后，工作流下载刚创建的、已经固定镜像 digest 的 Release `compose.yaml`，通过 SSH 上传到服务器，执行 `docker compose pull`、`docker compose up -d --wait`，并确认 `/healthz` 返回当前版本。部署目录会保留 `compose.yaml.previous`；启动或健康检查失败时会自动恢复它。部署脚本位于 [deploy/remote-deploy.sh](deploy/remote-deploy.sh)。
+
+启用前请先用相同的 SSH 用户手动确认 `docker ps` 可用，并把服务器公钥指纹加入 `DEPLOY_KNOWN_HOSTS`。游戏重启会断开当前房间连接，建议在低峰期发布。若要手动回滚，把目标 Release 的 `compose.yaml` 放回部署目录后执行 `docker compose pull && docker compose up -d --wait`。
 
 ## 操作
 

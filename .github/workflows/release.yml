@@ -17,6 +17,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    outputs:
+      version: ${{ steps.metadata.outputs.version }}
     env:
       SKIP_GAME_TESTS: ${{ contains(github.event.head_commit.message, '[skip game tests]') }}
     permissions:
@@ -31,9 +33,11 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - name: Select version and build game
+        id: metadata
         run: |
           set -euo pipefail
           version="v1.0.$((GITHUB_RUN_NUMBER - 1))"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
           npm ci --prefix web --ignore-scripts --no-audit --no-fund
@@ -89,3 +93,97 @@ jobs:
           else
             gh release create "$VERSION" dist/* --target "$GITHUB_SHA" --title "Konbini-Simulator $VERSION" --notes-file /tmp/notes.md
           fi
+
+  deploy:
+    name: Deploy release to Docker host
+    needs: publish
+    if: needs.publish.result == 'success' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.publish.outputs.version }}
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+      DEPLOY_REGISTRY_USERNAME: ${{ secrets.DEPLOY_REGISTRY_USERNAME }}
+      DEPLOY_REGISTRY_TOKEN: ${{ secrets.DEPLOY_REGISTRY_TOKEN }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Download pinned Compose asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release"
+          gh release download "$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern compose.yaml \
+            --dir "$RUNNER_TEMP/release"
+          test -s "$RUNNER_TEMP/release/compose.yaml"
+      - name: Deploy over verified SSH
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_HOST:?Missing DEPLOY_HOST secret}"
+          : "${DEPLOY_USER:?Missing DEPLOY_USER secret}"
+          : "${DEPLOY_SSH_KEY:?Missing DEPLOY_SSH_KEY secret}"
+          : "${DEPLOY_KNOWN_HOSTS:?Missing DEPLOY_KNOWN_HOSTS secret}"
+          : "${VERSION:?Release version was not produced}"
+
+          DEPLOY_PORT="${DEPLOY_PORT:-22}"
+          DEPLOY_PATH="${DEPLOY_PATH:-/opt/tsukimi-online}"
+          DEPLOY_REGISTRY_USERNAME="${DEPLOY_REGISTRY_USERNAME:-$GITHUB_REPOSITORY_OWNER}"
+
+          case "$VERSION" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "Unexpected release version: $VERSION" >&2; exit 1 ;;
+          esac
+
+          ssh_dir="$RUNNER_TEMP/ssh"
+          mkdir -m 700 -p "$ssh_dir"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/deploy_key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          chmod 600 "$ssh_dir/deploy_key" "$ssh_dir/known_hosts"
+
+          ssh_args=(
+            -i "$ssh_dir/deploy_key"
+            -o UserKnownHostsFile="$ssh_dir/known_hosts"
+            -o StrictHostKeyChecking=yes
+            -o BatchMode=yes
+            -o ConnectTimeout=15
+            -p "$DEPLOY_PORT"
+          )
+          remote="$DEPLOY_USER@$DEPLOY_HOST"
+          remote_compose="/tmp/tsukimi-compose-$GITHUB_RUN_ID.yaml"
+          logged_in=false
+          cleanup() {
+            if [ "$logged_in" = true ]; then
+              ssh "${ssh_args[@]}" "$remote" 'docker logout ghcr.io >/dev/null 2>&1 || true' || true
+            fi
+            rm -f "$ssh_dir/deploy_key" "$ssh_dir/known_hosts"
+          }
+          trap cleanup EXIT
+
+          if [ -n "$DEPLOY_REGISTRY_TOKEN" ]; then
+            printf '%s' "$DEPLOY_REGISTRY_TOKEN" | \
+              ssh "${ssh_args[@]}" "$remote" \
+                "docker login ghcr.io --username $(printf '%q' "$DEPLOY_REGISTRY_USERNAME") --password-stdin"
+            logged_in=true
+          fi
+
+          scp "${ssh_args[@]}" \
+            "$RUNNER_TEMP/release/compose.yaml" \
+            "$remote:$remote_compose"
+
+          remote_path_q=$(printf '%q' "$DEPLOY_PATH")
+          version_q=$(printf '%q' "$VERSION")
+          compose_q=$(printf '%q' "$remote_compose")
+          ssh "${ssh_args[@]}" "$remote" \
+            "DEPLOY_PATH=$remote_path_q VERSION=$version_q COMPOSE_FILE=$compose_q sh -s" \
+            < deploy/remote-deploy.sh
