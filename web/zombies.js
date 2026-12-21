@@ -77,8 +77,37 @@ const hordeView=(()=>{
     }
     return rigs.get(kind);
   }
+  function humanRig(){
+    const node=traveler.clone(true),copy=new Map();
+    function pair(a,b){copy.set(a,b);a.children.forEach((child,i)=>pair(child,b.children[i]));}
+    pair(traveler,node);
+    const joint=obj=>copy.get(obj)||obj,shadow=localRig.shoeShade.clone();
+    shadow.material=localRig.shoeShade.material.clone();
+    return {traveler:node,hips:joint(localRig.hips),chest:joint(localRig.chest),head:joint(localRig.head),
+      satchel:joint(localRig.satchel),parasol:joint(localRig.parasol),sleeved:joint(localRig.sleeved),
+      parcel:joint(localRig.parcel),bottle:joint(localRig.bottle),handItem:joint(localRig.handItem),
+      gait:localRig.gait.map(j=>Object.fromEntries(Object.entries(j).map(([k,v])=>[k,joint(v)]))),
+      tresses:localRig.tresses.map(joint),shoeShade:shadow};
+  }
+  function hideHuman(a){
+    if(!a.human)return;
+    a.human.traveler.visible=false;a.human.shoeShade.visible=false;
+  }
+  function poseHuman(a,q,time,dt){
+    if(!a.human){a.human=humanRig();root.add(a.human.traveler,a.human.shoeShade);}
+    a.human.traveler.visible=true;a.human.shoeShade.visible=true;
+    const ground=floorAt(a.x,a.z);
+    animatePlayer({x:a.x,z:a.z,angle:a.angle,ground,floor:ground,jumpY:0,crouch:0,walk:a.walk,stride:a.phase,
+      run:0,reach:0,riding:false,downUntil:0,landing:0,hit:q.Hit||0,can:false,basket:false,
+      inside:false,awning:false,borrowed:false,weapon:''},time,dt,a.human);
+  }
+  function removeHuman(a){
+    if(!a?.human)return;
+    root.remove(a.human.traveler,a.human.shoeShade);a.human.shoeShade.material.dispose();a.human=null;
+  }
   const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
   function poseInfected(a,q,time){
+    hideHuman(a);
     const {node,hips,torso,head,limbs,fast,heavy,parts,scale}=rigFor(q.Kind);
     const dead=q.HP<=0,age=q.Hit?max(0,time-.01*q.Hit):99;
     const fall=dead?smooth((age-.045)/.55):0,live=1-fall;
@@ -87,7 +116,8 @@ const hordeView=(()=>{
     const recoil=sin(PI*clamp(age/.245,0,1)),stride=a.phase,walk=a.walk*live;
     const sway=cos(stride)*walk,idle=sin(time*(fast?4.6:2.8)+q.ID),side=q.ID%2?1:-1;
     const base=floorAt(a.x,a.z),size=scale*(1+.028*sin(q.ID*97));
-    node.position.set(a.x,base,a.z);node.rotation.y=a.angle;node.scale.setScalar(size);
+    const reveal=smooth(clamp((time-(a.revealAt||time))/.62,0,1));
+    node.position.set(a.x,base,a.z);node.rotation.y=a.angle;node.scale.setScalar(size*(.72+.28*reveal));
     const crouch=(fast?.059:heavy?.029:.017)+.046*attack+.024*abs(sway);
     hips.position.set(.025*sway,(.658-crouch+.009*idle)*live+.236*fall,.102*attack+.036*fall);
     hips.rotation.set(-1.51*fall,0,.043*side*fall);
@@ -114,11 +144,12 @@ const hordeView=(()=>{
       mesh.setMatrixAt(mesh.count,joint.matrixWorld);mesh.setColorAt(mesh.count++,tint);
     }
     stamp.position.set(a.x,base+.012,a.z);stamp.rotation.set(-PI/2,0,a.angle);
-    stamp.scale.set(size*(heavy?1.22:.93),size*(.73+fall*1.4),1);
+    const displaySize=size*(.72+.28*reveal);
+    stamp.scale.set(displaySize*(heavy?1.22:.93),displaySize*(.73+fall*1.4),1);
     stamp.updateMatrix();shade.setMatrixAt(shade.count++,stamp.matrix);
     if(!dead&&q.HP<q.MaxHP){
       const hp=clamp(q.HP/q.MaxHP,0,1);
-      stamp.position.set(a.x,base+size*1.865,a.z);stamp.quaternion.copy(cam.quaternion);
+      stamp.position.set(a.x,base+displaySize*1.865,a.z);stamp.quaternion.copy(cam.quaternion);
       stamp.scale.set(.62,.065,1);stamp.updateMatrix();barBack.setMatrixAt(barBack.count++,stamp.matrix);
       stamp.translateX(-.28*(1-hp));stamp.translateZ(.004);stamp.scale.set(.56*hp,.035,1);
       stamp.updateMatrix();barFill.setMatrixAt(barFill.count++,stamp.matrix);
@@ -130,6 +161,7 @@ const hordeView=(()=>{
     updateDaylight(0);
     for(const mesh of draws){mesh.count=0;mesh.visible=false;}
     nextGroan=0;
+    for(const a of actors.values())removeHuman(a);
     actors.clear();hud.hidden=true;moon.visible=false;moonLight.value=0;document.body.classList.remove('full-moon');
   }
   function update(w,now,dt){
@@ -162,7 +194,13 @@ const hordeView=(()=>{
       const distance=(a.x-p.x)**2+(a.z-p.z)**2;
       const loss=a.snapshot===q?0:wounds.damage(q,a.snapshot,ticks);
       a.snapshot=q;a.tick=ticks;
-      if(!overview&&distance>96**2)continue;
+      const exposed=!!w.FullMoon||!!q.Revealed||q.HP<=0;
+      if(!overview&&distance>96**2){hideHuman(a);continue;}
+      if(exposed&&!a.exposed&&q.HP>0&&!document.hidden){
+        foley.play('zombie-groan',a.x,a.z,floorAt(a.x,a.z)+1.2,null,0,q.Kind);
+      }
+      if(exposed&&!a.exposed)a.revealAt=time;
+      a.exposed=exposed;
       // Attacks and deaths already have server sounds. Only add a surviving
       // victim's pain cry, and hold off idle calls after combat.
       if(loss){
@@ -176,14 +214,15 @@ const hordeView=(()=>{
          ticks-max(q.Attack||0,q.Hit||0)>145){
         nearest=distance;caller=a;
       }
-      poseInfected(a,q,time);
+      if(exposed)poseInfected(a,q,time);
+      else poseHuman(a,q,time,dt);
     }
     if(caller){
       foley.play('zombie-groan',caller.x,caller.z,floorAt(caller.x,caller.z)+1.2,null,0,caller.snapshot.Kind);
       caller.nextCall=time+4.5+Math.random()*4;
       nextGroan=time+(w.FullMoon?1.15:1.8)+Math.random()*.8;
     }
-    for(const id of actors.keys())if(actors.get(id).tick!==ticks)actors.delete(id);
+    for(const [id,a] of actors)if(a.tick!==ticks){removeHuman(a);actors.delete(id);}
     for(const mesh of draws){
       mesh.visible=mesh.count>0;
       if(!mesh.visible)continue;

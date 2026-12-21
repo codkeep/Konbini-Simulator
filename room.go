@@ -3,6 +3,7 @@ package main
 import (
 	"math"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -46,6 +47,12 @@ type sound struct {
 	X, Z            float64
 	Y, Angle, Pitch float64 `json:",omitempty"`
 }
+type chatMessage struct {
+	ID   int64
+	Name string
+	Text string
+	Time string
+}
 type groundWeapon struct {
 	ID    string
 	spec  *weaponSpec
@@ -57,6 +64,8 @@ type world struct {
 	zombieState
 	Tick                   int64
 	Players                []*player
+	ChatHistory            []chatMessage `json:",omitempty"`
+	nextChatID             int64
 	Bikes                  [4]bicycle
 	Cart                   shuttle
 	Rail                   railwayState
@@ -410,6 +419,11 @@ func (w *world) apply(p *player, m command) string {
 		p.Chat = text
 		p.Until = w.Tick + 650
 		p.chatAfter = w.Tick + 55
+		w.nextChatID++
+		w.ChatHistory = append(w.ChatHistory, chatMessage{ID: w.nextChatID, Name: p.Name, Text: text, Time: time.Now().Format("15:04:05")})
+		if len(w.ChatHistory) > 10 {
+			w.ChatHistory = w.ChatHistory[len(w.ChatHistory)-10:]
+		}
 	case "attack":
 		return w.attackCommand(p, m)
 	case "drop":

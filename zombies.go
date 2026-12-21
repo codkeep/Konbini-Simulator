@@ -12,11 +12,11 @@ const (
 	zombieVehicleHitCooldown = int64(22)
 	zombieVehicleHitSpeed    = 1.15
 	zombieRadius             = .28
-	zombieMaxCount           = 36
-	zombieMoonMaxCount       = 96
+	zombieMaxCount           = 10
+	zombieMoonMaxCount       = 20
 	zombieNavCell            = 2.
 	zombieGatherRange        = 20.
-	zombieDayReserve         = 24
+	zombieDayReserve         = 10
 	zombieRetireGrace        = int64(30 * 100)
 	zombieLifetime           = int64(6 * 60 * 100)
 )
@@ -56,6 +56,7 @@ type zombie struct {
 	targetID     int
 	spawnedAt    int64
 	moonBorn     bool
+	Revealed     bool `json:",omitempty"`
 	motion       unitMotion
 }
 
@@ -358,7 +359,7 @@ func zombieNavSegmentClear(from, to point) bool {
 	return true
 }
 
-// One shared flood field per second keeps up to 96 zombies navigating around
+// One shared flood field per second keeps up to 20 zombies navigating around
 // buildings without doing a separate full-map search for every AI every tick.
 func (w *world) updateZombieNavigation() {
 	if len(w.Players) == 0 || (w.navSize != 0 && w.Tick < w.navAt) {
@@ -560,11 +561,6 @@ func (w *world) moveZombies() {
 	if w.nextSpawn == 0 || w.Tick >= w.nextSpawn {
 		// A saturated daytime population must still turn over, rather than
 		// permanently stopping perimeter spawns after the first wave.
-		if !w.FullMoon && w.zombieCount(true) >= zombieMaxCount {
-			if z := w.retireZombieCandidate(false); z != nil && w.Tick-z.spawnedAt >= 45*100 {
-				w.retireZombie(z)
-			}
-		}
 		spawned := 1
 		if w.FullMoon {
 			spawned = 3 + rand.Intn(3)
@@ -622,6 +618,7 @@ func (w *world) hurtZombie(z *zombie, dir float64, spec *weaponSpec) {
 		return
 	}
 	z.Hit = w.Tick
+	z.Revealed = true
 	z.stunUntil = w.Tick + 14
 	z.steerAt = 0
 	z.HP -= spec.Damage
@@ -654,6 +651,7 @@ func (w *world) hitZombieByVehicle(z *zombie, dir, speed float64) {
 		z.X, z.Z = to.x, to.z
 	}
 	z.Hit = w.Tick
+	z.Revealed = true
 	z.stunUntil = w.Tick + int64(clamp(14+speed*5, 14, 32))
 	z.steerAt = 0
 	z.HP -= damage
