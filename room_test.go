@@ -152,6 +152,30 @@ func TestRoom(t *testing.T) {
 	}
 }
 
+func TestChatTimestampUsesUnixMilliseconds(t *testing.T) {
+	w := fresh()
+	p, _ := w.join("clock")
+	before := time.Now().UnixMilli()
+	if err := w.apply(p, command{Type: "chat", Text: "时间测试"}); err != "" {
+		t.Fatal("chat rejected:", err)
+	}
+	after := time.Now().UnixMilli()
+	if len(w.ChatHistory) != 1 {
+		t.Fatalf("chat history length = %d, want 1", len(w.ChatHistory))
+	}
+	stamp := w.ChatHistory[0].Time
+	if stamp < before-1000 || stamp > after+1000 {
+		t.Fatalf("chat timestamp = %d, want Unix milliseconds near [%d, %d]", stamp, before, after)
+	}
+	data, err := json.Marshal(w.ChatHistory[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(data, []byte(`"Time":"`)) {
+		t.Fatalf("chat timestamp should be numeric JSON: %s", data)
+	}
+}
+
 func TestGameEndpoint(t *testing.T) {
 	origin := strings.TrimSuffix(os.Getenv("TSUKIMI_TEST_URL"), "/")
 	if origin == "" {

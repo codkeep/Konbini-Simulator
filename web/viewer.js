@@ -42,9 +42,14 @@ function fit(){
     const pitch=clamp(pose.e+framing*clamp(1+3*pose.e,0,1)-.135*aimBlend,-maxSkyPitch,1.56);
     const orbitElevation=max(.04,pitch);
     const portrait=clamp(1.28-cam.aspect,0,.94);
+    // Frame the spawn sign on narrow screens without pulling the camera
+    // behind the street lamps. Fade out as the player turns or walks away.
+    const narrow=clamp((1.52-cam.aspect)/1.06,0,1.12);
+    const plaza=netGame?.live&&narrow ? narrow*(1-eyeBlend)*(1-aimBlend)*(1-riding)*
+      T.MathUtils.smoothstep(cos(a),.35,.99)*(1-T.MathUtils.smoothstep(Math.hypot(p.x-entryX,p.z-4.18),.75,5)) : 0;
     const distance=clamp((5.29+.15*portrait-1.84*k+(.43+.98*portrait)*riding+(.94+1.53*portrait)*aboard+(4.8+6*portrait)*air-rail*(2.94+1.99*portrait))/pose.z,2.37,24);
     // Clear the centre sightline while leaving room for the avatar on narrow screens.
-    const shoulder=.205+aimBlend*clamp(.36*distance*cam.aspect-.48,0,.415);
+    const shoulder=.205-1.32*plaza+aimBlend*clamp(.36*distance*cam.aspect-.48,0,.415);
     const focus=cameraFocus.copy(traveler.position);
     const passengerAim=aimBlend>0&&canUseWeapon(p)&&p.riding;
     focus.y+=1.177-.252*k*(1-aimBlend)+.039*riding+.15*aimBlend-(p.jumpY||0)+jumpFocus-.14*(p.crouch||0);
@@ -67,7 +72,7 @@ function fit(){
     }
     // Keep the orbit above the floor while the view can tilt straight up.
     if(pitch<orbitElevation)focus.copy(cam.position).addScaledVector(cameraOffset.set(-sin(a)*cos(pitch),-sin(pitch),-cos(a)*cos(pitch)),distance);
-    cam.fov=max(46+8.3*portrait+4*k,2*Math.atan(1.16/distance)*180/PI);
+    cam.fov=max(46+8.3*portrait+4*k+35*plaza,2*Math.atan(1.16/distance)*180/PI);
     if(eyeBlend){
       // Use the animated seat transform (including aircraft bank), not the
       // head joint: sprint, weapon wind-up and hit reactions must not steer aim.
@@ -160,7 +165,11 @@ function turnView(dx,dy){
   const scale=(overview?1.016:1.394)/max(370,min(innerHeight,innerWidth));
   goal.a-=dx*scale*3.96;goal.e=clamp(goal.e+dy*scale*2.01,overview ? .095 : -maxSkyPitch,1.56);
 }
-let tap=0,press=0,dist=0;
+let tap=0,press=0,dist=0,nativeLook=false;
+function startLook(id,point,pan=false){
+  contact.set(id,{x:point.clientX,y:point.clientY,pan});
+  press=performance.now();dist=contact.size>1?99:0;
+}
 const desktopLook=(()=>{
   let mouse=!matchMedia('(pointer:coarse)').matches,mouseId=null,intent=null;
   const fingers=new Set(),locked=()=>document.pointerLockElement===canvas;
@@ -200,30 +209,29 @@ const desktopLook=(()=>{
     mouse=e.pointerType==='mouse';
     if(!mouse){fingers.add(e.pointerId);release();}
   },true);
+  addEventListener('touchstart',()=>{if(mouse){mouse=false;release()}},{capture:true,passive:true});
   for(const type of ['pointerup','pointercancel'])addEventListener(type,e=>fingers.delete(e.pointerId),true);
   // Capture before online.js closes chat, so its dismissal cannot also fire a shot.
   canvas.addEventListener('pointerdown',e=>{
-    if(netGame?.blocked||mouse&&fingers.size)return;
+    if(netGame?.blocked||nativeLook||mouse&&fingers.size)return;
     neighborhood.cancel();foley.enable();canvas.focus({preventScroll:true});
     if(mouse&&locked()){
       if(intent&&!overview&&e.button===0)netGame?.beginAttack('mouse');
       return;
     }
     if(mouse)mouseId=e.pointerId;
-    contact.set(e.pointerId,{x:e.clientX,y:e.clientY,pan:e.button!==0||e.shiftKey});
-    if(!locked())canvas.setPointerCapture(e.pointerId);
-    press=performance.now();dist=contact.size>1?99:0;
+    startLook(e.pointerId,e,e.button!==0||e.shiftKey);
+    if(!locked())capturePointer(canvas,e.pointerId);
     if(mouse&&e.button===0)request();
   },true);
   for(const type of ['pointerup','pointercancel'])addEventListener(type,e=>{if(e.pointerType==='mouse')netGame?.endAttack('mouse')},true);
   return {request,release};
 })();
-canvas.addEventListener('pointermove',e=>{
-  if(netGame?.blocked||e.pointerType==='mouse'&&document.pointerLockElement===canvas)return;
-  let old=contact.get(e.pointerId);if(!old)return;
-  const x=e.clientX,y=e.clientY,dx=x-old.x,dy=y-old.y;dist+=abs(dx)+abs(dy);
+function moveLook(id,point,shift=false){
+  const old=contact.get(id);if(!old||netGame?.blocked)return;
+  const x=point.clientX,y=point.clientY,dx=x-old.x,dy=y-old.y;dist+=abs(dx)+abs(dy);
   if(contact.size===1){
-    if(overview&&(old.pan||e.shiftKey))pan(dx,dy);
+    if(overview&&(old.pan||shift))pan(dx,dy);
     else turnView(dx,dy);
   }else if(contact.size===2){
     let pt=[...contact.values()].find(p=>p!==old);
@@ -232,16 +240,47 @@ canvas.addEventListener('pointermove',e=>{
     pan(dx*.5,dy*.5);
   }
   old.x=x;old.y=y;
-});
-function release(e){
-  if(!contact.has(e.pointerId))return;
+}
+function endLook(id,touchUp){
+  if(!contact.delete(id))return;
   const now=performance.now();
-  if(e.type==='pointerup'&&e.pointerType==='touch'&&dist<8&&now-press<280){
+  if(touchUp&&dist<8&&now-press<280){
     if(tap&&now-tap<340){reset();tap=0;}else tap=now;
   }
-  contact.delete(e.pointerId);
 }
-for(const k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(k,release);
+// Only a drag that started on the canvas can move it, even without pointer capture.
+addEventListener('pointermove',e=>{
+  if(e.pointerType==='mouse'&&document.pointerLockElement===canvas)return;
+  moveLook(e.pointerId,e,e.shiftKey);
+},true);
+for(const type of ['pointerup','pointercancel','lostpointercapture'])addEventListener(type,e=>{
+  endLook(e.pointerId,type==='pointerup'&&e.pointerType==='touch');
+},true);
+// Prefer a real touch stream once delivered. Its IDs must not collide with the
+// parallel pointer stream, which some WebViews cancel partway through a drag.
+const touchId=t=>'touch:'+t.identifier;
+canvas.addEventListener('touchstart',e=>{
+  if(netGame?.blocked)return;
+  if(e.cancelable)e.preventDefault();
+  // A fresh canvas gesture also recovers from a missing touchend. Fingers
+  // holding HUD controls are not included in targetTouches.
+  if(!nativeLook||e.targetTouches.length===1){
+    nativeLook=true;contact.clear();
+    neighborhood.cancel();foley.enable();canvas.focus({preventScroll:true});
+  }
+  for(const t of e.changedTouches)if(t.target===canvas)startLook(touchId(t),t);
+},{passive:false,capture:true});
+canvas.addEventListener('touchmove',e=>{
+  if(!nativeLook)return;
+  if(e.cancelable)e.preventDefault();
+  for(const t of e.changedTouches)moveLook(touchId(t),t);
+},{passive:false});
+for(const type of ['touchend','touchcancel'])canvas.addEventListener(type,e=>{
+  if(!nativeLook)return;
+  for(const t of e.changedTouches)endLook(touchId(t),type==='touchend');
+  if(!e.targetTouches.length)contact.clear();
+  if(!contact.size)nativeLook=false;
+});
 canvas.addEventListener('wheel',e=>{if(netGame?.blocked)return;e.preventDefault();zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode===1?.041:.00136),-.51,.51)),e.clientX,e.clientY);},{passive:false});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 function reset(){
@@ -289,7 +328,7 @@ addEventListener('keydown',e=>{
   netGame?.input();
 });
 addEventListener('keyup',e=>{if(e.code==='KeyQ')netGame?.endAttack('keyboard');if(keys.delete(e.code))netGame?.input();});
-function clearCommands(){keys.clear();contact.clear();touchHUD.release();netGame?.endAttack();p.vx=p.vz=p.speed=ride.speed=ride.steer=0;netGame?.input();}
+function clearCommands(){keys.clear();contact.clear();nativeLook=false;tap=0;touchHUD.release();netGame?.endAttack();p.vx=p.vz=p.speed=ride.speed=ride.steer=0;netGame?.input();}
 addEventListener('blur',clearCommands);
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{dirty=true;slowWindows=fastWindows=0;reflectedAt=-Infinity;last=performance.now();clearCommands();});

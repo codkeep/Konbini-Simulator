@@ -7,16 +7,15 @@ import (
 
 const (
 	zombieMoonCycleTicks     = int64(15 * 60 * 100)
-	zombieMoonTicks          = int64(120 * 100)
+	zombieMoonTicks          = int64(5 * 60 * 100)
 	zombieSpawnTicks         = int64(7 * 100)
 	zombieVehicleHitCooldown = int64(22)
 	zombieVehicleHitSpeed    = 1.15
 	zombieRadius             = .28
 	zombieMaxCount           = 10
-	zombieMoonMaxCount       = 20
+	zombieMoonMaxCount       = 40
 	zombieNavCell            = 2.
 	zombieGatherRange        = 20.
-	zombieDayReserve         = 10
 	zombieRetireGrace        = int64(30 * 100)
 	zombieLifetime           = int64(6 * 60 * 100)
 )
@@ -61,19 +60,18 @@ type zombie struct {
 }
 
 type zombieTuning struct {
-	HP                         int
-	Speed                      float64
-	MarchSpeed, MoonMarchSpeed float64
-	Damage                     int
-	Reach                      float64
-	Cooldown                   int64
-	Radius                     float64
+	HP               int
+	Speed, MoonSpeed float64
+	Damage           int
+	Reach            float64
+	Cooldown         int64
+	Radius           float64
 }
 
 var zombieKinds = map[string]zombieTuning{
-	"walker": {HP: 60, Speed: .82, MarchSpeed: 2.2, MoonMarchSpeed: 4.4, Damage: 10, Reach: .72, Cooldown: 105, Radius: .28},
-	"runner": {HP: 40, Speed: 1.55, MarchSpeed: 2.8, MoonMarchSpeed: 5.6, Damage: 14, Reach: .68, Cooldown: 62, Radius: .24},
-	"brute":  {HP: 140, Speed: .52, MarchSpeed: 1.8, MoonMarchSpeed: 3.4, Damage: 26, Reach: .86, Cooldown: 135, Radius: .42},
+	"walker": {HP: 60, Speed: 2.2, MoonSpeed: 4.4, Damage: 10, Reach: .72, Cooldown: 105, Radius: .28},
+	"runner": {HP: 40, Speed: 3.2, MoonSpeed: 5.6, Damage: 14, Reach: .68, Cooldown: 62, Radius: .24},
+	"brute":  {HP: 140, Speed: 1.8, MoonSpeed: 3.4, Damage: 26, Reach: .86, Cooldown: 135, Radius: .42},
 }
 
 var zombieBiteSpec = weaponSpec{
@@ -200,7 +198,7 @@ func (w *world) updateMoon() {
 		w.MoonAt = w.Tick + zombieMoonTicks
 		w.nextSpawn = w.Tick + 85
 		w.sound("moon-rise", 0, 0)
-		for i := 0; i < 24; i++ {
+		for i, missing := 0, zombieMoonMaxCount-w.zombieCount(true); i < missing; i++ {
 			// The opening wave always contains all three variants.
 			w.spawnZombie([3]string{"walker", "runner", "brute"}[i%3], true)
 		}
@@ -228,7 +226,7 @@ func (w *world) retireZombie(z *zombie) {
 }
 
 // Prefer retiring distant moon-wave spawns; nearby fights get a grace period.
-// The grace deadline bounds cleanup even if all 96 zombies stay near players.
+// The grace deadline bounds cleanup even if the entire wave stays near players.
 func (w *world) retireZombieCandidate(nearbyAllowed bool) *zombie {
 	var candidate *zombie
 	best := math.Inf(-1)
@@ -257,14 +255,14 @@ func (w *world) updateZombiePopulation() {
 	}
 	w.populationAt = w.Tick + 100
 	if w.reclaimAt != 0 {
-		for i := 0; i < 4 && w.zombieCount(true) > zombieDayReserve; i++ {
+		for i := 0; i < 4 && w.zombieCount(true) > zombieMaxCount; i++ {
 			z := w.retireZombieCandidate(w.Tick >= w.reclaimAt)
 			if z == nil {
 				break
 			}
 			w.retireZombie(z)
 		}
-		if w.zombieCount(true) <= zombieDayReserve {
+		if w.zombieCount(true) <= zombieMaxCount {
 			w.reclaimAt = 0
 		}
 	}
@@ -276,7 +274,9 @@ func (w *world) updateZombiePopulation() {
 }
 
 func (w *world) zombieTargetable(p *player) bool {
-	return p != nil && p.HP > 0 && p.Deck == 0 && p.GuardUntil <= w.Tick && w.car(p.ID) == nil && w.mount(p.ID) == nil
+	// Occupants track their seats every tick. Pursue them on the ground, even
+	// when the vehicle itself shields them from bites.
+	return p != nil && p.HP > 0 && p.Deck == 0 && p.GuardUntil <= w.Tick
 }
 
 func (w *world) nearestZombieTarget(z *zombie) *player {
@@ -359,13 +359,12 @@ func zombieNavSegmentClear(from, to point) bool {
 	return true
 }
 
-// One shared flood field per second keeps up to 20 zombies navigating around
-// buildings without doing a separate full-map search for every AI every tick.
+// Share one flood field across the horde; refresh often enough for moving cars.
 func (w *world) updateZombieNavigation() {
 	if len(w.Players) == 0 || (w.navSize != 0 && w.Tick < w.navAt) {
 		return
 	}
-	w.navAt = w.Tick + 100
+	w.navAt = w.Tick + 25
 	if w.navSize == 0 {
 		w.navSize = int(math.Ceil(2 * district.Half / zombieNavCell))
 		if w.navSize < 1 {
@@ -447,7 +446,7 @@ func (w *world) updateZombieNavigation() {
 func (w *world) zombieWaypoint(z *zombie, target *player) point {
 	goal := point{target.X, target.Z}
 	from := point{z.X, z.Z}
-	if w.navSize == 0 || math.Hypot(goal.x-from.x, goal.z-from.z) < 3 && !w.shielded(from, goal, 0) {
+	if w.navSize == 0 || math.Hypot(goal.x-from.x, goal.z-from.z) < 8 && !w.shieldedFor(from, goal, 0, target) {
 		return goal
 	}
 	index := w.zombieNavIndex(z.X, z.Z)
@@ -474,6 +473,38 @@ func (w *world) zombieWaypoint(z *zombie, target *player) point {
 	return goal
 }
 
+func (w *world) zombieSteering(z *zombie, target *player, distance, bodyRadius float64) float64 {
+	from := point{z.X, z.Z}
+	const lookAhead = .65
+	// Close right up to the occupied vehicle instead of swerving away from
+	// its hull. The movement step still checks every physical obstacle.
+	if distance < 8 {
+		probe := from
+		if c := w.car(target.ID); c != nil {
+			body := box{c.X, c.Z, c.spec().W, c.spec().D, c.Angle}
+			if body.push(&probe, bodyRadius+lookAhead) {
+				return math.Atan2(target.X-z.X, target.Z-z.Z)
+			}
+		} else if b := w.mount(target.ID); b != nil && b.push(&probe, bodyRadius+lookAhead) {
+			return math.Atan2(target.X-z.X, target.Z-z.Z)
+		}
+	}
+	goal := w.zombieWaypoint(z, target)
+	heading := math.Atan2(goal.x-z.X, goal.z-z.Z)
+	side := 1.
+	if z.ID%2 == 0 {
+		side = -1
+	}
+	for _, offset := range [...]float64{0, .55, -.55, 1.1, -1.1, 1.65, -1.65, 2.2, -2.2} {
+		yaw := heading + side*offset
+		q := point{z.X + math.Sin(yaw)*lookAhead, z.Z + math.Cos(yaw)*lookAhead}
+		if w.zombiePathClear(from, q, bodyRadius) {
+			return yaw
+		}
+	}
+	return heading
+}
+
 func (w *world) moveZombie(z *zombie, target *player) {
 	tuning := z.tuning()
 	if target == nil || w.Tick < z.stunUntil {
@@ -486,36 +517,15 @@ func (w *world) moveZombie(z *zombie, target *player) {
 	}
 	speed := tuning.Speed
 	if w.FullMoon {
-		speed *= 1.25
-	}
-	// Long-distance assembly is separate from close-range combat balance.
-	if distance > zombieGatherRange {
-		speed = tuning.MarchSpeed
-		if w.FullMoon {
-			speed = tuning.MoonMarchSpeed
-		}
+		speed = tuning.MoonSpeed
 	}
 	if distance <= tuning.Reach*.78 && !w.shielded(point{z.X, z.Z}, point{target.X, target.Z}, 0) {
 		z.Angle = math.Atan2(dx, dz)
 		return
 	}
 	if w.Tick >= z.steerAt {
-		goal := w.zombieWaypoint(z, target)
-		z.steerYaw = math.Atan2(goal.x-z.X, goal.z-z.Z)
-		z.steerAt = w.Tick + 20
-		// Prefer a clear short look-ahead, trying a stable side around vehicles.
-		side := 1.
-		if z.ID%2 == 0 {
-			side = -1
-		}
-		for _, offset := range [...]float64{0, .55, -.55, 1.1, -1.1, 1.65, -1.65, 2.2, -2.2} {
-			yaw := z.steerYaw + side*offset
-			goal := point{z.X + math.Sin(yaw)*.65, z.Z + math.Cos(yaw)*.65}
-			if w.zombiePathClear(point{z.X, z.Z}, goal, tuning.Radius) {
-				z.steerYaw = yaw
-				break
-			}
-		}
+		z.steerYaw = w.zombieSteering(z, target, distance, tuning.Radius)
+		z.steerAt = w.Tick + 10
 	}
 	z.Angle = turn(z.Angle + turn(z.steerYaw-z.Angle)*ease(12))
 	dx, dz = math.Sin(z.steerYaw)*speed, math.Cos(z.steerYaw)*speed
@@ -537,7 +547,7 @@ func (w *world) attackZombie(z *zombie, target *player) {
 		tuning.Damage = tuning.Damage * 3 / 2
 	}
 	distance := math.Hypot(target.X-z.X, target.Z-z.Z)
-	if distance > tuning.Reach || target.JumpY > 1.05 {
+	if distance > tuning.Reach || target.JumpY > 1.05 || w.car(target.ID) != nil || w.mount(target.ID) != nil {
 		return
 	}
 	if w.shieldedFor(point{z.X, z.Z}, point{target.X, target.Z}, 0, nil) {
@@ -592,9 +602,13 @@ func (w *world) moveZombies() {
 		target := w.playerByID(z.targetID)
 		if !w.zombieTargetable(target) || (w.Tick+int64(z.ID))%25 == 0 {
 			target = w.nearestZombieTarget(z)
+			previous := z.targetID
 			z.targetID = 0
 			if target != nil {
 				z.targetID = target.ID
+			}
+			if z.targetID != previous {
+				z.steerAt = 0
 			}
 		}
 		x0, z0 := z.X, z.Z
@@ -613,7 +627,7 @@ func (w *world) attackZombies() {
 	}
 }
 
-func (w *world) hurtZombie(z *zombie, dir float64, spec *weaponSpec) {
+func (w *world) hurtZombie(z *zombie, dir float64, spec *weaponSpec, owner int) {
 	if z == nil || !z.alive() || spec == nil || spec.Damage <= 0 {
 		return
 	}
@@ -630,6 +644,11 @@ func (w *world) hurtZombie(z *zombie, dir float64, spec *weaponSpec) {
 		}
 		return
 	}
+	w.killZombie(z, owner)
+}
+
+func (w *world) killZombie(z *zombie, owner int) {
+	w.awardKill(owner)
 	z.HP = 0
 	z.deadUntil = w.Tick + 90
 	w.Sounds = append(w.Sounds, sound{Kind: "zombie-death", Voice: z.Kind, X: z.X, Z: z.Z, Y: 1.2})
@@ -637,7 +656,7 @@ func (w *world) hurtZombie(z *zombie, dir float64, spec *weaponSpec) {
 
 // hitZombieByVehicle keeps vehicle impacts separate from weapon damage. Vehicles
 // do not take damage here; only the zombie receives speed-based damage and force.
-func (w *world) hitZombieByVehicle(z *zombie, dir, speed float64) {
+func (w *world) hitZombieByVehicle(z *zombie, dir, speed float64, owner int) {
 	if z == nil || !z.alive() || speed < zombieVehicleHitSpeed || z.vehicleHitAt > 0 && w.Tick-z.vehicleHitAt < zombieVehicleHitCooldown {
 		return
 	}
@@ -656,12 +675,9 @@ func (w *world) hitZombieByVehicle(z *zombie, dir, speed float64) {
 	z.steerAt = 0
 	z.HP -= damage
 	w.sound("impact", z.X, z.Z)
-	if z.HP > 0 {
-		return
+	if z.HP <= 0 {
+		w.killZombie(z, owner)
 	}
-	z.HP = 0
-	z.deadUntil = w.Tick + 90
-	w.Sounds = append(w.Sounds, sound{Kind: "zombie-death", Voice: z.Kind, X: z.X, Z: z.Z, Y: 1.2})
 }
 
 // Vehicle impacts may start with a zombie inside the vehicle footprint. The

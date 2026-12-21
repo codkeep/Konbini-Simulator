@@ -2,5 +2,8 @@
 #moon-status[hidden]{display:none}#moon-status strong{font-weight:600;letter-spacing:.04em}#moon-status span{border-left:1px solid #b6cede44;padding-left:10px;font-variant-numeric:tabular-nums;color:#b9d9e3}
 .full-moon #moon-status{border-color:#e29baf88;background:#4a273eaa;color:#ffe0e5}.full-moon #moon-status span{color:#ffd49d}
 @media(max-width:640px){#moon-status{top:calc(env(safe-area-inset-top,0px) + 62px);padding:6px 9px;gap:7px;font-size:11px;white-space:nowrap}}
-@media(max-width:840px){.touch #moon-status{top:calc(var(--top) + 53px);padding:6px 9px;white-space:nowrap}}
+@media(max-width:679px){.touch #moon-status{top:calc(var(--top) + 53px);padding:6px 9px;white-space:nowrap}}
+@media(min-width:680px) and (max-width:960px){.touch #moon-status{left:calc(50% - 116px);top:calc(var(--top) + 7px);white-space:nowrap}}
 .touch:has(#touch-info[open]) #moon-status{visibility:hidden}
+#moon-status #kill-score{color:#ffe19a;font-weight:700;white-space:nowrap}
+@media(max-width:640px){#moon-status span{padding-left:7px}}

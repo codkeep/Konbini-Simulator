@@ -16,9 +16,13 @@ const netGame=(()=>{
   const $=id=>document.getElementById(id);
   const lobby=$('lobby'),form=$('join'),nick=$('nick'),roll=$('roll'),enter=$('enter'),issue=$('issue');
   const chat=$('chat'),line=$('line'),notice=$('notice'),tags=$('names');
+  const chatHistory=document.createElement('section');
+  chatHistory.id='chat-history';chatHistory.hidden=true;chatHistory.setAttribute('aria-live','polite');chatHistory.setAttribute('aria-label','最近聊天记录');
+  document.body.append(chatHistory);
   const nicknameKey='tsukimi-online:nickname',maxNicknameLength=12;
   const actors=new Map(),anchor=v(),buttons=['KeyW','KeyS','KeyA','KeyD','Space','KeyR','KeyF'];
   let socket=null,me=0,world=null,timeout,tip,receipt=0,lastInput=0,lastKeys=0,lastYaw=0,composing=false;
+  let chatHistorySeq=0,chatHistoryTimer=0;
   let pendingReload=null,playerPoseTime=null;
   const live=()=>!!world,blocked=()=>!world||!chat.hidden;
   const rand=a=>a[Math.floor(Math.random()*a.length)];
@@ -49,6 +53,29 @@ const netGame=(()=>{
   }
   function toast(text){
     clearTimeout(tip);notice.hidden=false;notice.textContent=text;tip=setTimeout(()=>notice.hidden=true,2050);
+  }
+  function formatChatTime(value){
+    if(value===null||value===undefined||value==='')return '';
+    const date=new Date(Number(value));
+    if(Number.isNaN(date.getTime()))return String(value);
+    return [date.getHours(),date.getMinutes(),date.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':');
+  }
+  function chatKey(item){return item?.ID??`${item?.Time||''}|${item?.Name||''}|${item?.Text||''}`;}
+  function clearChatHistory(){
+    clearTimeout(chatHistoryTimer);chatHistoryTimer=0;chatHistorySeq=0;chatHistory.hidden=true;chatHistory.replaceChildren();
+  }
+  function showChatHistory(items,persist=false){
+    const list=Array.isArray(items)?items.slice(-5):[],latest=list[list.length-1];
+    if(!latest){clearChatHistory();return;}
+    if(chatKey(latest)!==chatHistorySeq){
+      chatHistorySeq=chatKey(latest);chatHistory.replaceChildren();
+    for(const item of list){
+      const row=document.createElement('div'),time=document.createElement('time'),name=document.createElement('b'),text=document.createElement('span');
+      row.className='chat-history-row';time.textContent=formatChatTime(item.Time);name.textContent=item.Name||'玩家';text.textContent=item.Text||'';
+      row.append(time,name,text);chatHistory.append(row);
+      }
+    }
+    chatHistory.hidden=false;clearTimeout(chatHistoryTimer);chatHistoryTimer=persist?0:setTimeout(()=>{chatHistory.hidden=true},5000);
   }
   function send(obj){if(socket?.readyState===1&&socket.bufferedAmount<16384)socket.send(JSON.stringify(obj));}
   // Keep one echo in flight. The 25 Hz room update interval is not ping.
@@ -162,19 +189,19 @@ const netGame=(()=>{
     input();send({type:'drop'});
   }
   function closeChat(){
-    line.value='';chat.hidden=true;composing=false;canvas.focus({preventScroll:true});
+    line.value='';chat.hidden=true;composing=false;clearTimeout(chatHistoryTimer);chatHistoryTimer=0;chatHistory.hidden=true;canvas.focus({preventScroll:true});
     desktopLook.request();
   }
   function openChat(){
     if(blocked())return;
     endAttack();
-    desktopLook.release();clearCommands();chat.hidden=false;line.oninput();line.focus({preventScroll:true});updatePrompt(null);
+    desktopLook.release();clearCommands();chat.hidden=false;showChatHistory(world?.ChatHistory,true);line.oninput();line.focus({preventScroll:true});updatePrompt(null);
   }
   $('end-chat').onclick=closeChat;
   $('say-key').onclick=openChat;
   function submit(){
     const text=line.value.trim();
-    if(Array.from(text).length>80){toast('每条消息最多 80 个字');return;}
+    if(Array.from(text).length>32){toast('每条消息最多 32 个字');return;}
     if(text)send({type:'chat',text});closeChat();
   }
   form.querySelector('img').src=badge.image.toDataURL();
@@ -197,7 +224,15 @@ const netGame=(()=>{
   nick.oncompositionend=()=>{composing=false;saveNickname();};
   line.oninput=()=>chat.querySelector('button').disabled=!line.value.trim();
   chat.onsubmit=e=>{e.preventDefault();if(!composing)submit()};
-  canvas.addEventListener('pointerdown',()=>{if(!chat.hidden)closeChat()});
+  // Let the camera see the blocked state before dismissing chat. A touch
+  // pointer can precede touchstart; use its release as the pointer-only fallback.
+  canvas.addEventListener('pointerdown',e=>{if(!chat.hidden&&e.pointerType!=='touch')closeChat()});
+  canvas.addEventListener('pointerup',e=>{if(!chat.hidden&&e.pointerType==='touch')closeChat()});
+  canvas.addEventListener('touchstart',e=>{
+    if(chat.hidden)return;
+    if(e.cancelable)e.preventDefault();
+    closeChat();
+  },{passive:false});
   addEventListener('keydown',e=>{
     if(!world||e.isComposing||composing||e.keyCode===229)return;
     if(e.key==='Escape'&&!chat.hidden){e.preventDefault();closeChat();return;}
@@ -268,12 +303,13 @@ const netGame=(()=>{
     w.Weapons??=world?.Weapons;
     const first=!world,elapsed=first?0:(w.Tick-world.Tick)*.01,now=performance.now();
     if(!first&&!document.hidden)intervalMs=intervalMs===null?now-receipt:intervalMs*.85+(now-receipt)*.15;
-    world=w;receipt=now;dirty=true;
+    world=w;receipt=now;dirty=true;showChatHistory(w.ChatHistory,!chat.hidden);
     if(first){
       sampleLink(now);
       gameHelp.enter();clearTimeout(timeout);lobby.hidden=true;canvas.focus({preventScroll:true});
       lastInput=lastKeys=0;ride.follow=true;
     }
+    killBoard(w.Players,me);
     syncWeapons(w.Weapons);
     coastLine.receive(w);
     if(first)coastLine.update(w.Tick*.01,.04,true);
@@ -369,7 +405,8 @@ const netGame=(()=>{
     desktopLook.release();
     clearTimeout(timeout);const old=socket;socket=null;old?.close();
     for(const [id,a]of actors)remove(id,a);
-    me=0;world=null;playerPoseTime=null;updateHorde(null);wounds.clear();gameHelp.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
+    killBoard([],0);
+    me=0;world=null;playerPoseTime=null;updateHorde(null);wounds.clear();gameHelp.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;clearChatHistory();lobby.hidden=false;
     waiting(false);issue.textContent=msg;composing=false;
     Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,weapon:'',attack:0,hit:0,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
     p.downUntil=p.guardUntil=p.crouch=p.jumpY=p.landing=p.run=0;syncWeapons();drawProjectiles();

@@ -14,8 +14,8 @@ const hordeView=(()=>{
   const actors=new Map(),rigs=new Map(),draws=[];
   let nextGroan=0;
   const hud=document.createElement('div');hud.id='moon-status';hud.hidden=true;
-  hud.setAttribute('role','timer');hud.setAttribute('aria-label','月圆倒计时');
   const phase=document.createElement('strong'),clock=document.createElement('span');
+  clock.setAttribute('role','timer');clock.setAttribute('aria-label','月圆倒计时');
   hud.append(phase,clock);document.body.append(hud);
   // A full wave shares one draw per joint and material, even during hit flashes.
   const materials=new Map(),tint=new T.Color(),stamp=new T.Object3D();
@@ -98,7 +98,7 @@ const hordeView=(()=>{
     a.human.traveler.visible=true;a.human.shoeShade.visible=true;
     const ground=floorAt(a.x,a.z);
     animatePlayer({x:a.x,z:a.z,angle:a.angle,ground,floor:ground,jumpY:0,crouch:0,walk:a.walk,stride:a.phase,
-      run:0,reach:0,riding:false,downUntil:0,landing:0,hit:q.Hit||0,can:false,basket:false,
+      run:q.Kind==='runner'?1:0,stepSize:1,reach:0,riding:false,downUntil:0,landing:0,hit:q.Hit||0,can:false,basket:false,
       inside:false,awning:false,borrowed:false,weapon:''},time,dt,a.human);
   }
   function removeHuman(a){
@@ -114,6 +114,7 @@ const hordeView=(()=>{
     const attackAge=q.Attack?max(0,time-.01*q.Attack):99;
     const attack=dead?0:sin(PI*clamp(attackAge/(heavy?.56:fast?.29:.4),0,1));
     const recoil=sin(PI*clamp(age/.245,0,1)),stride=a.phase,walk=a.walk*live;
+    const rush=moonLight.value*walk;
     const sway=cos(stride)*walk,idle=sin(time*(fast?4.6:2.8)+q.ID),side=q.ID%2?1:-1;
     const base=floorAt(a.x,a.z),size=scale*(1+.028*sin(q.ID*97));
     const reveal=smooth(clamp((time-(a.revealAt||time))/.62,0,1));
@@ -121,14 +122,14 @@ const hordeView=(()=>{
     const crouch=(fast?.059:heavy?.029:.017)+.046*attack+.024*abs(sway);
     hips.position.set(.025*sway,(.658-crouch+.009*idle)*live+.236*fall,.102*attack+.036*fall);
     hips.rotation.set(-1.51*fall,0,.043*side*fall);
-    torso.rotation.set(((fast?.43:heavy?.21:.165)+.042*idle+.36*attack-.39*recoil)*live,
+    torso.rotation.set(((fast?.43:heavy?.21:.165)+.14*rush+.042*idle+.36*attack-.39*recoil)*live,
       -.17*sway+.22*side*attack,(fast?.036:.071)*sway+side*(heavy?.014:.072)*live+.12*recoil);
     head.rotation.set((fast?-.34:-.125)-.04*idle+.21*recoil-.13*attack,.17*sway+.071*idle,
       side*(fast?.04:heavy?.07:.175)+.066*sin(time*3.7+q.ID));
     for(const {s,arm,fore,thigh,shin,foot} of limbs){
       const swing=s*sway,lift=max(0,s*sin(stride))*walk,drag=!fast&&!heavy&&s===side;
-      const reach=(fast?.242:drag?.095:.153)*swing;
-      const stepHeight=lift*(fast?.174:drag?.021:.077);
+      const reach=((fast?.242:drag?.095:.153)+.074*rush)*swing;
+      const stepHeight=lift*((fast?.174:drag?.021:.077)+.063*rush);
       bend(thigh,shin,.29,.286,reach+.08*attack,.658-crouch+.009*idle-.105-stepHeight,1,1);
       thigh.rotation.x=thigh.rotation.x*live+(-.26-.12*s)*fall;
       shin.rotation.x=shin.rotation.x*live+(.32+.14*s)*fall;
@@ -187,7 +188,8 @@ const hordeView=(()=>{
         actors.set(q.ID,a);
       }
       const meters=Math.hypot(q.X-a.x,q.Z-a.z)*blend;
-      a.phase+=min(.16,meters)*PI/(q.Kind==='runner'?.71:q.Kind==='brute'?.56:.46);
+      const step=q.Kind==='runner'?1:q.Kind==='brute'?.65:walkStep;
+      a.phase+=min(.36,meters)*PI/(step+.29*moonLight.value);
       a.walk+=(min(1,meters/max(.001,dt*.37))-a.walk)*blend;
       a.x+=(q.X-a.x)*blend;a.z+=(q.Z-a.z)*blend;
       const target=q.Angle||0;a.angle+=Math.atan2(Math.sin(target-a.angle),Math.cos(target-a.angle))*blend;

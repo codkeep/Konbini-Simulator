@@ -1,3 +1,7 @@
+// Embedded browsers can expose capture but reject it for a live touch.
+function capturePointer(target,id){
+  try{target.setPointerCapture?.(id)}catch{} // Fall back to implicit touch capture.
+}
 // A captured thumb belongs to its control, never to the camera's pinch gesture.
 const touchHUD=(()=>{
   const el=id=>document.getElementById(id),root=el('touch-hud'),body=document.body;
@@ -13,7 +17,7 @@ const touchHUD=(()=>{
   for(const [key,bit] of [['lift-key',32],['lower-key',64]]){
     const btn=el(key);btn.onpointerdown=e=>{
       if(liftId!==null||flight.hidden||drive.hidden||netGame.blocked)return;
-      e.preventDefault();liftId=e.pointerId;lift=bit;btn.setPointerCapture(liftId);btn.classList.add('held');netGame.input();
+      e.preventDefault();liftId=e.pointerId;lift=bit;capturePointer(btn,liftId);btn.classList.add('held');netGame.input();
     };
     for(const type of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(type,release);
   }
@@ -23,8 +27,13 @@ const touchHUD=(()=>{
     if(!active)release();
   }
   setTouch(enabled);
-  coarse.addEventListener('change',()=>setTouch(coarse.matches));
+  coarse.addEventListener?.('change',()=>setTouch(coarse.matches));
   addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!enabled)setTouch(true)},true);
+  addEventListener('touchstart',()=>{if(!enabled)setTouch(true)},{capture:true,passive:true});
+  // Leave the native editing menu available in the nickname and chat fields.
+  for(const type of ['selectstart','contextmenu','dragstart'])document.addEventListener(type,e=>{
+    if(enabled&&!e.target.closest?.('input,textarea,[contenteditable=true]'))e.preventDefault();
+  },true);
   function move(e){
     if(e.pointerId!==moveId)return;
     const dx=(e.clientX-cx)/range,dy=(e.clientY-cy)/range,d=Math.hypot(dx,dy),k=1/max(1,d);
@@ -37,14 +46,14 @@ const touchHUD=(()=>{
   }
   pad.onpointerdown=e=>{
     if(moveId!==null||netGame.blocked||overview||e.button!==0)return;
-    e.preventDefault();foley.enable();moveId=e.pointerId;pad.setPointerCapture(moveId);
+    e.preventDefault();foley.enable();moveId=e.pointerId;capturePointer(pad,moveId);
     const rect=pad.getBoundingClientRect();cx=rect.left+rect.width/2;cy=rect.top+rect.height/2;range=rect.width*.337;
     pad.classList.add('held');move(e);
   };
   pad.onpointermove=move;
   brake.onpointerdown=e=>{
     if(brakeId!==null||netGame.blocked||drive.hidden||e.button!==0)return;
-    e.preventDefault();brakeId=e.pointerId;brake.setPointerCapture(brakeId);
+    e.preventDefault();brakeId=e.pointerId;capturePointer(brake,brakeId);
     brake.classList.add('held');netGame.input();
   };
   function release(e){
@@ -66,14 +75,13 @@ const touchHUD=(()=>{
     pad.addEventListener(event,release);brake.addEventListener(event,release);
   }
   addEventListener('resize',()=>release());
-  root.oncontextmenu=e=>e.preventDefault();
   root.addEventListener('pointerdown',()=>foley.enable());
   // Keep the long-press shortcut alongside the dedicated overview button.
   let viewPointer=null,viewTimer=0;
   function cancelView(){clearTimeout(viewTimer);viewPointer=null;}
   view.onpointerdown=e=>{
     if(e.button!==0||viewPointer!==null||netGame.blocked)return;
-    viewPointer=e.pointerId;view.setPointerCapture(viewPointer);
+    viewPointer=e.pointerId;capturePointer(view,viewPointer);
     viewTimer=setTimeout(()=>{
       cancelView();
       if(!netGame.blocked)toggleOverview();
@@ -110,7 +118,7 @@ const touchHUD=(()=>{
   syncFullscreen();
   attack.onpointerdown=e=>{
     if(e.button!==0||attackId!==null||netGame.blocked||overview||!canUseWeapon(p))return;
-    e.preventDefault();foley.enable();attackId=e.pointerId;attack.setPointerCapture(attackId);
+    e.preventDefault();foley.enable();attackId=e.pointerId;capturePointer(attack,attackId);
     attack.classList.add('held');netGame.beginAttack('touch');
   };
   for(const event of ['pointerup','pointercancel','lostpointercapture'])attack.addEventListener(event,release);
@@ -152,14 +160,14 @@ const touchHUD=(()=>{
     let pointer=null;
     button.onpointerdown=e=>{
       if(e.button!==0||pointer!==null)return;
-      pointer=e.pointerId;button.setPointerCapture(pointer);
+      pointer=e.pointerId;capturePointer(button,pointer);
     };
     button.onpointerup=e=>{
       if(e.pointerId!==pointer)return;
       pointer=null;
       if(button.contains(document.elementFromPoint(e.clientX,e.clientY)))toggle();
     };
-    button.onlostpointercapture=e=>{if(e.pointerId===pointer)pointer=null};
+    button.onpointercancel=button.onlostpointercapture=e=>{if(e.pointerId===pointer)pointer=null};
     button.onclick=e=>{if(e.detail===0)toggle()};
   }
   function updateSound(){iconButton(sound,foley.muted,foley.muted?'恢复声音':'静音')}

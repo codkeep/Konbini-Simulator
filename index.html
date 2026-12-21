@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>月见便利店 · 雨夜街角</title><link rel="icon" href="data:,">
-<style>*{margin:0;padding:0}html,body,canvas{width:100%;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none;user-select:none}body{background:#101630}canvas{display:block;cursor:grab;outline:0}canvas:active{cursor:grabbing}
+<style>*{margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}html,body,canvas{width:100%;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none}body{background:#101630}canvas{display:block;cursor:grab;outline:0}canvas:active{cursor:grabbing}
 #journey{
   --distance:.2;position:fixed;inset:0;z-index:100;overflow:hidden;isolation:isolate;
   color:#fff9e5;background:#173452;
@@ -237,8 +237,8 @@ const gameLoading=(()=>{
 }
 @media(max-height:520px){#interaction:not([hidden]){min-height:54px;padding-block:4px;bottom:max(8px,env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:reduce){#interaction:not([hidden]),#interaction kbd{animation:none;transition:none}}
-#lobby,#names,#chat,#notice{font:14px/1.45 'Microsoft YaHei UI','PingFang SC',sans-serif;color:#fffbed;position:fixed;box-sizing:border-box}
-#lobby[hidden],#chat[hidden],#names [hidden]{display:none}
+#lobby,#names,#chat,#notice,#chat-history{font:14px/1.45 'Microsoft YaHei UI','PingFang SC',sans-serif;color:#fffbed;position:fixed;box-sizing:border-box}
+#lobby[hidden],#chat[hidden],#chat-history[hidden],#names [hidden]{display:none}
 #lobby{inset:0;display:grid;place-items:center;z-index:5;background:#08162929;overflow:auto;touch-action:pan-y}
 #join,#chat{border-radius:8px;background:#102f41f2;border:1px solid #a2eadd8a;backdrop-filter:blur(13px);box-shadow:0 12px 34px #08133252,inset 0 0 0 2px #112e407a}
 #join{box-sizing:border-box;position:relative;left:min(17%,260px);width:min(350px,100vw - 32px);padding:25px 26px 26px;overflow:hidden}
@@ -249,7 +249,7 @@ const gameLoading=(()=>{
 #join label{display:flex;justify-content:space-between;color:#dcf5f1;font-weight:600;align-items:center;margin:0 0 7px}
 #count{font-size:12px;font-weight:400;color:#bcdee0}
 .name-row{display:flex;gap:9px}
-#join input,#chat input{box-sizing:border-box;min-width:0;flex:1;font:inherit;font-size:16px;user-select:text;outline:0;touch-action:manipulation}
+#join input,#chat input{box-sizing:border-box;min-width:0;flex:1;font:inherit;font-size:16px;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;outline:0;touch-action:manipulation}
 #nick{border-radius:5px;padding:0 13px;background:#f3fbf6;color:#13384a;border:2px solid transparent;caret-color:#007f78}
 #nick:focus{border-color:#5ae0cf}
 #join button,#chat button{display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;height:46px;min-width:46px;font:inherit;font-weight:bold;border:0;border-radius:5px;touch-action:manipulation;transition:filter .14s,transform .14s}
@@ -265,7 +265,13 @@ const gameLoading=(()=>{
 #chat input{border:0;background:transparent;color:#fffef1;height:42px}
 #chat input::placeholder{color:#b9ced2}
 #chat button{color:#11314a;background:#ffcf66;height:40px;min-width:42px}
-#notice{z-index:4;top:9%;left:50%;transform:translateX(-50%);background:#12304cea;padding:7px 14px;border-radius:6px;text-align:center;width:max-content;max-width:90vw}
+#chat-history:not([hidden]){z-index:3;display:flex;flex-direction:column;gap:3px;left:50%;bottom:calc(max(5.6vh,15px + env(safe-area-inset-bottom)) + 64px);transform:translateX(-50%);width:min(460px,100vw - 24px);padding:3px 5px;overflow:visible;pointer-events:none;color:#eafff7;background:transparent;border:0;box-shadow:none;backdrop-filter:none;text-shadow:0 1px 3px #06152bcc}
+#chat-history:not([hidden]):before{content:'最近聊天';color:#8ce1d6;font-size:11px;font-weight:700;letter-spacing:.08em}
+.chat-history-row{display:grid;grid-template-columns:58px max-content minmax(0,1fr);gap:7px;align-items:baseline;min-width:0;line-height:20px}
+.chat-history-row time{color:#b9d5d7;font:11px/1.2 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chat-history-row b{color:#ffda82;font-size:12px;white-space:nowrap}
+.chat-history-row span{min-width:0;color:#fffbed;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+#notice{pointer-events:none;z-index:4;top:9%;left:50%;transform:translateX(-50%);background:#12304cea;padding:7px 14px;border-radius:6px;text-align:center;width:max-content;max-width:90vw}
 #names{pointer-events:none;inset:0;overflow:hidden;z-index:1}
 #game-perf:not([hidden]){
   position:fixed;z-index:2;pointer-events:none;display:flex;align-items:center;gap:9px;
@@ -361,7 +367,7 @@ a.game-help-meta:is(:hover,:focus-visible) span:last-child{text-decoration:under
 @media (max-width:600px) and (pointer:fine){
   body:has(#interaction[data-drive]:not([hidden])) :is(#game-help,#game-help-reopen){bottom:calc(150px + env(safe-area-inset-bottom));max-height:calc(100dvh - 165px)}
 }
-@media(pointer:coarse){#game-help,#game-help-reopen{display:none!important}}
+body.touch #game-help,body.touch #game-help-reopen{display:none}
 @media (max-width:300px){.game-help-meta{flex-direction:column;align-items:flex-start;gap:0}}
 body.touch{
   --left:max(17px,env(safe-area-inset-left) + 9px);--right:max(17px,env(safe-area-inset-right) + 9px);
@@ -370,10 +376,10 @@ body.touch{
   --action-y:calc(var(--base) + (var(--dial) - var(--main)) / 2);--attack-gap:28px;
   --hud-line:1px solid #c5f9f794;--hud-bg:linear-gradient(137deg,#123c4fd9,#10233ad6);
   --hud-shadow:inset 0 1px #efffff29,0 3px 9px #05162c45;
-  -webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
 }
 #touch-hud{position:fixed;inset:0;z-index:3;pointer-events:none;color:#edfffa;font:600 13px/1.25 'Microsoft YaHei UI','PingFang SC',sans-serif}
-#touch-hud button,#move-pad,body.touch #interaction button{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+#touch-hud button,#move-pad,body.touch #interaction button{pointer-events:auto;touch-action:none;cursor:pointer}
 #touch-hud button{position:absolute;background:none;outline-offset:3px;color:inherit;font:inherit;border:0;display:grid;place-items:center;box-sizing:border-box}
 #touch-hud .glass,#touch-hud .disc,.touch #interaction [role=status]{background:var(--hud-bg);box-shadow:var(--hud-shadow);border:var(--hud-line);backdrop-filter:blur(7px)}
 #touch-hud .glass{position:absolute;top:var(--top);border-radius:24px;height:46px;display:flex;align-items:center}
@@ -454,6 +460,9 @@ body.mouse-look canvas,body.mouse-look canvas:active{cursor:none}
 .touch:is([data-control=bike],[data-control=driver],[data-control=passenger],[data-control=train]) #interaction [role=status]{top:calc(var(--top) + 58px);left:var(--left);right:auto;bottom:auto;text-align:left;max-width:none}
 .touch #chat:not([hidden]){bottom:max(var(--base),var(--keyboard,0px) + 8px);gap:7px;padding:6px 6px 6px 12px}
 .touch #chat #end-chat{display:flex;min-width:38px;background:none;color:#d5f3ed}
+.touch #chat-history:not([hidden]){left:var(--left);right:auto;top:calc(var(--top) + 120px);bottom:auto;transform:none;width:min(78vw,360px);padding:3px 5px}
+.touch #chat-history:not([hidden]):before{font-size:10px}
+.touch .chat-history-row{grid-template-columns:50px max-content minmax(0,1fr);gap:6px;line-height:19px}
 .touch #notice{top:calc(var(--top) + 61px)}
 @media(max-width:740px){
   .touch #interaction[data-target=rail] [role=status]{top:calc(var(--top) + 88px);left:var(--left);right:auto;bottom:auto;text-align:left}
@@ -471,8 +480,11 @@ body.mouse-look canvas,body.mouse-look canvas:active{cursor:none}
 #moon-status[hidden]{display:none}#moon-status strong{font-weight:600;letter-spacing:.04em}#moon-status span{border-left:1px solid #b6cede44;padding-left:10px;font-variant-numeric:tabular-nums;color:#b9d9e3}
 .full-moon #moon-status{border-color:#e29baf88;background:#4a273eaa;color:#ffe0e5}.full-moon #moon-status span{color:#ffd49d}
 @media(max-width:640px){#moon-status{top:calc(env(safe-area-inset-top,0px) + 62px);padding:6px 9px;gap:7px;font-size:11px;white-space:nowrap}}
-@media(max-width:840px){.touch #moon-status{top:calc(var(--top) + 53px);padding:6px 9px;white-space:nowrap}}
+@media(max-width:679px){.touch #moon-status{top:calc(var(--top) + 53px);padding:6px 9px;white-space:nowrap}}
+@media(min-width:680px) and (max-width:960px){.touch #moon-status{left:calc(50% - 116px);top:calc(var(--top) + 7px);white-space:nowrap}}
 .touch:has(#touch-info[open]) #moon-status{visibility:hidden}
+#moon-status #kill-score{color:#ffe19a;font-weight:700;white-space:nowrap}
+@media(max-width:640px){#moon-status span{padding-left:7px}}
 </style>
 <!-- The MIT License
 
@@ -531,7 +543,7 @@ THE SOFTWARE.
   </form>
 </div>
 <form id="chat" hidden lang="zh-CN" autocomplete="off">
-  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg><input id="line" aria-label="聊天内容" placeholder="说点什么…" maxlength="160" enterkeyhint="send" autocomplete="off"><button type="submit" title="发送" aria-label="发送"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z"/><path d="M6 12h16"/></svg></button>
+  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg><input id="line" aria-label="聊天内容" placeholder="说点什么…" maxlength="32" enterkeyhint="send" autocomplete="off"><button type="submit" title="发送" aria-label="发送"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z"/><path d="M6 12h16"/></svg></button>
   <button id="end-chat" type="button" title="关闭聊天" aria-label="关闭聊天"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
 </form>
 <div id="notice" role="status" lang="zh-CN" hidden></div>
@@ -550,7 +562,7 @@ THE SOFTWARE.
     <details id="touch-info">
       <summary aria-label="游戏信息" title="游戏信息"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary>
       <div class="game-help-credit">
-        <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><span class="game-help-build">版本 v1.0.25</span></div>
+        <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><span class="game-help-build">版本 v1.0.26</span></div>
         <div class="game-help-meta"><span>制作方 QQ 群</span><span>289304672</span></div>
         <a class="game-help-meta" href="https://game.codkeep.com" target="_blank" rel="noreferrer"><span>游戏入口</span><span>game.codkeep.com <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span></a>
       </div>
@@ -608,7 +620,7 @@ THE SOFTWARE.
     <div class="game-help-line"><span class="game-help-key">鼠标</span><span>移动转向 · 滚轮缩放</span></div>
     <div class="game-help-line"><span class="game-help-key">Esc</span><span>释放鼠标 · 点击画面锁定</span></div>
     <footer class="game-help-credit" aria-label="制作方信息">
-      <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><span class="game-help-build">版本 v1.0.25</span></div>
+      <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><span class="game-help-build">版本 v1.0.26</span></div>
       <div class="game-help-meta"><span>制作方 QQ 群</span><span>289304672</span></div>
       <a class="game-help-meta" href="https://game.codkeep.com" target="_blank" rel="noreferrer"><span>游戏入口</span><span>game.codkeep.com <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span></a>
     </footer>
@@ -684,8 +696,9 @@ const sunlight={value:v(.74,.31,.62).normalize()};
 const sunPower={value:0},twilight={value:0},lampsOn={value:1},lampSprites=[];
 const daylightUniforms={sunlight,summer,solarTime:movie,sunPower,twilight,lampsOn};
 function updateDaylight(seconds){
-  // Two days per 15-minute wave. Midnight is halfway through its 120-second window.
-  const period=450,angle=TAU*((seconds-60)%period)/period,arcHeight=-cos(angle);
+  // Keep two days per wave, stretching the first night over the full five minutes.
+  const phase=seconds%900,orbit=phase<300?phase*.4:120+(phase-300)*1.3;
+  const angle=TAU*(orbit-60)/450,arcHeight=-cos(angle);
   const sun=sunlight.value.set(sin(angle),.12+.68*arcHeight,-.73*arcHeight).normalize();
   const smooth=T.MathUtils.smoothstep;
   sunPower.value=smooth(sun.y,-.19,.27);
@@ -6186,8 +6199,8 @@ const hordeView=(()=>{
   const actors=new Map(),rigs=new Map(),draws=[];
   let nextGroan=0;
   const hud=document.createElement('div');hud.id='moon-status';hud.hidden=true;
-  hud.setAttribute('role','timer');hud.setAttribute('aria-label','月圆倒计时');
   const phase=document.createElement('strong'),clock=document.createElement('span');
+  clock.setAttribute('role','timer');clock.setAttribute('aria-label','月圆倒计时');
   hud.append(phase,clock);document.body.append(hud);
   // A full wave shares one draw per joint and material, even during hit flashes.
   const materials=new Map(),tint=new T.Color(),stamp=new T.Object3D();
@@ -6270,7 +6283,7 @@ const hordeView=(()=>{
     a.human.traveler.visible=true;a.human.shoeShade.visible=true;
     const ground=floorAt(a.x,a.z);
     animatePlayer({x:a.x,z:a.z,angle:a.angle,ground,floor:ground,jumpY:0,crouch:0,walk:a.walk,stride:a.phase,
-      run:0,reach:0,riding:false,downUntil:0,landing:0,hit:q.Hit||0,can:false,basket:false,
+      run:q.Kind==='runner'?1:0,stepSize:1,reach:0,riding:false,downUntil:0,landing:0,hit:q.Hit||0,can:false,basket:false,
       inside:false,awning:false,borrowed:false,weapon:''},time,dt,a.human);
   }
   function removeHuman(a){
@@ -6286,6 +6299,7 @@ const hordeView=(()=>{
     const attackAge=q.Attack?max(0,time-.01*q.Attack):99;
     const attack=dead?0:sin(PI*clamp(attackAge/(heavy?.56:fast?.29:.4),0,1));
     const recoil=sin(PI*clamp(age/.245,0,1)),stride=a.phase,walk=a.walk*live;
+    const rush=moonLight.value*walk;
     const sway=cos(stride)*walk,idle=sin(time*(fast?4.6:2.8)+q.ID),side=q.ID%2?1:-1;
     const base=floorAt(a.x,a.z),size=scale*(1+.028*sin(q.ID*97));
     const reveal=smooth(clamp((time-(a.revealAt||time))/.62,0,1));
@@ -6293,14 +6307,14 @@ const hordeView=(()=>{
     const crouch=(fast?.059:heavy?.029:.017)+.046*attack+.024*abs(sway);
     hips.position.set(.025*sway,(.658-crouch+.009*idle)*live+.236*fall,.102*attack+.036*fall);
     hips.rotation.set(-1.51*fall,0,.043*side*fall);
-    torso.rotation.set(((fast?.43:heavy?.21:.165)+.042*idle+.36*attack-.39*recoil)*live,
+    torso.rotation.set(((fast?.43:heavy?.21:.165)+.14*rush+.042*idle+.36*attack-.39*recoil)*live,
       -.17*sway+.22*side*attack,(fast?.036:.071)*sway+side*(heavy?.014:.072)*live+.12*recoil);
     head.rotation.set((fast?-.34:-.125)-.04*idle+.21*recoil-.13*attack,.17*sway+.071*idle,
       side*(fast?.04:heavy?.07:.175)+.066*sin(time*3.7+q.ID));
     for(const {s,arm,fore,thigh,shin,foot} of limbs){
       const swing=s*sway,lift=max(0,s*sin(stride))*walk,drag=!fast&&!heavy&&s===side;
-      const reach=(fast?.242:drag?.095:.153)*swing;
-      const stepHeight=lift*(fast?.174:drag?.021:.077);
+      const reach=((fast?.242:drag?.095:.153)+.074*rush)*swing;
+      const stepHeight=lift*((fast?.174:drag?.021:.077)+.063*rush);
       bend(thigh,shin,.29,.286,reach+.08*attack,.658-crouch+.009*idle-.105-stepHeight,1,1);
       thigh.rotation.x=thigh.rotation.x*live+(-.26-.12*s)*fall;
       shin.rotation.x=shin.rotation.x*live+(.32+.14*s)*fall;
@@ -6359,7 +6373,8 @@ const hordeView=(()=>{
         actors.set(q.ID,a);
       }
       const meters=Math.hypot(q.X-a.x,q.Z-a.z)*blend;
-      a.phase+=min(.16,meters)*PI/(q.Kind==='runner'?.71:q.Kind==='brute'?.56:.46);
+      const step=q.Kind==='runner'?1:q.Kind==='brute'?.65:walkStep;
+      a.phase+=min(.36,meters)*PI/(step+.29*moonLight.value);
       a.walk+=(min(1,meters/max(.001,dt*.37))-a.walk)*blend;
       a.x+=(q.X-a.x)*blend;a.z+=(q.Z-a.z)*blend;
       const target=q.Angle||0;a.angle+=Math.atan2(Math.sin(target-a.angle),Math.cos(target-a.angle))*blend;
@@ -8021,6 +8036,101 @@ const gamePerf=(()=>{
   return {frame,net,reset};
 })();
 
+// Both sides of the spawn railing share a live print. Only a change to the
+// podium uploads a texture; movement snapshots don't redraw it.
+const killBoard=(()=>{
+  const face=tex(1152,648,()=>{}),g=face.image.getContext('2d');
+  const cyan='#68fff4',pink='#ff67bb',medals=['#ffda76','#bceaff','#ff9767'];
+  function paint(rows){
+    rect(g,0,0,1152,648,grad(g,0,648,['#182247','#0a1126','#211634']));
+    for(let x=12;x<1152;x+=24)for(let y=12;y<648;y+=24)disc(g,x,y,1.6,'#95caff25');
+    g.save();g.shadowBlur=24;g.shadowColor='#22eaff';
+    line(g,[[20,282],[20,62],[62,20],[748,20]],cyan,7);
+    line(g,[[40,125],[40,75],[75,40],[165,40]],'#b6ffff',4);
+    disc(g,122,106,48,'#fff7b9');disc(g,143,87,45,'#182247');
+    star(g,145,90,30,cyan);star(g,178,64,12,'#fff5c1');
+    say(g,'击杀榜',369,104,104,'#efffff',348,900,'"Microsoft YaHei UI"');
+    g.shadowColor='#ff2594';
+    line(g,[[1132,353],[1132,585],[1089,628],[405,628]],pink,7);
+    line(g,[[772,20],[1090,20],[1132,62],[1132,258]],pink,7);
+    for(let i=0;i<3;i++){
+      const x=675+42*i;
+      poly(g,[[x,137],[x+33,72],[x+56,72],[x+23,137]],['#733564','#cc4d98',pink][i]);
+    }
+    say(g,'TOP 3',949,108,75,'#ffd0e9',245,'italic 900');
+    g.restore();
+    line(g,[[20,312],[20,585],[63,628],[378,628]],cyan,6);
+    for(let i=0;i<3;i++){
+      const q=rows[i],y=243+i*146,color=medals[i];
+      const band=g.createLinearGradient(53,0,1099,0);
+      band.addColorStop(0,color+'48');band.addColorStop(.46,color+'0d');band.addColorStop(1,color+'24');
+      rect(g,52,y-64,1048,128,band,14);
+      rect(g,52,y-52,8,104,color,4);
+      poly(g,[[82,y-39],[170,y-39],[170,y+22],[126,y+49],[82,y+22]],color);
+      say(g,String(i+1),126,y,66,'#19192d');
+      rect(g,872,y-39,4,78,color+'66');
+      if(!q){
+        rect(g,207,y-4,66,8,'#7d91af',4);rect(g,997,y-4,64,8,'#7d91af',4);
+        continue;
+      }
+      g.save();g.textBaseline='middle';g.textAlign='left';g.fillStyle=i?'#f4fbff':'#fff3bc';
+      g.font='bold 86px "Microsoft YaHei UI","PingFang SC",sans-serif';
+      g.fillText(q.Name,205,y+3,640);
+      g.textAlign='right';g.fillStyle=color;g.shadowColor=color;g.shadowBlur=14;
+      g.font='900 106px Consolas,monospace';g.fillText(String(q.Score),1064,y+6,168);
+      g.restore();
+    }
+    face.needsUpdate=true;
+  }
+  // Reuse the footprint of the existing street barrier, clear of the door.
+  site(-3.6,H,2.748,0,()=>{
+    for(const s of [-1,1]){
+      const x=s*1.25;
+      box(x,.66,0,.094,1.22,.112,dark);
+      box(x,.824,0,.168,.208,.16,steel);
+      slat(x,.824,.083,.12,.064,.01,s<0?'!52ffeb':'!ff5da4');
+      shadow(x,0,0,.52,.38);
+    }
+    site(0,1.88,0,0,()=>{
+      box(0,0,0,3.035,1.782,.134,'#273752');
+      box(0,0,0,2.993,1.738,.172,ink);
+      for(const s of [-1,1]){
+        card(0,0,s*.089,2.928,1.647,face,s>0?0:PI);
+        const tube=s<0?'!5effee':'!ff4ca8';
+        slat(s*1.517,0,0,.036,1.42,.151,tube);
+        for(const top of [-1,1]){
+          slat(s*.755,top*.887,0,1.38,.025,.14,tube);
+          box(s*1.502,top*.783,0,.089,.217,.196,steel);
+          glow(s*1.473,top*.84,.112,.68,.72,s<0?'#12eeee':'#ff368b',.34);
+        }
+      }
+    });
+  });
+  bake();
+  const status=document.createElement('span');status.id='kill-score';status.hidden=true;
+  status.setAttribute('role','status');document.getElementById('moon-status').append(status);
+  let podium=[],mine;
+  paint(podium);
+  return function update(players,me){
+    const next=[];let self;
+    for(const q of players){
+      if(q.Rank>=1&&q.Rank<=3)next[q.Rank-1]=q;
+      if(q.ID===me)self=q;
+    }
+    if(next.length!==podium.length||next.some((q,i)=>q.ID!==podium[i]?.ID||q.Score!==podium[i]?.Score)){
+      podium=next;paint(podium);
+    }
+    if(self?.Rank!==mine?.Rank||self?.Score!==mine?.Score){
+      status.hidden=!self?.Rank;
+      if(self){
+        status.textContent=self.Score+' 分 · 第 '+self.Rank+' 名';
+        if(self.Score>mine?.Score)status.animate([{color:'#fff',textShadow:'0 0 12px #ffb535'},{}],650);
+      }
+      mine=self;
+    }
+  };
+})();
+
 await gameLoading.stage(5,'正在绘制画面');
 const gameHelp=(()=>{
   const root=document.getElementById('game-help'),body=document.getElementById('game-help-body'),toggle=document.getElementById('game-help-toggle'),close=document.getElementById('game-help-close'),reopen=document.getElementById('game-help-reopen'),coarse=matchMedia('(pointer:coarse)');
@@ -8040,9 +8150,13 @@ const netGame=(()=>{
   const $=id=>document.getElementById(id);
   const lobby=$('lobby'),form=$('join'),nick=$('nick'),roll=$('roll'),enter=$('enter'),issue=$('issue');
   const chat=$('chat'),line=$('line'),notice=$('notice'),tags=$('names');
+  const chatHistory=document.createElement('section');
+  chatHistory.id='chat-history';chatHistory.hidden=true;chatHistory.setAttribute('aria-live','polite');chatHistory.setAttribute('aria-label','最近聊天记录');
+  document.body.append(chatHistory);
   const nicknameKey='tsukimi-online:nickname',maxNicknameLength=12;
   const actors=new Map(),anchor=v(),buttons=['KeyW','KeyS','KeyA','KeyD','Space','KeyR','KeyF'];
   let socket=null,me=0,world=null,timeout,tip,receipt=0,lastInput=0,lastKeys=0,lastYaw=0,composing=false;
+  let chatHistorySeq=0,chatHistoryTimer=0;
   let pendingReload=null,playerPoseTime=null;
   const live=()=>!!world,blocked=()=>!world||!chat.hidden;
   const rand=a=>a[Math.floor(Math.random()*a.length)];
@@ -8073,6 +8187,29 @@ const netGame=(()=>{
   }
   function toast(text){
     clearTimeout(tip);notice.hidden=false;notice.textContent=text;tip=setTimeout(()=>notice.hidden=true,2050);
+  }
+  function formatChatTime(value){
+    if(value===null||value===undefined||value==='')return '';
+    const date=new Date(Number(value));
+    if(Number.isNaN(date.getTime()))return String(value);
+    return [date.getHours(),date.getMinutes(),date.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':');
+  }
+  function chatKey(item){return item?.ID??`${item?.Time||''}|${item?.Name||''}|${item?.Text||''}`;}
+  function clearChatHistory(){
+    clearTimeout(chatHistoryTimer);chatHistoryTimer=0;chatHistorySeq=0;chatHistory.hidden=true;chatHistory.replaceChildren();
+  }
+  function showChatHistory(items,persist=false){
+    const list=Array.isArray(items)?items.slice(-5):[],latest=list[list.length-1];
+    if(!latest){clearChatHistory();return;}
+    if(chatKey(latest)!==chatHistorySeq){
+      chatHistorySeq=chatKey(latest);chatHistory.replaceChildren();
+    for(const item of list){
+      const row=document.createElement('div'),time=document.createElement('time'),name=document.createElement('b'),text=document.createElement('span');
+      row.className='chat-history-row';time.textContent=formatChatTime(item.Time);name.textContent=item.Name||'玩家';text.textContent=item.Text||'';
+      row.append(time,name,text);chatHistory.append(row);
+      }
+    }
+    chatHistory.hidden=false;clearTimeout(chatHistoryTimer);chatHistoryTimer=persist?0:setTimeout(()=>{chatHistory.hidden=true},5000);
   }
   function send(obj){if(socket?.readyState===1&&socket.bufferedAmount<16384)socket.send(JSON.stringify(obj));}
   // Keep one echo in flight. The 25 Hz room update interval is not ping.
@@ -8186,19 +8323,19 @@ const netGame=(()=>{
     input();send({type:'drop'});
   }
   function closeChat(){
-    line.value='';chat.hidden=true;composing=false;canvas.focus({preventScroll:true});
+    line.value='';chat.hidden=true;composing=false;clearTimeout(chatHistoryTimer);chatHistoryTimer=0;chatHistory.hidden=true;canvas.focus({preventScroll:true});
     desktopLook.request();
   }
   function openChat(){
     if(blocked())return;
     endAttack();
-    desktopLook.release();clearCommands();chat.hidden=false;line.oninput();line.focus({preventScroll:true});updatePrompt(null);
+    desktopLook.release();clearCommands();chat.hidden=false;showChatHistory(world?.ChatHistory,true);line.oninput();line.focus({preventScroll:true});updatePrompt(null);
   }
   $('end-chat').onclick=closeChat;
   $('say-key').onclick=openChat;
   function submit(){
     const text=line.value.trim();
-    if(Array.from(text).length>80){toast('每条消息最多 80 个字');return;}
+    if(Array.from(text).length>32){toast('每条消息最多 32 个字');return;}
     if(text)send({type:'chat',text});closeChat();
   }
   form.querySelector('img').src=badge.image.toDataURL();
@@ -8221,7 +8358,15 @@ const netGame=(()=>{
   nick.oncompositionend=()=>{composing=false;saveNickname();};
   line.oninput=()=>chat.querySelector('button').disabled=!line.value.trim();
   chat.onsubmit=e=>{e.preventDefault();if(!composing)submit()};
-  canvas.addEventListener('pointerdown',()=>{if(!chat.hidden)closeChat()});
+  // Let the camera see the blocked state before dismissing chat. A touch
+  // pointer can precede touchstart; use its release as the pointer-only fallback.
+  canvas.addEventListener('pointerdown',e=>{if(!chat.hidden&&e.pointerType!=='touch')closeChat()});
+  canvas.addEventListener('pointerup',e=>{if(!chat.hidden&&e.pointerType==='touch')closeChat()});
+  canvas.addEventListener('touchstart',e=>{
+    if(chat.hidden)return;
+    if(e.cancelable)e.preventDefault();
+    closeChat();
+  },{passive:false});
   addEventListener('keydown',e=>{
     if(!world||e.isComposing||composing||e.keyCode===229)return;
     if(e.key==='Escape'&&!chat.hidden){e.preventDefault();closeChat();return;}
@@ -8292,12 +8437,13 @@ const netGame=(()=>{
     w.Weapons??=world?.Weapons;
     const first=!world,elapsed=first?0:(w.Tick-world.Tick)*.01,now=performance.now();
     if(!first&&!document.hidden)intervalMs=intervalMs===null?now-receipt:intervalMs*.85+(now-receipt)*.15;
-    world=w;receipt=now;dirty=true;
+    world=w;receipt=now;dirty=true;showChatHistory(w.ChatHistory,!chat.hidden);
     if(first){
       sampleLink(now);
       gameHelp.enter();clearTimeout(timeout);lobby.hidden=true;canvas.focus({preventScroll:true});
       lastInput=lastKeys=0;ride.follow=true;
     }
+    killBoard(w.Players,me);
     syncWeapons(w.Weapons);
     coastLine.receive(w);
     if(first)coastLine.update(w.Tick*.01,.04,true);
@@ -8393,7 +8539,8 @@ const netGame=(()=>{
     desktopLook.release();
     clearTimeout(timeout);const old=socket;socket=null;old?.close();
     for(const [id,a]of actors)remove(id,a);
-    me=0;world=null;playerPoseTime=null;updateHorde(null);wounds.clear();gameHelp.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;lobby.hidden=false;
+    killBoard([],0);
+    me=0;world=null;playerPoseTime=null;updateHorde(null);wounds.clear();gameHelp.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;clearChatHistory();lobby.hidden=false;
     waiting(false);issue.textContent=msg;composing=false;
     Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,weapon:'',attack:0,hit:0,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
     p.downUntil=p.guardUntil=p.crouch=p.jumpY=p.landing=p.run=0;syncWeapons();drawProjectiles();
@@ -8620,6 +8767,10 @@ const netGame=(()=>{
   return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},ready,step,drawShots,labels,use,attack,beginAttack,endAttack,weaponAim,drop,jump,input,toast};
 })();
 
+// Embedded browsers can expose capture but reject it for a live touch.
+function capturePointer(target,id){
+  try{target.setPointerCapture?.(id)}catch{} // Fall back to implicit touch capture.
+}
 // A captured thumb belongs to its control, never to the camera's pinch gesture.
 const touchHUD=(()=>{
   const el=id=>document.getElementById(id),root=el('touch-hud'),body=document.body;
@@ -8635,7 +8786,7 @@ const touchHUD=(()=>{
   for(const [key,bit] of [['lift-key',32],['lower-key',64]]){
     const btn=el(key);btn.onpointerdown=e=>{
       if(liftId!==null||flight.hidden||drive.hidden||netGame.blocked)return;
-      e.preventDefault();liftId=e.pointerId;lift=bit;btn.setPointerCapture(liftId);btn.classList.add('held');netGame.input();
+      e.preventDefault();liftId=e.pointerId;lift=bit;capturePointer(btn,liftId);btn.classList.add('held');netGame.input();
     };
     for(const type of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(type,release);
   }
@@ -8645,8 +8796,13 @@ const touchHUD=(()=>{
     if(!active)release();
   }
   setTouch(enabled);
-  coarse.addEventListener('change',()=>setTouch(coarse.matches));
+  coarse.addEventListener?.('change',()=>setTouch(coarse.matches));
   addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!enabled)setTouch(true)},true);
+  addEventListener('touchstart',()=>{if(!enabled)setTouch(true)},{capture:true,passive:true});
+  // Leave the native editing menu available in the nickname and chat fields.
+  for(const type of ['selectstart','contextmenu','dragstart'])document.addEventListener(type,e=>{
+    if(enabled&&!e.target.closest?.('input,textarea,[contenteditable=true]'))e.preventDefault();
+  },true);
   function move(e){
     if(e.pointerId!==moveId)return;
     const dx=(e.clientX-cx)/range,dy=(e.clientY-cy)/range,d=Math.hypot(dx,dy),k=1/max(1,d);
@@ -8659,14 +8815,14 @@ const touchHUD=(()=>{
   }
   pad.onpointerdown=e=>{
     if(moveId!==null||netGame.blocked||overview||e.button!==0)return;
-    e.preventDefault();foley.enable();moveId=e.pointerId;pad.setPointerCapture(moveId);
+    e.preventDefault();foley.enable();moveId=e.pointerId;capturePointer(pad,moveId);
     const rect=pad.getBoundingClientRect();cx=rect.left+rect.width/2;cy=rect.top+rect.height/2;range=rect.width*.337;
     pad.classList.add('held');move(e);
   };
   pad.onpointermove=move;
   brake.onpointerdown=e=>{
     if(brakeId!==null||netGame.blocked||drive.hidden||e.button!==0)return;
-    e.preventDefault();brakeId=e.pointerId;brake.setPointerCapture(brakeId);
+    e.preventDefault();brakeId=e.pointerId;capturePointer(brake,brakeId);
     brake.classList.add('held');netGame.input();
   };
   function release(e){
@@ -8688,14 +8844,13 @@ const touchHUD=(()=>{
     pad.addEventListener(event,release);brake.addEventListener(event,release);
   }
   addEventListener('resize',()=>release());
-  root.oncontextmenu=e=>e.preventDefault();
   root.addEventListener('pointerdown',()=>foley.enable());
   // Keep the long-press shortcut alongside the dedicated overview button.
   let viewPointer=null,viewTimer=0;
   function cancelView(){clearTimeout(viewTimer);viewPointer=null;}
   view.onpointerdown=e=>{
     if(e.button!==0||viewPointer!==null||netGame.blocked)return;
-    viewPointer=e.pointerId;view.setPointerCapture(viewPointer);
+    viewPointer=e.pointerId;capturePointer(view,viewPointer);
     viewTimer=setTimeout(()=>{
       cancelView();
       if(!netGame.blocked)toggleOverview();
@@ -8732,7 +8887,7 @@ const touchHUD=(()=>{
   syncFullscreen();
   attack.onpointerdown=e=>{
     if(e.button!==0||attackId!==null||netGame.blocked||overview||!canUseWeapon(p))return;
-    e.preventDefault();foley.enable();attackId=e.pointerId;attack.setPointerCapture(attackId);
+    e.preventDefault();foley.enable();attackId=e.pointerId;capturePointer(attack,attackId);
     attack.classList.add('held');netGame.beginAttack('touch');
   };
   for(const event of ['pointerup','pointercancel','lostpointercapture'])attack.addEventListener(event,release);
@@ -8774,14 +8929,14 @@ const touchHUD=(()=>{
     let pointer=null;
     button.onpointerdown=e=>{
       if(e.button!==0||pointer!==null)return;
-      pointer=e.pointerId;button.setPointerCapture(pointer);
+      pointer=e.pointerId;capturePointer(button,pointer);
     };
     button.onpointerup=e=>{
       if(e.pointerId!==pointer)return;
       pointer=null;
       if(button.contains(document.elementFromPoint(e.clientX,e.clientY)))toggle();
     };
-    button.onlostpointercapture=e=>{if(e.pointerId===pointer)pointer=null};
+    button.onpointercancel=button.onlostpointercapture=e=>{if(e.pointerId===pointer)pointer=null};
     button.onclick=e=>{if(e.detail===0)toggle()};
   }
   function updateSound(){iconButton(sound,foley.muted,foley.muted?'恢复声音':'静音')}
@@ -8884,9 +9039,14 @@ function fit(){
     const pitch=clamp(pose.e+framing*clamp(1+3*pose.e,0,1)-.135*aimBlend,-maxSkyPitch,1.56);
     const orbitElevation=max(.04,pitch);
     const portrait=clamp(1.28-cam.aspect,0,.94);
+    // Frame the spawn sign on narrow screens without pulling the camera
+    // behind the street lamps. Fade out as the player turns or walks away.
+    const narrow=clamp((1.52-cam.aspect)/1.06,0,1.12);
+    const plaza=netGame?.live&&narrow ? narrow*(1-eyeBlend)*(1-aimBlend)*(1-riding)*
+      T.MathUtils.smoothstep(cos(a),.35,.99)*(1-T.MathUtils.smoothstep(Math.hypot(p.x-entryX,p.z-4.18),.75,5)) : 0;
     const distance=clamp((5.29+.15*portrait-1.84*k+(.43+.98*portrait)*riding+(.94+1.53*portrait)*aboard+(4.8+6*portrait)*air-rail*(2.94+1.99*portrait))/pose.z,2.37,24);
     // Clear the centre sightline while leaving room for the avatar on narrow screens.
-    const shoulder=.205+aimBlend*clamp(.36*distance*cam.aspect-.48,0,.415);
+    const shoulder=.205-1.32*plaza+aimBlend*clamp(.36*distance*cam.aspect-.48,0,.415);
     const focus=cameraFocus.copy(traveler.position);
     const passengerAim=aimBlend>0&&canUseWeapon(p)&&p.riding;
     focus.y+=1.177-.252*k*(1-aimBlend)+.039*riding+.15*aimBlend-(p.jumpY||0)+jumpFocus-.14*(p.crouch||0);
@@ -8909,7 +9069,7 @@ function fit(){
     }
     // Keep the orbit above the floor while the view can tilt straight up.
     if(pitch<orbitElevation)focus.copy(cam.position).addScaledVector(cameraOffset.set(-sin(a)*cos(pitch),-sin(pitch),-cos(a)*cos(pitch)),distance);
-    cam.fov=max(46+8.3*portrait+4*k,2*Math.atan(1.16/distance)*180/PI);
+    cam.fov=max(46+8.3*portrait+4*k+35*plaza,2*Math.atan(1.16/distance)*180/PI);
     if(eyeBlend){
       // Use the animated seat transform (including aircraft bank), not the
       // head joint: sprint, weapon wind-up and hit reactions must not steer aim.
@@ -9002,7 +9162,11 @@ function turnView(dx,dy){
   const scale=(overview?1.016:1.394)/max(370,min(innerHeight,innerWidth));
   goal.a-=dx*scale*3.96;goal.e=clamp(goal.e+dy*scale*2.01,overview ? .095 : -maxSkyPitch,1.56);
 }
-let tap=0,press=0,dist=0;
+let tap=0,press=0,dist=0,nativeLook=false;
+function startLook(id,point,pan=false){
+  contact.set(id,{x:point.clientX,y:point.clientY,pan});
+  press=performance.now();dist=contact.size>1?99:0;
+}
 const desktopLook=(()=>{
   let mouse=!matchMedia('(pointer:coarse)').matches,mouseId=null,intent=null;
   const fingers=new Set(),locked=()=>document.pointerLockElement===canvas;
@@ -9042,30 +9206,29 @@ const desktopLook=(()=>{
     mouse=e.pointerType==='mouse';
     if(!mouse){fingers.add(e.pointerId);release();}
   },true);
+  addEventListener('touchstart',()=>{if(mouse){mouse=false;release()}},{capture:true,passive:true});
   for(const type of ['pointerup','pointercancel'])addEventListener(type,e=>fingers.delete(e.pointerId),true);
   // Capture before online.js closes chat, so its dismissal cannot also fire a shot.
   canvas.addEventListener('pointerdown',e=>{
-    if(netGame?.blocked||mouse&&fingers.size)return;
+    if(netGame?.blocked||nativeLook||mouse&&fingers.size)return;
     neighborhood.cancel();foley.enable();canvas.focus({preventScroll:true});
     if(mouse&&locked()){
       if(intent&&!overview&&e.button===0)netGame?.beginAttack('mouse');
       return;
     }
     if(mouse)mouseId=e.pointerId;
-    contact.set(e.pointerId,{x:e.clientX,y:e.clientY,pan:e.button!==0||e.shiftKey});
-    if(!locked())canvas.setPointerCapture(e.pointerId);
-    press=performance.now();dist=contact.size>1?99:0;
+    startLook(e.pointerId,e,e.button!==0||e.shiftKey);
+    if(!locked())capturePointer(canvas,e.pointerId);
     if(mouse&&e.button===0)request();
   },true);
   for(const type of ['pointerup','pointercancel'])addEventListener(type,e=>{if(e.pointerType==='mouse')netGame?.endAttack('mouse')},true);
   return {request,release};
 })();
-canvas.addEventListener('pointermove',e=>{
-  if(netGame?.blocked||e.pointerType==='mouse'&&document.pointerLockElement===canvas)return;
-  let old=contact.get(e.pointerId);if(!old)return;
-  const x=e.clientX,y=e.clientY,dx=x-old.x,dy=y-old.y;dist+=abs(dx)+abs(dy);
+function moveLook(id,point,shift=false){
+  const old=contact.get(id);if(!old||netGame?.blocked)return;
+  const x=point.clientX,y=point.clientY,dx=x-old.x,dy=y-old.y;dist+=abs(dx)+abs(dy);
   if(contact.size===1){
-    if(overview&&(old.pan||e.shiftKey))pan(dx,dy);
+    if(overview&&(old.pan||shift))pan(dx,dy);
     else turnView(dx,dy);
   }else if(contact.size===2){
     let pt=[...contact.values()].find(p=>p!==old);
@@ -9074,16 +9237,47 @@ canvas.addEventListener('pointermove',e=>{
     pan(dx*.5,dy*.5);
   }
   old.x=x;old.y=y;
-});
-function release(e){
-  if(!contact.has(e.pointerId))return;
+}
+function endLook(id,touchUp){
+  if(!contact.delete(id))return;
   const now=performance.now();
-  if(e.type==='pointerup'&&e.pointerType==='touch'&&dist<8&&now-press<280){
+  if(touchUp&&dist<8&&now-press<280){
     if(tap&&now-tap<340){reset();tap=0;}else tap=now;
   }
-  contact.delete(e.pointerId);
 }
-for(const k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(k,release);
+// Only a drag that started on the canvas can move it, even without pointer capture.
+addEventListener('pointermove',e=>{
+  if(e.pointerType==='mouse'&&document.pointerLockElement===canvas)return;
+  moveLook(e.pointerId,e,e.shiftKey);
+},true);
+for(const type of ['pointerup','pointercancel','lostpointercapture'])addEventListener(type,e=>{
+  endLook(e.pointerId,type==='pointerup'&&e.pointerType==='touch');
+},true);
+// Prefer a real touch stream once delivered. Its IDs must not collide with the
+// parallel pointer stream, which some WebViews cancel partway through a drag.
+const touchId=t=>'touch:'+t.identifier;
+canvas.addEventListener('touchstart',e=>{
+  if(netGame?.blocked)return;
+  if(e.cancelable)e.preventDefault();
+  // A fresh canvas gesture also recovers from a missing touchend. Fingers
+  // holding HUD controls are not included in targetTouches.
+  if(!nativeLook||e.targetTouches.length===1){
+    nativeLook=true;contact.clear();
+    neighborhood.cancel();foley.enable();canvas.focus({preventScroll:true});
+  }
+  for(const t of e.changedTouches)if(t.target===canvas)startLook(touchId(t),t);
+},{passive:false,capture:true});
+canvas.addEventListener('touchmove',e=>{
+  if(!nativeLook)return;
+  if(e.cancelable)e.preventDefault();
+  for(const t of e.changedTouches)moveLook(touchId(t),t);
+},{passive:false});
+for(const type of ['touchend','touchcancel'])canvas.addEventListener(type,e=>{
+  if(!nativeLook)return;
+  for(const t of e.changedTouches)endLook(touchId(t),type==='touchend');
+  if(!e.targetTouches.length)contact.clear();
+  if(!contact.size)nativeLook=false;
+});
 canvas.addEventListener('wheel',e=>{if(netGame?.blocked)return;e.preventDefault();zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode===1?.041:.00136),-.51,.51)),e.clientX,e.clientY);},{passive:false});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 function reset(){
@@ -9131,7 +9325,7 @@ addEventListener('keydown',e=>{
   netGame?.input();
 });
 addEventListener('keyup',e=>{if(e.code==='KeyQ')netGame?.endAttack('keyboard');if(keys.delete(e.code))netGame?.input();});
-function clearCommands(){keys.clear();contact.clear();touchHUD.release();netGame?.endAttack();p.vx=p.vz=p.speed=ride.speed=ride.steer=0;netGame?.input();}
+function clearCommands(){keys.clear();contact.clear();nativeLook=false;tap=0;touchHUD.release();netGame?.endAttack();p.vx=p.vz=p.speed=ride.speed=ride.steer=0;netGame?.input();}
 addEventListener('blur',clearCommands);
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{dirty=true;slowWindows=fastWindows=0;reflectedAt=-Infinity;last=performance.now();clearCommands();});

@@ -352,7 +352,7 @@ func (w *world) explodeShot(b projectile, hits []weaponContact) []weaponContact 
 		falloff := 1 - .65*clamp(d/rocketBlastRadius, 0, 1)
 		spec.Damage = int(math.Round(float64(spec.Damage) * falloff))
 		spec.Push *= falloff
-		hits = append(hits, weaponContact{to: p, zombie: zombie, direction: math.Atan2(x-b.X, z-b.Z), spec: &spec})
+		hits = append(hits, weaponContact{owner: b.owner, to: p, zombie: zombie, direction: math.Atan2(x-b.X, z-b.Z), spec: &spec})
 	}
 	for _, p := range w.Players {
 		if p.HP > 0 && p.GuardUntil <= w.Tick && w.car(p.ID) == nil && w.mount(p.ID) == nil {
@@ -470,9 +470,9 @@ func (w *world) advanceShots(hits []weaponContact) []weaponContact {
 				}
 				hits = w.explodeShot(b, hits)
 			} else if target != nil {
-				hits = append(hits, weaponContact{to: target, direction: math.Atan2(b.VX, b.VZ), spec: b.spec})
+				hits = append(hits, weaponContact{owner: b.owner, to: target, direction: math.Atan2(b.VX, b.VZ), spec: b.spec})
 			} else if zombieTarget != nil {
-				hits = append(hits, weaponContact{zombie: zombieTarget, direction: math.Atan2(b.VX, b.VZ), spec: b.spec})
+				hits = append(hits, weaponContact{owner: b.owner, zombie: zombieTarget, direction: math.Atan2(b.VX, b.VZ), spec: b.spec})
 			} else if b.Kind == "bubble" {
 				w.sound("pop-bubble", b.X, b.Z)
 			} else {

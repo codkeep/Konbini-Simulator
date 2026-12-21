@@ -15,7 +15,7 @@ const imports = {
 const online=true;
 const modules=['scene','print','ground','shop','street',...(online?['fleet']:[]),'garden','weather','actor','sound','play','ride','prompt',...(online?['infected','zombies','player-motion','online','touch']:[]),'viewer'];
 modules.splice(modules.indexOf('weather'),0,'district','armory','weapons','ordnance','city','road-coach','motors');
-modules.splice(modules.indexOf('online'),0,'suburbs','coast','breeze','commuter','railway','perf');
+modules.splice(modules.indexOf('online'),0,'suburbs','coast','breeze','commuter','railway','perf','scoreboard');
 const district=JSON.parse(text('district.json'));
 district.line=require('./railpath.cjs')(district);
 fs.writeFileSync('line.json',JSON.stringify(district.line)+'\n');
@@ -38,7 +38,7 @@ if(online){
 const html = `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>${online?'月见便利店 · 雨夜街角':'月見マート ・ 雨の帰り道'}</title><link rel="icon" href="data:,">
-<style>*{margin:0;padding:0}html,body,canvas{width:100%;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none;user-select:none}body{background:#101630}canvas{display:block;cursor:grab;outline:0}canvas:active{cursor:grabbing}
+<style>*{margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}html,body,canvas{width:100%;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none}body{background:#101630}canvas{display:block;cursor:grab;outline:0}canvas:active{cursor:grabbing}
 ${text('loading.css')}</style></head><body>
 ${loading}
 <script>${text('loading.js')}</script>

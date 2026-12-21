@@ -17,8 +17,9 @@ const sunlight={value:v(.74,.31,.62).normalize()};
 const sunPower={value:0},twilight={value:0},lampsOn={value:1},lampSprites=[];
 const daylightUniforms={sunlight,summer,solarTime:movie,sunPower,twilight,lampsOn};
 function updateDaylight(seconds){
-  // Two days per 15-minute wave. Midnight is halfway through its 120-second window.
-  const period=450,angle=TAU*((seconds-60)%period)/period,arcHeight=-cos(angle);
+  // Keep two days per wave, stretching the first night over the full five minutes.
+  const phase=seconds%900,orbit=phase<300?phase*.4:120+(phase-300)*1.3;
+  const angle=TAU*(orbit-60)/450,arcHeight=-cos(angle);
   const sun=sunlight.value.set(sin(angle),.12+.68*arcHeight,-.73*arcHeight).normalize();
   const smooth=T.MathUtils.smoothstep;
   sunPower.value=smooth(sun.y,-.19,.27);

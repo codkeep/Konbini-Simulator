@@ -2,6 +2,7 @@ package main
 
 import (
 	"math"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -11,6 +12,7 @@ import (
 type player struct {
 	ID                                     int
 	Name                                   string
+	Score, Rank                            int
 	X, Z, Angle, Walk, Stride, Reach, Lock float64
 	Crouching                              bool    `json:",omitempty"`
 	JumpY                                  float64 `json:",omitempty"`
@@ -51,7 +53,7 @@ type chatMessage struct {
 	ID   int64
 	Name string
 	Text string
-	Time string
+	Time int64
 }
 type groundWeapon struct {
 	ID    string
@@ -136,6 +138,23 @@ func (w *world) playerByID(id int) *player {
 	}
 	return nil
 }
+
+// Preserve simulation order. Earlier arrivals win ties, including at zero.
+func (w *world) rankPlayers() {
+	order := append([]*player(nil), w.Players...)
+	sort.SliceStable(order, func(i, j int) bool { return order[i].Score > order[j].Score })
+	for i, p := range order {
+		p.Rank = i + 1
+	}
+}
+
+func (w *world) awardKill(owner int) {
+	if p := w.playerByID(owner); p != nil {
+		p.Score++
+		w.rankPlayers()
+	}
+}
+
 func clean(s string, n int) string {
 	s = strings.Join(strings.Fields(s), " ")
 	if utf8.RuneCountInString(s) > n {
@@ -214,12 +233,14 @@ func (w *world) join(name string) (*player, string) {
 		}
 	}
 	w.Players = append(w.Players, p)
+	p.Rank = len(w.Players)
 	return p, ""
 }
 func (w *world) leave(p *player) {
 	for i, q := range w.Players {
 		if p == q {
 			w.Players = append(w.Players[:i], w.Players[i+1:]...)
+			w.rankPlayers()
 			break
 		}
 	}
@@ -340,7 +361,7 @@ func (w *world) hitZombiesWithVehicles() {
 		if driver == nil || driver.HP <= 0 {
 			continue
 		}
-		w.hitZombiesInVehicleFootprint(c.X, c.Z, c.Angle, c.spec().W, c.spec().D, c.Speed)
+		w.hitZombiesInVehicleFootprint(driver.ID, c.X, c.Z, c.Angle, c.spec().W, c.spec().D, c.Speed)
 	}
 	for i := range w.Bikes {
 		b := &w.Bikes[i]
@@ -351,11 +372,11 @@ func (w *world) hitZombiesWithVehicles() {
 		if rider == nil || rider.HP <= 0 {
 			continue
 		}
-		w.hitZombiesInVehicleFootprint(b.X, b.Z, b.Angle, .39, 1.85, b.Speed)
+		w.hitZombiesInVehicleFootprint(rider.ID, b.X, b.Z, b.Angle, .39, 1.85, b.Speed)
 	}
 }
 
-func (w *world) hitZombiesInVehicleFootprint(x, centerZ, angle, width, depth, speed float64) {
+func (w *world) hitZombiesInVehicleFootprint(owner int, x, centerZ, angle, width, depth, speed float64) {
 	if math.Abs(speed) < zombieVehicleHitSpeed {
 		return
 	}
@@ -378,7 +399,7 @@ func (w *world) hitZombiesInVehicleFootprint(x, centerZ, angle, width, depth, sp
 		if math.Abs(side) > width/2+radius || math.Abs(ahead) > depth/2+radius+aheadPadding {
 			continue
 		}
-		w.hitZombieByVehicle(enemy, travelDir, math.Abs(speed))
+		w.hitZombieByVehicle(enemy, travelDir, math.Abs(speed), owner)
 	}
 }
 func (w *world) apply(p *player, m command) string {
@@ -409,9 +430,9 @@ func (w *world) apply(p *player, m command) string {
 	case "jump":
 		w.jump(p)
 	case "chat":
-		text := clean(m.Text, 80)
+		text := clean(m.Text, 32)
 		if text == "" {
-			return "请输入 1 至 80 个可见字符"
+			return "message must contain 1-32 visible characters"
 		}
 		if w.Tick < p.chatAfter {
 			return "发得太快了，请稍等"
@@ -420,9 +441,9 @@ func (w *world) apply(p *player, m command) string {
 		p.Until = w.Tick + 650
 		p.chatAfter = w.Tick + 55
 		w.nextChatID++
-		w.ChatHistory = append(w.ChatHistory, chatMessage{ID: w.nextChatID, Name: p.Name, Text: text, Time: time.Now().Format("15:04:05")})
-		if len(w.ChatHistory) > 10 {
-			w.ChatHistory = w.ChatHistory[len(w.ChatHistory)-10:]
+		w.ChatHistory = append(w.ChatHistory, chatMessage{ID: w.nextChatID, Name: p.Name, Text: text, Time: time.Now().UnixMilli()})
+		if len(w.ChatHistory) > 5 {
+			w.ChatHistory = w.ChatHistory[len(w.ChatHistory)-5:]
 		}
 	case "attack":
 		return w.attackCommand(p, m)

@@ -274,6 +274,7 @@ func (w *world) attackCommand(p *player, m command) string {
 }
 
 type weaponContact struct {
+	owner     int
 	to        *player
 	direction float64
 	spec      *weaponSpec
@@ -319,19 +320,22 @@ func (w *world) stepCombat() {
 		}
 		if target := w.sweep(p, spec, frame); target != nil {
 			p.struck = true
-			contacts = append(contacts, weaponContact{to: target, direction: math.Atan2(target.X-p.X, target.Z-p.Z), spec: spec})
+			contacts = append(contacts, weaponContact{owner: p.ID, to: target, direction: math.Atan2(target.X-p.X, target.Z-p.Z), spec: spec})
 		} else if target := w.sweepZombie(p, spec, frame); target != nil {
 			p.struck = true
-			contacts = append(contacts, weaponContact{direction: math.Atan2(target.X-p.X, target.Z-p.Z), spec: spec, zombie: target})
+			contacts = append(contacts, weaponContact{owner: p.ID, direction: math.Atan2(target.X-p.X, target.Z-p.Z), spec: spec, zombie: target})
 		}
 	}
 	contacts = w.advanceShots(contacts)
 	for _, c := range contacts {
 		if c.to != nil && c.to.HP > 0 {
 			w.strike(c.to, c.direction, c.spec)
+			if c.to.HP == 0 && c.owner != c.to.ID {
+				w.awardKill(c.owner)
+			}
 		} else if c.zombie != nil && c.zombie.alive() {
 			w.sound("hit-"+c.spec.Kind, c.zombie.X, c.zombie.Z)
-			w.hurtZombie(c.zombie, c.direction, c.spec)
+			w.hurtZombie(c.zombie, c.direction, c.spec, c.owner)
 		}
 	}
 }
