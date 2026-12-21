@@ -159,6 +159,14 @@ jobs:
             -o ConnectTimeout=15
             -p "$DEPLOY_PORT"
           )
+          scp_args=(
+            -i "$ssh_dir/deploy_key"
+            -o UserKnownHostsFile="$ssh_dir/known_hosts"
+            -o StrictHostKeyChecking=yes
+            -o BatchMode=yes
+            -o ConnectTimeout=15
+            -P "$DEPLOY_PORT"
+          )
           remote="$DEPLOY_USER@$DEPLOY_HOST"
           remote_compose="/tmp/tsukimi-compose-$GITHUB_RUN_ID.yaml"
           logged_in=false
@@ -177,7 +185,7 @@ jobs:
             logged_in=true
           fi
 
-          scp "${ssh_args[@]}" \
+          scp "${scp_args[@]}" \
             "$RUNNER_TEMP/release/compose.yaml" \
             "$remote:$remote_compose"
 
