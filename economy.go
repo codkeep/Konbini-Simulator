@@ -13,11 +13,13 @@ type taskState struct {
 }
 type playerInventory struct {
 	Nickname              string
+	Score, FirstJoin      int
 	Coins                 int
 	Prizes, Baskets, Toys int
 	Weapons, Vehicles     []string
 	ActiveWeapon          string
 	Task                  taskState
+	Checkpoint            *checkpoint `json:",omitempty"`
 }
 
 func newInventory() *playerInventory { return &playerInventory{Coins: 200} }

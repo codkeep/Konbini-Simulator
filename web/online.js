@@ -16,6 +16,7 @@ const netGame=(()=>{
   const $=id=>document.getElementById(id);
   const lobby=playerLobby(lobbyRequest,()=>resetLobby(''));
   const chat=$('chat'),line=$('line'),notice=$('notice'),tags=$('names');
+  const reconnect=$('reconnecting'),retryStatus=$('reconnect-status'),upgradeKey='tsukimi-online:upgrade';
   const chatHistory=document.createElement('section');
   chatHistory.id='chat-history';chatHistory.hidden=true;chatHistory.setAttribute('aria-live','polite');chatHistory.setAttribute('aria-label','最近聊天记录');
   document.body.append(chatHistory);
@@ -23,7 +24,8 @@ const netGame=(()=>{
   let socket=null,me=0,world=null,timeout,tip,receipt=0,lastInput=0,lastKeys=0,lastYaw=0,composing=false;
   let chatHistorySeq=0,chatHistoryTimer=0;
   let pendingReload=null,playerPoseTime=null;
-  const live=()=>!!world,blocked=()=>!world||!chat.hidden||settingsHud.opened||business.open;
+  let account='',resumeKey='',serverVersion='',retry=null;
+  const live=()=>!!world,blocked=()=>!!retry||!world||!chat.hidden||settingsHud.opened||business.open;
   function toast(text){
     clearTimeout(tip);notice.hidden=false;notice.textContent=text;tip=setTimeout(()=>notice.hidden=true,2050);
   }
@@ -70,13 +72,13 @@ const netGame=(()=>{
   }
   document.addEventListener('visibilitychange',()=>{
     resetLink();
-    if(world&&!document.hidden)sampleLink(performance.now());
+    if(world&&!retry&&!document.hidden)sampleLink(performance.now());
   });
   const sprintBit=1<<7,crouchBit=1<<8;
   const attackHolds=new Set();let lastAttackInput=-Infinity;
   let lastStick=null;
   function input(){
-    if(!world)return;
+    if(!world||retry)return;
     const inactive=blocked();
     const onFoot=!overview&&!p.riding&&!p.downUntil;
     const sight=!overview&&!inactive&&canUseWeapon(p)&&weaponSpecs.get(p.weapon);
@@ -192,7 +194,7 @@ const netGame=(()=>{
     closeChat();
   },{passive:false});
   addEventListener('keydown',e=>{
-    if(!world||business.open||e.isComposing||composing||e.keyCode===229)return;
+    if(!world||retry||business.open||e.isComposing||composing||e.keyCode===229)return;
     if(e.key==='Escape'&&!chat.hidden){e.preventDefault();closeChat();return;}
     if(e.key!=='Enter'||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('#game-help, #game-help-reopen, #touch-hud, #pc-hud'))return;
     e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
@@ -264,11 +266,12 @@ const netGame=(()=>{
     world=w;receipt=now;dirty=true;showChatHistory(w.ChatHistory,!chat.hidden);syncPersonalFleet(w,me);
     business.tick(w,me);
     if(first){
+      if(retry){finishRetry();clearCommands();toast('已重新连接')}
       sampleLink(now);
       gameHelp.enter();settingsHud.enter();clearTimeout(timeout);lobby.hide();canvas.focus({preventScroll:true});
       lastInput=lastKeys=0;ride.follow=true;
     }
-    killBoard(w.Players,me);
+    killBoard(w.Podium||[],w.Players.find(q=>q.ID===me));
     syncWeapons(w.Weapons);
     coastLine.receive(w);
     if(first)coastLine.update(w.Tick*.01,.04,true);
@@ -357,14 +360,16 @@ const netGame=(()=>{
     checkout.visible=p.till>0;
     if(first){p.door=w.Door;gameLoading.frame();}
   }
-  function resetLobby(msg){
+  function resetLobby(msg,keepConnection=false){
+    finishRetry();account=resumeKey=serverVersion='';
     resetLink();
     gameLoading.cancel();
     endAttack();
     desktopLook.release();
-    clearTimeout(timeout);const old=socket;socket=null;old?.close();
+    clearTimeout(timeout);
+    if(!keepConnection){const old=socket;socket=null;old?.close()}
     for(const [id,a]of actors)remove(id,a);
-    killBoard([],0);
+    killBoard([]);
     me=0;world=null;business.reset();syncPersonalFleet(null,0);playerPoseTime=null;updateHorde(null);wounds.clear();gameHelp.leave();settingsHud.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;clearChatHistory();
     lobby.reset(msg,!!pendingReload);composing=false;
     Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,weapon:'',attack:0,hit:0,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
@@ -377,41 +382,100 @@ const netGame=(()=>{
     doorPosition();overview=false;indoorBlend=0;pose=home();goal=home();dirty=true;
     document.body.classList.remove('city-overview');
   }
+  function finishRetry(){
+    if(!retry)return;
+    clearTimeout(retry.timer);retry=null;reconnect.close();
+  }
+  function cancelRetry(){
+    if(!retry)return;
+    send({type:'leave'});resetLobby('');
+  }
+  reconnect.oncancel=e=>{e.preventDefault();cancelRetry()};
+  reconnect.querySelector('button').onclick=cancelRetry;
+  function recover(){
+    const command=lobby.relogin(account);
+    if(!command){resetLobby('请重新登录以继续游戏');return}
+    retryStatus.textContent='正在读取角色存档…';
+    connect(command);
+  }
+  async function serverHealth(){
+    const controller=new AbortController(),limit=setTimeout(()=>controller.abort(),4000);
+    try{
+      const res=await fetch('/healthz',{signal:controller.signal,cache:'no-store'});
+      if(res.ok)return await res.json();
+    }catch{}finally{clearTimeout(limit)}
+  }
+  function reloadGame(){
+    const url=new URL(location.href);url.searchParams.set('reload',Date.now());
+    location.replace(url.href);
+  }
+  function retryGame(){
+    clearTimeout(timeout);const old=socket;socket=null;old?.close();
+    if(!retry){
+      retry={attempt:0,timer:0};
+      gameLoading.cancel();resetLink();desktopLook.release();clearCommands();business.reset();
+      chat.hidden=true;composing=false;clearChatHistory();notice.hidden=true;
+      reconnect.showModal();
+    }
+    const pending=retry,attempt=++pending.attempt;
+    retryStatus.textContent=attempt===1?'连接中断，正在重连…':`正在重连 · 第 ${attempt} 次`;
+    clearTimeout(pending.timer);
+    pending.timer=setTimeout(async()=>{
+      const health=await serverHealth();
+      if(retry!==pending)return;
+      if(health?.status!=='ok'){retryGame();return}
+      if(serverVersion&&health.version&&health.version!==serverVersion){
+        // A new deployment needs its matching bundle. Only carry a one-use
+        // account hint across the reload, never a password or session key.
+        try{sessionStorage.setItem(upgradeKey,JSON.stringify({account,at:Date.now()}))}catch{}
+        reloadGame();return;
+      }
+      if(resumeKey)connect({type:'resume',username:account,resume:resumeKey});
+      else recover();
+    },Math.min(5000,600*2**Math.min(attempt-1,4)));
+  }
+  function ready(){
+    lobby.ready();
+    let hint;
+    try{hint=JSON.parse(sessionStorage.getItem(upgradeKey));sessionStorage.removeItem(upgradeKey)}catch{}
+    if(hint?.account&&Date.now()-hint.at<120000&&lobby.relogin(hint.account)){
+      account=hint.account;retryGame();
+    }
+  }
   function refreshAfterDisconnect(message){
+    if(retry||me){retryGame();return}
     if(pendingReload)return;
     const pending={timer:0};pendingReload=pending;
     resetLobby(message);
     async function refresh(){
-      const controller=new AbortController();
-      const timeout=setTimeout(()=>controller.abort(),4000);
-      let ready=false;
-      try{
-        const response=await fetch('/healthz',{cache:'no-store',signal:controller.signal});
-        ready=response.ok&&(await response.json()).status==='ok';
-      }catch{}finally{clearTimeout(timeout);}
+      const health=await serverHealth();
       if(pendingReload!==pending)return;
-      if(!ready){
+      if(health?.status!=='ok'){
         lobby.message('连接已断开，等待服务器恢复后自动刷新…');
         pending.timer=setTimeout(refresh,1500);
         return;
       }
-      const url=new URL(location.href);
-      url.searchParams.set('reload',Date.now().toString());
-      location.replace(url.href);
+      reloadGame();
     }
     pending.timer=setTimeout(refresh,900);
   }
   function lobbyRequest(command){
-    if(pendingReload||world)return;
-    clearTimeout(timeout);
-    timeout=setTimeout(()=>refreshAfterDisconnect('连接超时，正在刷新页面…'),14000);
+    if(pendingReload||world||retry)return;
     if(command.type!=='login'){
       if(socket?.readyState!==1){resetLobby('连接已断开，请重新登录');return;}
+      clearTimeout(timeout);
+      timeout=setTimeout(()=>refreshAfterDisconnect('连接超时，正在刷新页面…'),14000);
       if(command.type==='join'){foley.enable();gameLoading.join();gameLoading.connected()}
       send(command);return;
     }
+    connect(command);
+  }
+  function connect(command){
+    const resuming=command.type==='resume';
+    clearTimeout(timeout);
+    timeout=setTimeout(()=>refreshAfterDisconnect('连接超时，正在刷新页面…'),retry?7000:14000);
     const ws=socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');
-    let authenticated=false;
+    let authenticated=false,restoredAccount=null;
     ws.onopen=()=>{if(ws===socket)send(command);command=null};
     ws.onmessage=e=>{
       if(socket!==ws)return;const data=JSON.parse(e.data);
@@ -420,7 +484,15 @@ const netGame=(()=>{
         return;
       }
       if(data.Error){
-        if(!me){
+        if(retry&&!authenticated){
+          socket=null;ws.close();clearTimeout(timeout);
+          if(resuming){resumeKey='';recover()}
+          else resetLobby(data.Error);
+        }else if(retry&&restoredAccount){
+          // A nickname may have been taken while the server was offline.
+          resetLobby('',true);account=restoredAccount.Username;
+          lobby.showAccount(restoredAccount,false);lobby.error(data.Error);restoredAccount=null;
+        }else if(!me){
           clearTimeout(timeout);gameLoading.cancel();
           if(!authenticated){socket=null;ws.close()}
           lobby.error(data.Error);
@@ -428,20 +500,31 @@ const netGame=(()=>{
         return;
       }
       if(data.Account){
-        clearTimeout(timeout);authenticated=true;lobby.showAccount(data.Account);return;
+        authenticated=true;account=data.Account.Username;
+        if(retry){restoredAccount=data.Account;send({type:'join'});return}
+        clearTimeout(timeout);lobby.showAccount(data.Account);return;
       }
-      if(data.You){me=data.You;gameLoading.sync();}
+      if(data.You){
+        authenticated=true;restoredAccount=null;
+        if(retry){
+          for(const [id,a] of actors)remove(id,a);
+          world=null;playerPoseTime=null;wounds.clear();updateHorde(null);syncPersonalFleet(null,0);
+          p.rail=p.vehicle=null;p.riding=false;
+        }
+        me=data.You;resumeKey=data.Resume;serverVersion=data.Version;gameLoading.sync();
+      }
       if(data.Inventory)business.receive(data);
       if(data.Players)receive(data);
     };
     ws.onclose=()=>{if(ws===socket)refreshAfterDisconnect(authenticated?'连接中断，正在刷新页面…':'连接失败，正在刷新页面…')};
   }
   addEventListener('pagehide',()=>{
+    if(me&&!retry)send({type:'leave'});
     if(pendingReload){clearTimeout(pendingReload.timer);pendingReload=null;resetLobby('');}
-    else if(socket)resetLobby('');
+    else if(socket||retry)resetLobby('');
   });
   setInterval(()=>{
-    if(!world)return;
+    if(!world||retry)return;
     const now=performance.now();
     if(now-receipt>12000){refreshAfterDisconnect('连接已超时，正在刷新页面…');return;}
     input();sampleLink(now);
@@ -523,6 +606,7 @@ const netGame=(()=>{
     if(world)drawProjectiles(world.Shots,shotDelta,world.Tick);
   }
   function step(t,dt,yaw){
+    if(retry)return;
     if(!world){neighborhood.update(t,null,0);animatePlayer(p,t,dt);updateGunEffects(null,dt);foley.update(p,yaw,p.door);return;}
     input();repeatAttack();
     const w=world,k=1-Math.exp(-dt*33),now=w.Tick*.01+clamp((performance.now()-receipt)/1000,0,.08);
@@ -628,5 +712,5 @@ const netGame=(()=>{
       if(talking!==label.front){label.front=talking;tag.style.zIndex=talking?'2':'1';}
     }
   }
-  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},ready:lobby.ready,step,drawShots,labels,use,attack,beginAttack,endAttack,weaponAim,drop,jump,input,toast};
+  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},ready,step,drawShots,labels,use,attack,beginAttack,endAttack,weaponAim,drop,jump,input,toast};
 })();

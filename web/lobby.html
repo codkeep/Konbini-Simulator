@@ -39,6 +39,10 @@
   <button id="end-chat" type="button" title="关闭聊天" aria-label="关闭聊天">{{X}}</button>
 </form>
 <div id="notice" role="status" lang="zh-CN" hidden></div>
+<dialog id="reconnecting" aria-labelledby="reconnect-status" lang="zh-CN">
+  {{WifiOff}}<strong id="reconnect-status" role="status">连接中断，正在重连…</strong>
+  <button type="button">{{LogOut}}返回登录</button>
+</dialog>
 <aside id="game-perf" lang="zh-CN" aria-label="游戏性能" hidden>
   <span>{{Activity}}<b>--</b> FPS</span>
   <span aria-label="网络往返延迟">{{Signal}}{{WifiOff}}<b>--</b> ms</span>

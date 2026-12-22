@@ -8,14 +8,15 @@ function playerLobby(request,logout){
   let screen='login',savedName='',busy='',composing=false;
   form.querySelector('img').src=badge.image.toDataURL();
 
-  function restoreLogin(){
-    username.value=password.value='';
+  function credentials(){
     try{
       const value=JSON.parse(localStorage.getItem(credentialsKey)||'null');
-      if(typeof value?.username==='string'&&typeof value.password==='string'){
-        username.value=value.username;password.value=value.password;
-      }
+      if(typeof value?.username==='string'&&typeof value.password==='string')return value;
     }catch{} // Storage may be disabled.
+  }
+  function restoreLogin(){
+    const saved=credentials();
+    username.value=saved?.username||'';password.value=saved?.password||'';
   }
   function saveDraft(){
     const name=nick.value.trim();
@@ -62,9 +63,9 @@ function playerLobby(request,logout){
     }
     render();
   }
-  function showAccount(info){
+  function showAccount(info,remember=true){
     const renamed=screen==='account';
-    if(!renamed){
+    if(!renamed&&remember){
       try{localStorage.setItem(credentialsKey,JSON.stringify({username:username.value.trim(),password:password.value}))}catch{}
       username.value=password.value='';
     }
@@ -120,6 +121,10 @@ function playerLobby(request,logout){
       if(!matchMedia('(pointer:coarse)').matches)(username.value?password:username).focus();
     },
     showAccount,
+    relogin(account){
+      const saved=credentials();
+      if(saved?.username.trim().toLowerCase()===account)return {type:'login',username:saved.username,password:saved.password};
+    },
     error(text){busy='';message(text);render()},
     reset(text,waiting){
       root.hidden=false;showAuth('login');

@@ -54,6 +54,10 @@
 .chat-history-row b{color:#ffda82;font-size:12px;white-space:nowrap}
 .chat-history-row span{min-width:0;color:#fffbed;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
 #notice{pointer-events:none;z-index:4;top:9%;left:50%;transform:translateX(-50%);background:#12304cea;padding:7px 14px;border-radius:6px;text-align:center;width:max-content;max-width:90vw}
+#reconnecting{margin:auto;width:min(270px,100vw - 54px);padding:18px 12px 12px;border:1px solid #83e4d7;border-radius:8px;background:#102f41f7;color:#fffbed;font:15px/1.5 'Microsoft YaHei UI','PingFang SC',sans-serif;text-align:center}
+#reconnecting::backdrop{background:#061b3338}
+#reconnecting>svg{color:#ffcf66;vertical-align:middle;margin-right:9px}
+#reconnecting button{display:flex;align-items:center;justify-content:center;gap:8px;margin:15px auto 0;width:100%;height:44px;border:0;border-radius:5px;background:#215669;color:#aff9ee;font:inherit;cursor:pointer;touch-action:manipulation}
 #names{pointer-events:none;inset:0;overflow:hidden;z-index:1}
 #game-perf:not([hidden]){
   position:fixed;z-index:2;pointer-events:none;display:flex;align-items:center;gap:9px;

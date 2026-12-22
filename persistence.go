@@ -16,8 +16,9 @@ import (
 
 // Usernames are private keys. Only the independent nickname enters the room.
 type profileStore struct {
-	db      *bolt.DB
-	workers chan struct{}
+	db        *bolt.DB
+	workers   chan struct{}
+	standings standings
 }
 
 var accounts = []byte("accounts")
@@ -40,7 +41,12 @@ func openProfileStore(path string) (*profileStore, error) {
 		db.Close()
 		return nil, err
 	}
-	return &profileStore{db: db, workers: make(chan struct{}, 4)}, nil
+	s := &profileStore{db: db, workers: make(chan struct{}, 4)}
+	if err := db.View(s.standings.load); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return s, nil
 }
 
 // Run the expensive password check outside both the simulation lock and Bolt transactions.

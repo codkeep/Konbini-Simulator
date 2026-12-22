@@ -305,7 +305,10 @@ func (w *world) stepCombat() {
 	var contacts []weaponContact
 	for _, p := range w.Players {
 		if p.DownUntil != 0 && w.Tick >= p.DownUntil {
-			p.HP, p.DownUntil, p.GuardUntil = maxHP, 0, w.Tick+200
+			p.HP, p.DownUntil = maxHP, 0
+			if p.GuardUntil < w.Tick+200 {
+				p.GuardUntil = w.Tick + 200
+			}
 			p.Lock, p.Hit = 0, 0
 		}
 		if w.Tick >= p.GuardUntil {
@@ -431,6 +434,7 @@ func (w *world) strike(q *player, dir float64, spec *weaponSpec) {
 	if q.HP <= 0 {
 		q.HP, q.DownUntil, q.Lock = 0, w.Tick+respawnSeconds/dt, respawnSeconds
 		w.dropAtFeet(q)
+		q.saveDirty = true
 	}
 }
 

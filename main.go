@@ -23,23 +23,35 @@ var page []byte
 var version = "dev"
 
 type guest struct {
-	conn    *websocket.Conn
-	out     chan []byte
-	account string
-	lobby   *playerInventory
-	p       *player
-	saved   []byte
+	conn          *websocket.Conn
+	out           chan []byte
+	account       string
+	lobby         *playerInventory
+	p             *player
+	saved         []byte
+	resumeKey     string
+	until         time.Time
+	previousGuard int64
+	quit          bool
 }
 type hub struct {
 	sync.Mutex
 	w        *world
-	clients  map[*guest]bool // Only players who have entered receive the world.
-	sessions map[string]bool // One writer per profile, including the account screen.
+	clients  map[*guest]bool   // Only players who have entered receive the world.
+	sessions map[string]*guest // One writer per profile, including the account screen.
+	parked   map[*guest]bool
 	store    *profileStore
 }
 
 func newHub(store *profileStore) *hub {
-	return &hub{w: fresh(), clients: make(map[*guest]bool), sessions: make(map[string]bool), store: store}
+	h := &hub{clients: make(map[*guest]bool), sessions: make(map[string]*guest), parked: make(map[*guest]bool), store: store}
+	h.resetWorld()
+	return h
+}
+func (h *hub) resetWorld() {
+	h.w = fresh()
+	h.w.standings = &h.store.standings
+	h.w.Podium = h.w.standings.podium()
 }
 func (g *guest) send(data []byte) {
 	select {
@@ -73,14 +85,16 @@ func (g *guest) write() {
 func (h *hub) tick() {
 	clock := time.NewTicker(20 * time.Millisecond)
 	defer clock.Stop()
-	for range clock.C {
+	for now := range clock.C {
 		h.Lock()
+		h.expire(now)
 		w := h.w
 		if len(h.clients) > 0 {
 			w.step()
 			w.step()
-			if w.Tick%100 == 0 {
-				for g := range h.clients {
+			for g := range h.clients {
+				if w.Tick%100 == 0 || g.p.saveDirty {
+					g.p.saveDirty = false
 					if changed, err := h.save(g); err != nil {
 						g.fail("自动存档失败，将在下次重试")
 					} else if changed {
@@ -110,28 +124,18 @@ func (h *hub) tick() {
 		h.Unlock()
 	}
 }
-func (h *hub) remove(g *guest) {
-	h.Lock()
-	defer h.Unlock()
-	delete(h.sessions, g.account)
-	if g.p != nil {
-		h.save(g)
-		delete(h.clients, g)
-		h.w.leave(g.p)
-		if len(h.clients) == 0 {
-			h.w = fresh()
-		}
-	}
-	close(g.out)
-}
 func (g *guest) fail(notice string) {
 	data, _ := json.Marshal(map[string]string{"Error": notice})
 	g.send(data)
 }
 func (g *guest) profile(open string, joining bool) {
-	msg := map[string]any{"Inventory": g.p.Inventory, "ActiveVehicle": g.p.activeVehicle, "OpenFacility": open}
+	inv := *g.p.Inventory
+	inv.Checkpoint = nil
+	msg := map[string]any{"Inventory": &inv, "ActiveVehicle": g.p.activeVehicle, "OpenFacility": open}
 	if joining {
 		msg["You"] = g.p.ID
+		msg["Resume"] = g.resumeKey
+		msg["Version"] = version
 		msg["Catalog"] = catalog()
 	}
 	data, _ := json.Marshal(msg)
@@ -140,7 +144,9 @@ func (g *guest) profile(open string, joining bool) {
 func (h *hub) save(g *guest) (bool, error) {
 	inv := g.p.Inventory
 	inv.Prizes, inv.Baskets, inv.Toys = g.p.Prizes, g.p.Baskets, g.p.Toys
-	data := encodeProfile(inv)
+	snapshot := *inv
+	snapshot.Checkpoint = h.w.checkpoint(g.p)
+	data := encodeProfile(&snapshot)
 	if bytes.Equal(data, g.saved) {
 		return false, nil
 	}
@@ -148,8 +154,11 @@ func (h *hub) save(g *guest) (bool, error) {
 		log.Print("profile save: ", err)
 		return false, err
 	}
-	g.saved = data
-	return true, nil
+	// Movement alone should not interrupt a pending shop transaction with
+	// an unsolicited inventory response.
+	notify := !bytes.Equal(encodeProfile(inv), g.saved)
+	inv.Checkpoint, g.saved = snapshot.Checkpoint, data
+	return notify, nil
 }
 func (g *guest) showAccount() {
 	inv := g.lobby
@@ -161,6 +170,9 @@ func (g *guest) showAccount() {
 }
 
 func (h *hub) login(g *guest, m command) bool {
+	if m.Type == "resume" {
+		return h.resume(g, m)
+	}
 	if m.Type != "login" {
 		g.fail("请先登录")
 		return false
@@ -172,9 +184,13 @@ func (h *hub) login(g *guest, m command) bool {
 	}
 	h.Lock()
 	defer h.Unlock()
-	if h.sessions[account] {
-		g.fail("这个账号已经在线")
-		return false
+	if old := h.sessions[account]; old != nil {
+		if old.until.IsZero() {
+			g.fail("这个账号已经在线")
+			return false
+		}
+		// A fresh password login deliberately replaces an abandoned session.
+		h.release(old)
 	}
 	inv, err := h.store.load(account)
 	if err != nil {
@@ -192,7 +208,7 @@ func (h *hub) login(g *guest, m command) bool {
 		}
 	}
 	g.account, g.lobby = account, inv
-	h.sessions[account] = true
+	h.sessions[account] = g
 	g.showAccount()
 	return true
 }
@@ -220,9 +236,24 @@ func (h *hub) handleLobby(g *guest, m command) {
 				return
 			}
 			inv.Nickname = name
+			if row := h.store.standings.accounts[g.account]; row != nil {
+				row.Name = name
+			}
 		}
 		if m.Type == "rename" {
 			g.showAccount()
+			return
+		}
+	}
+	if inv.FirstJoin == 0 {
+		if notice := h.w.checkName(inv.Nickname); notice != "" {
+			g.fail(notice)
+			return
+		}
+		inv.FirstJoin = h.store.standings.next + 1
+		if err := h.store.save(g.account, encodeProfile(inv)); err != nil {
+			inv.FirstJoin = 0
+			g.fail("无法保存个人存档")
 			return
 		}
 	}
@@ -233,13 +264,14 @@ func (h *hub) handleLobby(g *guest, m command) {
 	}
 	g.p, g.lobby = p, nil
 	g.saved = encodeProfile(inv)
-	h.clients[g] = true
-	h.w.weaponsDirty = true
-	g.profile("", true)
+	h.enter(g)
 }
 func (h *hub) handle(g *guest, m command) {
 	h.Lock()
 	defer h.Unlock()
+	if !h.clients[g] {
+		return
+	}
 	_, facility := district.Facilities[m.Target]
 	opening := m.Type == "use" && facility
 	if m.Type == "economy" {
@@ -264,6 +296,9 @@ func (h *hub) handle(g *guest, m command) {
 	if notice := h.w.apply(g.p, m); notice != "" {
 		g.fail(notice)
 		return
+	}
+	if m.Type == "use" || m.Type == "drop" {
+		g.p.saveDirty = true
 	}
 	if opening && h.w.facilityAt(g.p, m.Target) {
 		g.profile(m.Target, false)
@@ -315,6 +350,10 @@ func (h *hub) socket(rw http.ResponseWriter, r *http.Request) {
 		if g.p == nil {
 			h.handleLobby(g, m)
 			continue
+		}
+		if m.Type == "leave" {
+			g.quit = true
+			return
 		}
 		// A probe uses the same socket and write queue as snapshots, but
 		// doesn't need the world lock or a simulation tick to reply.

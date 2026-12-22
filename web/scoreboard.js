@@ -73,13 +73,8 @@ const killBoard=(()=>{
   status.setAttribute('role','status');document.getElementById('moon-status').append(status);
   let podium=[],mine;
   paint(podium);
-  return function update(players,me){
-    const next=[];let self;
-    for(const q of players){
-      if(q.Rank>=1&&q.Rank<=3)next[q.Rank-1]=q;
-      if(q.ID===me)self=q;
-    }
-    if(next.length!==podium.length||next.some((q,i)=>q.ID!==podium[i]?.ID||q.Score!==podium[i]?.Score)){
+  return function update(next,self){
+    if(next.length!==podium.length||next.some((q,i)=>q.Name!==podium[i]?.Name||q.Score!==podium[i]?.Score)){
       podium=next;paint(podium);
     }
     if(self?.Rank!==mine?.Rank||self?.Score!==mine?.Score){

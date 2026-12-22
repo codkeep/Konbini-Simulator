@@ -14,6 +14,7 @@ type player struct {
 	account                                string
 	Name                                   string
 	Score, Rank                            int
+	saveDirty                              bool
 	Inventory                              *playerInventory `json:"-"`
 	activeVehicle                          string
 	X, Z, Angle, Walk, Stride, Reach, Lock float64
@@ -69,6 +70,8 @@ type world struct {
 	zombieState
 	Tick                   int64
 	Players                []*player
+	Podium                 []*standing `json:",omitempty"`
+	standings              *standings
 	ChatHistory            []chatMessage `json:",omitempty"`
 	nextChatID             int64
 	Bikes                  []bicycle
@@ -95,6 +98,7 @@ const inputMask = forward | back | left | right | brake | ascend | descend | spr
 type command struct {
 	Type, Name, Text, Target         string
 	Action, Item, Username, Password string
+	Resume                           string
 	Register                         bool
 	Keys, Vehicle                    int
 	Yaw                              float64
@@ -159,6 +163,12 @@ func (w *world) rankPlayers() {
 func (w *world) awardKill(owner int) {
 	if p := w.playerByID(owner); p != nil {
 		p.Score++
+		if w.standings != nil {
+			p.Inventory.Score = p.Score
+			p.saveDirty = true
+			w.rankAccount(p)
+			return
+		}
 		w.rankPlayers()
 	}
 }
@@ -255,15 +265,23 @@ func (w *world) joinWithProfile(name string, account string, profile *playerInve
 			}
 		}
 	}
+	w.restore(p, profile.Checkpoint)
 	w.Players = append(w.Players, p)
-	p.Rank = len(w.Players)
+	p.Score = profile.Score
+	if w.standings != nil {
+		w.rankAccount(p)
+	} else {
+		w.rankPlayers()
+	}
 	return p, ""
 }
 func (w *world) leave(p *player) {
 	for i, q := range w.Players {
 		if p == q {
 			w.Players = append(w.Players[:i], w.Players[i+1:]...)
-			w.rankPlayers()
+			if w.standings == nil {
+				w.rankPlayers()
+			}
 			break
 		}
 	}
