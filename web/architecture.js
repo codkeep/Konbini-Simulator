@@ -45,6 +45,51 @@ const studio=(()=>{
     const plan=district.line.sites.find(s=>s.id===id),root=group(island,plan.x,0,plan.z);
     root.name=id;roots.push(root);
     const oldSeed=seed;parts(root,()=>draw(plan,root));bake();seed=oldSeed;
+    // Only these copies participate. The street vehicles, held weapons,
+    // players and labels can share source materials with the exhibits.
+    const section={value:new T.Vector4(0,0,0,0)},materials=new Map();
+    const [left,back]=plan.outline[0];
+    const footprint={value:new T.Vector4(plan.x,plan.z,-left,-back)};
+    // Include the gun racks and recesses mounted on the armory walls, but
+    // keep the free-standing displays, counter and outside gardens intact.
+    const lining={value:id==='weaponShop'?.78:id==='warehouse'?.57:.27};
+    root.userData.section=section;
+    root.traverse(obj=>{
+      const src=obj.material;
+      if(!src?.isShaderMaterial||!(src.vertexShader===celVert||src.uniforms.cover))return;
+      if(!materials.has(src)){
+        const m=src.clone();
+        m.uniforms={...src.uniforms,section,footprint,lining};
+        m.fragmentShader=`#define main paintSite
+          ${src.fragmentShader}
+          #undef main
+          uniform vec4 section,footprint;
+          uniform float lining;
+          void main(){
+            if(section.w>0. && wp.y>.23){
+              vec2 local=wp.xz-footprint.xy,edge=abs(local)-footprint.zw;
+              if(max(edge.x,edge.y)<1.25){
+                vec2 facing=sign(local)*section.xy*step(vec2(-lining),edge);
+                float nearSide=smoothstep(.055,.33,max(facing.x,facing.y));
+                float sill=mix(2.98,.23,nearSide);
+                if(wp.y>sill+8.*(1.-section.w))discard;
+              }
+            }
+            paintSite();
+          }`;
+        materials.set(src,m);
+      }
+      obj.material=materials.get(src);
+    });
+  }
+  function revealRoom(view,yaw,amount){
+    const dx=sin(yaw),dz=cos(yaw);
+    for(const root of roots){
+      const section=root.userData.section.value;
+      if(root.name===view.room?.id&&amount>0){
+        section.set(dx,dz,0,amount);
+      }else section.w=0;
+    }
   }
   function panel(x,y,z,w,h,d,color,mode='metal',rot=0){
     emit(cube,x,y,z,w,h,d,color,rot,false,finish(mode));
@@ -152,5 +197,5 @@ const studio=(()=>{
     }
     for(const series of editions)series.forEach((g,i)=>g.visible=i===Math.floor(t/18)%series.length);
   }
-  return {build,finish,panel,pane,relief,bevel,surface,ribbon,floor,light,letters,sofa,bed,weapon,badge,editions,catalog,update};
+  return {build,finish,panel,pane,relief,bevel,surface,ribbon,floor,light,letters,sofa,bed,weapon,badge,editions,catalog,update,revealRoom};
 })();

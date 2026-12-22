@@ -32,13 +32,15 @@ let pose=home(),goal=home(),dirty=true,busy=false,stale=true;
 const contact=new Map();
 const maxSkyPitch=PI/2-.002;
 const cameraFocus=v(),cameraOffset=v(),viewCorner=v();
+const siteView=facilityView(district.line.sites);
 function fit(){
   // Preserve the centimetres between the pavement and foundation at city scale.
   cam.near=overview?half:0.15;
   if(!overview){
     const k=indoorBlend,a=pose.a,riding=ride.blend,car=ride.vehicle?.spec?ride.vehicle:null,aboard=car?riding:0,air=car?.spec.rotor?aboard:0;
     const rail=car?.id==='rail'?aboard:0;
-    const framing=.426*k*(1-aimBlend)+.265*riding-.13*aboard+.21*air-.13*rail;
+    const hall=siteView.mix*(1-riding);
+    const framing=(.426*k+.32*hall*(1-T.MathUtils.smoothstep(pose.e,.18,.74)))*(1-aimBlend)+.265*riding-.13*aboard+.21*air-.13*rail;
     const pitch=clamp(pose.e+framing*clamp(1+3*pose.e,0,1)-.135*aimBlend,-maxSkyPitch,1.56);
     const orbitElevation=max(.04,pitch);
     const portrait=clamp(1.28-cam.aspect,0,.94);
@@ -72,7 +74,7 @@ function fit(){
     }
     // Keep the orbit above the floor while the view can tilt straight up.
     if(pitch<orbitElevation)focus.copy(cam.position).addScaledVector(cameraOffset.set(-sin(a)*cos(pitch),-sin(pitch),-cos(a)*cos(pitch)),distance);
-    cam.fov=max(46+8.3*portrait+4*k+35*plaza,2*Math.atan(1.16/distance)*180/PI);
+    cam.fov=max(46+8.3*portrait+4*k+35*plaza+hall*(9+19*portrait),2*Math.atan(1.16/distance)*180/PI);
     if(eyeBlend){
       // Use the animated seat transform (including aircraft bank), not the
       // head joint: sprint, weapon wind-up and hit reactions must not steer aim.
@@ -479,6 +481,9 @@ function render(now){
     view.pose.a+=turn;view.goal.a+=turn;
   }
   followJump(dt);
+  const previousRoomMix=siteView.mix;
+  siteView.update(p,netGame.live,dt);
+  if(previousRoomMix!==siteView.mix)dirty=true;
   const enter=p.riding?0:p.inside?1:abs(p.x-entryX)<1.54&&p.z>entryZ?clamp((1.25-p.z)/.92,0,.73)*p.door:0;
   indoorBlend+=(enter-indoorBlend)*(1-Math.exp(-dt*8.8));
   const aiming=Number(canUseWeapon(p)&&weaponSpecs.get(p.weapon)?.speed>0);
@@ -498,6 +503,7 @@ function render(now){
     for(const m of motorPool.all)m.roof.visible=overview||inEyes||p.vehicle!==m||(!eyeBlend&&pose.e<.39);
     scene.updateMatrixWorld();
     if(reflect){
+      studio.revealRoom(siteView,pose.a,0);
       cover.value.w=0;canopy.visible=fronts.visible=sidewall.visible=true;
       glassWings.forEach(m=>m.visible=true);
       foundation.visible=false;renderer.setClearColor(0x0c1531,1);
@@ -510,6 +516,7 @@ function render(now){
     sidewall.visible=!(p.inside&&cut&&cam.position.x>2.354);
     glassWings.forEach(m=>m.visible=fronts.visible);
     revealAisle(renderDt);
+    studio.revealRoom(siteView,pose.a,overview?0:siteView.mix*(1-eyeBlend));
     cover.value.set(p.x,p.ground+.942+(p.jumpY||0)-.27*(p.crouch||0)-.65*p.prone,p.z,overview?0:(1-eyeBlend)*(p.rail?.55:1));
     roofCut.value=cut?1:0;
     renderer.setRenderTarget(buffer);

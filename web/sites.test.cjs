@@ -1,7 +1,50 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+const {runInNewContext}=require('node:vm');
 const district=require('./district.json'),line=require('./line.json');
 const sites=require('./sites.cjs')(district.parcels);
+const facilityView=runInNewContext(readFileSync(join(__dirname,'site-view.js'),'utf8')+'\nfacilityView');
+
+test('shop camera opens at the porch, remains wide inside and resets outside',()=>{
+  const view=facilityView(sites);
+  for(const {id,x,z,outline,approach,steps} of sites){
+    const front=-outline[0][1],door=steps[1]?.[0]||0;
+    const player={x:x+door,z:z+front+2.1,ground:0};
+    view.update(player,true,.016);
+    assert.equal(view.mix,0);
+    player.z-=.65;
+    view.update(player,true,.016);
+    assert.ok(view.mix>0&&view.mix<.5);
+    player.z=z+front;
+    for(let i=0;i<45;i++)view.update(player,true,1/60);
+    assert.equal(view.room.id,id);
+    assert.equal(view.mix,1);
+    Object.assign(player,{x:approach[0],z:approach[1],downUntil:300});
+    view.update(player,true,.016);
+    assert.equal(view.mix,1);
+    player.x=x+outline[0][0]-.1;
+    view.update(player,true,.016);
+    assert.equal(view.room,null);
+    assert.equal(view.mix,0);
+  }
+});
+
+test('curved showroom corners, higher decks, overflight and lobby keep full buildings',()=>{
+  const view=facilityView(sites),{x,z,front}=sites.find(s=>s.id==='vehicleShop');
+  const player={x,z,ground:0};
+  for(const override of [{x:x+6.33,z:z+front-.16},{deck:1},{rail:true},{ground:8}]){
+    view.update(player,true,.1);
+    assert.ok(view.mix>0);
+    view.update({...player,...override},true,.016);
+    assert.equal(view.mix,0);
+  }
+  view.update(player,true,.1);
+  view.update(player,false,.016);
+  assert.equal(view.room,null);
+  assert.equal(view.mix,0);
+});
 
 test('baked site plans match source and exact occupied polygon areas',()=>{
   assert.deepEqual(JSON.parse(JSON.stringify(sites)),line.sites);
