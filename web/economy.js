@@ -1,6 +1,7 @@
 function townServices(send){
   const $=id=>document.getElementById(id),wallet=$('wallet'),panel=$('counter'),stock=$('stock'),status=panel.querySelector('footer');
   const titles={taskNpc:'店员 · 美香',weaponShop:'赤羽武器店',vehicleShop:'海风车行',warehouse:'月见仓库',map:'街区导览'};
+  const navigator=questNavigation(titles);
   const tips={map:'选择目的地后，方向随镜头转动。',taskNpc:'月见便利店 · 委托柜台',weaponShop:'购买后存入仓库，回收价为原价的一半。',vehicleShop:'购买后到月见仓库取车。',warehouse:'车辆在仓库南侧交付，离线时自动收回。'};
   let inv,catalog,active,place='',pending='',confirm='',guide='taskNpc',car=null,own=null;
   function close(){
@@ -37,17 +38,9 @@ function townServices(send){
     stock.querySelectorAll('button').forEach(b=>b.disabled=true);
     send({type:'economy',target:place,action,item});
   }
-  function pointOf(id){
-    if(id==='car')return car&&[car.X,car.Z];
-    if(id==='recycle')return own?.Can?[-3.886,1.021]:[-5.07,1.33];
-    return district.facilities[id];
-  }
   function route(id){
-    const target=pointOf(id);if(!target||!own)return '';
-    const dx=target[0]-own.X,dz=target[1]-own.Z,d=Math.hypot(dx,dz);
-    const angle=Math.atan2(-dx,-dz)-pose.a;
-    const arrow='↑↖←↙↓↘→↗'[(Math.round(angle*4/PI)%8+8)%8];
-    return d<1.2?'已到达':arrow+' '+Math.ceil(d)+' m';
+    const target=id==='car'?car&&[car.X,car.Z]:district.facilities[id];
+    return target&&own?Math.ceil(Math.hypot(target[0]-own.X,target[1]-own.Z))+' m':'';
   }
   function jobGuide(){const t=inv.Task;return t.Completed||t.Progress===t.Goal?'taskNpc':t.Kind}
   function navigation(){
@@ -110,6 +103,9 @@ function townServices(send){
   function receive(data){
     const old=inv,previousVehicle=active,action=pending;pending='';
     inv=data.Inventory;active=data.ActiveVehicle;catalog=data.Catalog||catalog;
+    const t=inv.Task,prev=old?.Task;
+    if(t.Kind&&prev?.Kind===t.Kind&&!prev.Completed&&
+      (t.Completed||prev.Progress<t.Goal&&t.Progress===t.Goal))navigator.complete(t);
     if(!old||old.Task.Progress!==inv.Task.Progress||action==='accept'||action==='cancel'||action==='claim')guide=jobGuide();
     if(action==='take'&&active&&active!==previousVehicle)guide='car';
     if(action==='buy'||guide==='car'&&!active)guide='warehouse';
@@ -130,11 +126,9 @@ function townServices(send){
     const spot=district.facilities[place];
     if(panel.open&&(!own.HP||spot&&Math.hypot(own.X-spot[0],own.Z-spot[1])>spot[2]+.24))close();
     wallet.hidden=!own.HP;
-    const t=inv.Task,tracking=t.Kind&&!t.Completed&&guide===jobGuide();
-    const label=tracking?(t.Goal===t.Progress?'回店领奖':t.Title+' '+t.Progress+'/'+t.Goal):titles[guide]||'我的载具';
-    const text=label+' '+route(guide),span=wallet.querySelector('span');if(text!==span.textContent)span.textContent=text;
+    navigator.sync(guide,w,own,car,inv.Task);
   }
-  return {receive,tick,get open(){return panel.open},error(text){
+  return {receive,tick,frame:navigator.frame,reserve:navigator.reserve,get open(){return panel.open},error(text){
     pending='';if(!panel.open)return false;message(text,true);draw();return true;
-  },reset(){close();wallet.hidden=true;pending='';inv=own=car=null}};
+  },reset(){close();navigator.reset();wallet.hidden=true;pending='';inv=own=car=null}};
 }

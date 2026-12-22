@@ -676,6 +676,7 @@ const netGame=(()=>{
   function labels(){
     if(!world)return;
     placed.length=visible.length=0;
+    business.reserve(placed);
     const width=innerWidth,height=innerHeight;
     for(const {tag,rig,state:s,bubble,mine,label} of actors.values()){
       if(mine){
@@ -712,5 +713,5 @@ const netGame=(()=>{
       if(talking!==label.front){label.front=talking;tag.style.zIndex=talking?'2':'1';}
     }
   }
-  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},ready,step,drawShots,labels,use,attack,beginAttack,endAttack,weaponAim,drop,jump,input,toast};
+  return {get live(){return live()},get blocked(){return blocked()},get noUmbrella(){return !!world?.Umbrella&&!p.borrowed},get threshold(){return world?.Threshold},navigation:business.frame,ready,step,drawShots,labels,use,attack,beginAttack,endAttack,weaponAim,drop,jump,input,toast};
 })();

@@ -482,6 +482,7 @@ function render(now){
   const enter=p.riding?0:p.inside?1:abs(p.x-entryX)<1.54&&p.z>entryZ?clamp((1.25-p.z)/.92,0,.73)*p.door:0;
   indoorBlend+=(enter-indoorBlend)*(1-Math.exp(-dt*8.8));
   const aiming=Number(canUseWeapon(p)&&weaponSpecs.get(p.weapon)?.speed>0);
+  const nearby=overview||netGame?.blocked?null:proximity();
   aimBlend+=(aiming-aimBlend)*(1-Math.exp(-dt*12));
   if(abs(aiming-aimBlend)>.0004)dirty=true;
   dirty=dirty||p.riding||ride.blend>0||p.walk>.002||p.reach>0||p.vend>0||p.bell>0||p.till>0||now-actorFrame>83||abs(enter-indoorBlend)>.0004||p.door!==Number(p.open);
@@ -492,6 +493,7 @@ function render(now){
     const inEyes=eyeBlend>=.85;
     if(inEyes&&canUseWeapon(p))firstPersonWeapon.prepare();
     netGame.drawShots();
+    netGame.navigation(now*.001,renderDt,nearby);
     for(const m of motorPool.all)m.roof.visible=overview||inEyes||p.vehicle!==m||(!eyeBlend&&pose.e<.39);
     scene.updateMatrixWorld();
     if(reflect){
@@ -522,7 +524,6 @@ function render(now){
   renderer.setRenderTarget(null);renderer.render(film,screenCam);
   rainAnchor.value.set(p.x,p.ground,p.z,overview?5:1);
   if(summer.value<.999&&!overview){renderer.autoClear=false;weather.visible=true;renderer.render(weather,cam);renderer.autoClear=true;}
-  const nearby=overview||netGame?.blocked?null:proximity();
   updatePrompt(nearby);touchHUD.update(nearby);updateReticle();
   netGame?.labels();
   if(stale){canvas.dataset.ready='1';stale=false;netGame?.ready();}
