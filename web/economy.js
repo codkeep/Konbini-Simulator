@@ -3,7 +3,7 @@ function townServices(send){
   const titles={taskNpc:'店员 · 美香',weaponShop:'赤羽武器店',vehicleShop:'海风车行',warehouse:'月见仓库',map:'街区导览'};
   const navigator=questNavigation(titles);
   const tips={map:'选择目的地后，方向随镜头转动。',taskNpc:'月见便利店 · 委托柜台',weaponShop:'购买后存入仓库，回收价为原价的一半。',vehicleShop:'购买后到月见仓库取车。',warehouse:'在库内发光平台取车，飞行器低空出库后再爬升。'};
-  let inv,catalog,active,place='',pending='',confirm='',guide='taskNpc',car=null,own=null;
+  let inv,catalog,active,place='',pending='',confirm='',guide='',car=null,own=null;
   function close(){
     if(!panel.open)return;
     panel.close();place=confirm='';canvas.focus({preventScroll:true});
@@ -42,13 +42,13 @@ function townServices(send){
     const target=id==='car'?car&&[car.X,car.Z]:district.facilities[id];
     return target&&own?Math.ceil(Math.hypot(target[0]-own.X,target[1]-own.Z))+' m':'';
   }
-  function jobGuide(){const t=inv.Task;return t.Completed||t.Progress===t.Goal?'taskNpc':t.Kind}
+  function jobGuide(){const t=inv.Task;return !t.Completed&&t.Progress<t.Goal?t.Kind:''}
   function navigation(){
     const t=inv.Task;
     if(t.Kind&&!t.Completed){
       line(t.Title+' · '+t.Progress+' / '+t.Goal+' · '+t.Reward+' 金币','h3');
       line(t.Progress===t.Goal?'回便利店找美香领奖。':t.Detail);
-      button(stock,'追踪委托',()=>{guide=jobGuide();close()});
+      button(stock,'追踪委托',()=>{guide=jobGuide()||'taskNpc';close()});
     }
     for(const id of [...Object.keys(district.facilities),...(car?['car']:[])]){
       const r=row(titles[id]||'我的载具',route(id));
@@ -107,9 +107,14 @@ function townServices(send){
     const t=inv.Task,prev=old?.Task;
     if(t.Kind&&prev?.Kind===t.Kind&&!prev.Completed&&
       (t.Completed||prev.Progress<t.Goal&&t.Progress===t.Goal))navigator.complete(t);
-    if(!old||old.Task.Progress!==inv.Task.Progress||action==='accept'||action==='cancel'||action==='claim')guide=jobGuide();
+    // Only a fresh visit without a job or a vehicle starts at the clerk. A
+    // finished objective leaves a reward reminder, not another automatic trip.
+    if(!prev)guide=!t.Kind&&!active?'taskNpc':jobGuide();
+    else if(prev.Kind!==t.Kind||prev.Progress!==t.Progress||prev.Completed!==t.Completed)guide=jobGuide();
     if(action==='take'&&active&&active!==previousVehicle)guide='car';
-    if(action==='buy'||guide==='car'&&!active)guide='warehouse';
+    if(action==='buy')guide='warehouse';
+    if(guide===data.OpenFacility||guide==='car'&&!active)guide='';
+    if(!guide)navigator.sync('',t);
     wallet.querySelector('b').textContent=inv.Coins;
     const drop=$('drop-key');
     drop.title=inv.ActiveWeapon?'收回武器':'丢下武器';drop.setAttribute('aria-label',drop.title);
@@ -124,12 +129,20 @@ function townServices(send){
   function tick(w,id){
     own=w.Players.find(q=>q.ID===id);if(!own||!inv)return;
     car=active&&(w.Fleet.find(q=>q.Proprietor===id)||w.Bikes.find(q=>q.Proprietor===id));
+    if(guide==='car'&&car&&(car.Owner===id||car.Seats?.includes(id)||atDeliveryBay(own,car)))guide='';
     const spot=district.facilities[place];
     if(panel.open&&(!own.HP||spot&&Math.hypot(own.X-spot[0],own.Z-spot[1])>spot[2]+.24))close();
     wallet.hidden=!own.HP;
-    navigator.sync(guide,w,own,car,inv.Task);
+    navigator.sync(guide,inv.Task,w,own,car);
   }
-  return {receive,tick,frame:navigator.frame,reserve:navigator.reserve,get open(){return panel.open},error(text){
+  function frame(t,dt,nearby){
+    // The interaction picker also covers long vehicles and re-tracking away from the hangar.
+    if(guide==='car'&&car&&nearby?.proprietor===car.Proprietor){
+      guide='';navigator.sync('',inv.Task);
+    }
+    navigator.frame(t,dt,nearby);
+  }
+  return {receive,tick,frame,reserve:navigator.reserve,get open(){return panel.open},error(text){
     pending='';if(!panel.open)return false;message(text,true);draw();return true;
-  },reset(){close();navigator.reset();wallet.hidden=true;pending='';inv=own=car=null}};
+  },reset(){close();navigator.reset();wallet.hidden=true;pending=guide='';inv=own=car=null}};
 }

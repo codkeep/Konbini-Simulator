@@ -1,3 +1,12 @@
+// Two small bays overlap the large stand. Only the bay where our vehicle
+// was delivered counts, not the whole hangar or a different player's slot.
+function atDeliveryBay(own,car){
+  if(!own.HP||own.Deck||car.Deck||car.Alt)return false;
+  const site=district.line.sites.find(s=>s.id==='warehouse');
+  return site.bays.some(([x,z,r])=>Math.hypot(car.X-site.x-x,car.Z-site.z-z)<.25&&
+    Math.hypot(own.X-site.x-x,own.Z-site.z-z)<=r);
+}
+
 // World positions are interaction approaches, not the centres of solid props.
 function questDestination(id,titles,world,own,car,last){
   let kind='shop',name=titles[id],key=id,action=id,height=2.15,deck=0,range=.55;
@@ -109,15 +118,19 @@ function questNavigation(titles){
   let target=null,approach=null,stamp=0,fade=0,visibility=1,finishAt=0,celebration=null,tracked='';
   let occluded=false,edge=false;
   const text=(el,s)=>{if(el.textContent!==s)el.textContent=s};
-  function sync(guide,world,own,car,task){
+  function sync(guide,task,world,own,car){
     const prev=target;
-    target=questDestination(guide,titles,world,own,car,prev?.key);
+    target=guide?questDestination(guide,titles,world,own,car,prev?.key):null;
     if(!target&&guide==='kill')target=patrolWaypoint(own,prev);
+    if(prev&&!target)clearRoute();
     const active=task.Kind&&!task.Completed,returning=active&&task.Goal===task.Progress;
-    text(taskName,active?task.Title:titles[guide]||'我的载具');
+    text(taskName,active?task.Title:guide==='car'?'我的载具':titles[guide]||titles.map);
     text(progress,active?task.Progress+' / '+task.Goal:'');
-    const step=target?(returning&&guide==='taskNpc'?'回店领奖':!active&&guide==='taskNpc'?'便利店委托':target.name):
-      guide==='collect'?'寻找掉落物':'等待载具交付';
+    let step=target?.name;
+    if(returning&&(!guide||guide==='taskNpc'))step='回店领奖';
+    else if(!guide)step=active?'委托进行中':'选择目的地';
+    else if(!active&&guide==='taskNpc')step='便利店委托';
+    else if(!target)step=guide==='collect'?'寻找掉落物':'等待载具交付';
     text(sub,step===taskName.textContent?'街区导览':step);
     wallet.classList.toggle('returning',!!returning);
     if(tracked!==guide){tracked=guide;stamp=0;}
@@ -172,9 +185,12 @@ function questNavigation(titles){
     bounds.left=w*.5+dx-halfWidth;bounds.right=w*.5+dx+halfWidth;
     bounds.top=h*.5+dy-(low?28:52)*scale;bounds.bottom=h*.5+dy+(low?54:30)*scale;
   }
-  function hide(){pin.hidden=finish.hidden=true;fx.hide();delete hint.dataset.quest;}
+  function hideRoute(){pin.hidden=true;fx.hide();delete hint.dataset.quest;}
+  function clearRoute(){
+    hideRoute();fx.reset();trail.reset();target=approach=null;fade=stamp=0;edge=false;
+  }
   function frame(t,dt,nearby){
-    if(wallet.hidden||netGame.blocked){hide();return;}
+    if(wallet.hidden||netGame.blocked){hideRoute();finish.hidden=true;return;}
     fx.hide();
     if(celebration){
       if(!finishAt)finishAt=t;
@@ -186,7 +202,7 @@ function questNavigation(titles){
         if(age<1.15){pin.hidden=true;delete hint.dataset.quest;fx.finish(c,age);return;}
       }else {celebration=null;finish.hidden=true;}
     }
-    if(!target){pin.hidden=true;delete hint.dataset.quest;approach=null;trail.reset();return;}
+    if(!target)return;
     const check=t>=stamp||!approach||approach.kind!==target.kind;
     if(check){refreshNavigationMap(map);stamp=t+.11;}
     const to=questApproach(target,p,map);
@@ -212,7 +228,7 @@ function questNavigation(titles){
     fx.draw(t,dt,approach,d,length,fade);
   }
   function reset(){
-    hide();fx.reset();trail.reset();fade=stamp=finishAt=0;tracked='';target=approach=celebration=null;
+    clearRoute();finish.hidden=true;finishAt=0;tracked='';celebration=null;
   }
   function reserve(list){
     if(!pin.hidden)list.push(bounds);
