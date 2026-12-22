@@ -1,5 +1,17 @@
 # 任务记录
 
+## 2026-12-22 - 收缩便利店载具并优化 FPS 与动态抗锯齿
+
+- 目标：便利店附近只保留 2 辆观光车、2 辆装甲巴士和 2 架飞机；改善横屏或持续游玩时的 FPS 下滑与严重锯齿。
+- 变更文件：`web/district.json`、`web/motors.js`、`web/seabreeze.js`、`web/viewer.js`、`web/weather.js`、`web/render-quality.test.cjs`、`vehicles_test.go`、`README.md`、`index.html`、`TASKS.md`。
+- 变更内容：服务端与网页包的便利店车队统一收缩为 6 辆；第二辆观光车复用已烘焙模型并按规格缩放。离屏主画面关闭无效 MSAA，加入最终合成阶段 FXAA；自适应画质按持续帧率分级调节内部渲染分辨率、反射、雨滴和后处理，并降低反射刷新频率及低画质反射尺寸，减少横竖屏切换和动态分辨率变化时的锯齿与 GPU 压力。
+- PC 端：桌面渲染路径保留画质设置、自动画质和 FPS 面板，低于 45 FPS 连续压力窗口才降级，高于 58 FPS 持续恢复，避免频繁抖动。
+- 手机端：沿用同一套 `viewer.js`/`weather.js` 渲染与画质策略，按屏幕尺寸和 `devicePixelRatio` 计算渲染预算，横竖屏都能重新分配内部缓冲区；未改变触控、网络和玩法协议。
+- 物理/碰撞检查：车队配置和客户端显示数量与服务器 `district.Fleet` 一致；`vehicles_test.go` 新增车型数量断言，全量 Go 测试覆盖车辆碰撞、道路和飞行器回归。
+- 验证：`go test -mod=vendor -count=1 ./...` 通过（121.821s）；`go vet -mod=vendor ./...`、`go build -mod=vendor -trimpath -buildvcs=false .`、`node --test web/*.test.cjs`（18 项）和 `git diff --check` 通过；最终 `node web/build.cjs` 生成 `index.html`，大小 1713551 字节。
+- 未完成事项或风险：未在真实低端手机和生产环境长时间横屏运行，后台浏览器标签会被页面按设计暂停渲染，因此没有把后台标签的 FPS 当作可视化验收证据；未推送或部署。
+- 提交：`perf: reduce convenience fleet and stabilize rendering`
+
 ## 2026-12-22 - 拓宽进店第三人称视野并移开前景遮挡
 
 - 目标：解决手机竖屏在赤羽武器店内只能透过招牌和屋顶的小孔看到角色的问题，同步处理海风车行和月见仓库。

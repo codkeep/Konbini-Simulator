@@ -6,6 +6,18 @@ import (
 	"testing"
 )
 
+func TestConvenienceFleetBudget(t *testing.T) {
+	want := []string{"tour", "tour", "coach6", "coach8", "helicopter", "quadrotor"}
+	if len(district.Fleet) != len(want) {
+		t.Fatalf("fleet size = %d, want %d", len(district.Fleet), len(want))
+	}
+	for i, model := range want {
+		if district.Fleet[i].Model != model {
+			t.Fatalf("fleet[%d] = %q, want %q", i, district.Fleet[i].Model, model)
+		}
+	}
+}
+
 func TestTouchInput(t *testing.T) {
 	w := fresh()
 	p, _ := w.join("touch")

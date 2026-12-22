@@ -34,6 +34,12 @@ const motorPool=(()=>{
   };
   let nextBeamSlot=firstMotorBeam;
   function create(spec,index){
+    if(spec.model==='tour'){
+      const m=cloneVehicle(tour),home={x:spec.x,z:spec.z,heading:0,spin:0,steer:0,speed:0,seats:spec.seats.map(()=>0)};
+      Object.assign(m,{home,...home,id:'cart',name:spec.name,spec,index,beamSlot:-1});
+      m.body.scale.set(spec.w/tour.spec.w,1,spec.d/tour.spec.d);
+      return m;
+    }
     const {x,z,w,d,rotor,model}=spec,body=group(island,x,0,z),roof=group(body),tyres=[],fans=[];
     const [basePaint,stripe]=finishes[model],paint=spec.paint??basePaint,u=w/2,l=d/2;
     const coach=model==='coach6'||model==='coach8';

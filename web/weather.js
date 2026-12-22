@@ -1,5 +1,5 @@
 const postScene=new T.Scene(), screenCam=new T.OrthographicCamera(-1,1,1,-1,0,2);
-const buffer=new T.WebGLRenderTarget(512,512,{samples:4});
+const buffer=new T.WebGLRenderTarget(512,512,{samples:0});
 buffer.depthTexture=new T.DepthTexture(512,512,T.UnsignedIntType);
 const screen={value:new T.Vector2(1,1)};
 const glowA=new T.WebGLRenderTarget(512,512,{depthBuffer:false}),glowB=glowA.clone();
@@ -57,13 +57,31 @@ const moonLight={value:0},postEffects={value:1},rainDetails={value:1},rainLayers
 const grade=pass(`varying vec2 st;uniform sampler2D feed,bloom,shafts,depth;uniform vec4 sunFrame;uniform vec2 screen;uniform float moonLight,summer,sunPower,twilight,lampsOn,postEffects;
  void main(){
   vec4 scene=texture2D(feed,st);
+   // The scene is rendered into an offscreen target, so renderer MSAA cannot
+   // cover its final edge. A small FXAA pass keeps orientation changes and
+   // adaptive-resolution steps from exposing hard geometry stair-stepping.
+   vec2 inv=1./max(screen,vec2(1.));
+   vec3 nw=texture2D(feed,st+vec2(-1.,-1.)*inv).rgb;
+   vec3 ne=texture2D(feed,st+vec2(1.,-1.)*inv).rgb;
+   vec3 sw=texture2D(feed,st+vec2(-1.,1.)*inv).rgb;
+   vec3 se=texture2D(feed,st+vec2(1.,1.)*inv).rgb;
+   float lc=dot(scene.rgb,vec3(.299,.587,.114));
+   float lnw=dot(nw,vec3(.299,.587,.114)),lne=dot(ne,vec3(.299,.587,.114));
+   float lsw=dot(sw,vec3(.299,.587,.114)),lse=dot(se,vec3(.299,.587,.114));
+   float lmin=min(lc,min(min(lnw,lne),min(lsw,lse))),lmax=max(lc,max(max(lnw,lne),max(lsw,lse)));
+   vec2 dir=vec2(-((lnw+lne)-(lsw+lse)),((lnw+lsw)-(lne+lse)));
+   float reduce=max((lnw+lne+lsw+lse)*.03125,.0078125);
+   dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+reduce),vec2(-8.),vec2(8.))*inv;
+   vec3 aa=.5*(texture2D(feed,st+dir*(1./3.-.5)).rgb+texture2D(feed,st+dir*(2./3.-.5)).rgb);
+   vec3 wide=.5*aa+.25*(texture2D(feed,st+dir*(0./3.-.5)).rgb+texture2D(feed,st+dir*(3./3.-.5)).rgb);
+   vec3 anti=(dot(wide,vec3(.299,.587,.114))<lmin||dot(wide,vec3(.299,.587,.114))>lmax)?aa:wide;
   vec2 q=st-.5;q.x*=screen.x/screen.y;
   float f=clamp(1.-.68*length(q*vec2(.83,1.1)),0.,1.);
   vec3 bg=mix(vec3(.031,.049,.114),vec3(.155,.236,.358),f*f);
   bg+=vec3(.033,.021,.028)*st.y;
   bg=mix(bg,vec3(.24,.079,.145)+vec3(.24,.09,.024)*f,moonLight);
   bg-=.08*exp(-dot(q*vec2(1.67,12.)+vec2(0.,4.26),q*vec2(1.67,12.)+vec2(0.,4.26)));
-  vec3 c=scene.rgb+bg*(1.-scene.a);
+   vec3 c=anti+bg*(1.-scene.a);
   c+=moonLight*vec3(.095,-.013,.012)*(.32+.68*scene.rgb);
   vec3 halo=texture2D(bloom,st).rgb*postEffects;
   c+=halo*mix(.074,.213,lampsOn)*(1.-summer);
