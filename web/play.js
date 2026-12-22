@@ -17,7 +17,17 @@ for(const [x,z,w,d,a]of [
   [-.435,-5.787,2.112,.627],[-4.80,-6.193,.739,.526,.05],[2.836,-5.908,.739,.526,-.176],
   [1.547,-5.792,1.408,.599],[-4.31,-5.741,1.442,.604]
 ])obstacle(x,z,w,d,a);
-for(const [x,z,w,d,,kind] of district.blocks)if(kind>=10)obstacle(x,z,w,d);
+function facilityWall(cx,cz,rot,lx,lz,w,d){
+  const c=Math.cos(rot),s=Math.sin(rot);
+  obstacle(cx+c*lx+s*lz,cz-s*lx+c*lz,w,d,rot);
+}
+for(const [x,z,w,d,,kind] of district.blocks)if(kind>=10){
+  const rot=x>0?-Math.PI/2:Math.PI/2,wall=.19;
+  // Keep the plaza-facing bay open while retaining the back and side walls.
+  facilityWall(x,z,rot,0,-w/2+wall/2,d,wall);
+  facilityWall(x,z,rot,-d/2+wall/2,0,wall,w);
+  facilityWall(x,z,rot,d/2-wall/2,0,wall,w);
+}
 post(npcX,npcZ,.24);
 for(const r of racks)obstacle(r.x,r.z,r.width,.442,r.rot);
 for(const args of [[-6.281,1.044,.323],[-6.636,.376,.21],[2.782,1.093,.373],[2.981,.421,.255],[3.827,2.066,.19],[3.846,-2.028,.098],
