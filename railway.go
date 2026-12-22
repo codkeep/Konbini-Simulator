@@ -21,6 +21,7 @@ const (
 
 var line struct {
 	Sites     []sitePlan
+	Junctions []struct{ X, Z float64 }
 	Track     [][3]float64
 	Bridge    int
 	Stops     []int
@@ -241,12 +242,13 @@ func (w *world) stepRailway() {
 	}
 }
 
+var transferPosts = [2]point{{2.85, 4.99}, {-176.36, 0}}
+
 func (w *world) railTransfer(p *player, index int) string {
 	if p.Lock > 0 || w.Tick < p.jumpLandTick || p.Deck != 0 || w.car(p.ID) != nil || w.mount(p.ID) != nil {
 		return ""
 	}
-	posts := [2]point{{2.85, 4.99}, {-176.36, 0}}
-	if index < 0 || index >= len(posts) || math.Hypot(p.X-posts[index].x, p.Z-posts[index].z) > 1.63 {
+	if index < 0 || index >= len(transferPosts) || math.Hypot(p.X-transferPosts[index].x, p.Z-transferPosts[index].z) > 1.63 {
 		return "请靠近接驳站牌"
 	}
 	for _, ahead := range []float64{0, .72, -.72, 1.44, -1.44, 2.16, -2.16, 2.88, -2.88} {

@@ -31,6 +31,7 @@ type player struct {
 	Meal                                   int64  `json:",omitempty"`
 	Weapon                                 string `json:",omitempty"`
 	HP                                     int
+	SafeZone                               bool  `json:",omitempty"`
 	Attack, Hit                            int64 `json:",omitempty"`
 	DownUntil, GuardUntil                  int64 `json:",omitempty"`
 	keys                                   int
@@ -383,6 +384,7 @@ func (w *world) step() {
 	w.stepCombat()
 	w.attackZombies()
 	for _, p := range w.Players {
+		p.SafeZone = w.zombieSafe(p)
 		if p.HP == 0 {
 			p.resetPosture()
 		}

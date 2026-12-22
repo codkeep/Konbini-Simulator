@@ -309,7 +309,7 @@ const netGame=(()=>{
       }
       wounds.playerHit(a,q,w.Tick);
       a.q=q;
-      if(a.mine)Object.assign(p,{toys:q.Toys,prizes:q.Prizes,baskets:q.Baskets,meal:q.Meal/100});
+      if(a.mine)Object.assign(p,{toys:q.Toys,prizes:q.Prizes,baskets:q.Baskets,meal:q.Meal/100,safeZone:!!q.SafeZone});
       updateHealth(a,q.HP??100);
       const seconds=q.DownUntil?max(0,Math.ceil((q.DownUntil-w.Tick)/100)):0;
       if(seconds!==a.seconds){

@@ -6,6 +6,7 @@ type sitePlan struct {
 	ID               string
 	X, Z             float64
 	Approach         [3]float64
+	Outline          [][2]float64
 	Solids, Overhead [][6]float64
 	Steps            [][5]float64
 	Bays             [][3]float64

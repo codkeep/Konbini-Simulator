@@ -99,6 +99,7 @@ func TestMoonSprintClosesLastMeters(t *testing.T) {
 
 func TestZombieSteersAfterBlockedStep(t *testing.T) {
 	w := fresh()
+	w.FullMoon = true // The spawn railing is inside the ordinary safe zone.
 	p, _ := w.join("Pilot")
 	p.X, p.Z = 0, 5
 	z := &zombie{Kind: "walker", HP: 60, X: -3, Z: 3.09, steerYaw: math.Pi, steerAt: 10}

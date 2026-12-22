@@ -156,9 +156,9 @@ const hordeView=(()=>{
       stamp.updateMatrix();barFill.setMatrixAt(barFill.count++,stamp.matrix);
     }
   }
-  let lastMoon=null,lastSecond=-1;
+  let lastPhase=null,lastSecond=-1;
   function clear(){
-    lastMoon=null;lastSecond=-1;
+    lastPhase=null;lastSecond=-1;
     updateDaylight(0);
     for(const mesh of draws){mesh.count=0;mesh.visible=false;}
     nextGroan=0;
@@ -233,10 +233,12 @@ const hordeView=(()=>{
       matrices.clearUpdateRanges();matrices.addUpdateRange(0,mesh.count*16);matrices.needsUpdate=true;
       if(colors){colors.clearUpdateRanges();colors.addUpdateRange(0,mesh.count*3);colors.needsUpdate=true;}
     }
-    if(lastMoon!==!!w.FullMoon){
-      lastMoon=!!w.FullMoon;
-      phase.textContent=lastMoon?'◉ 月圆 · 尸潮狂暴':'◔ 月圆将至';
-      document.body.classList.toggle('full-moon',lastMoon);
+    const status=w.FullMoon?'moon':p.safeZone?'safe':'normal';
+    if(lastPhase!==status){
+      lastPhase=status;
+      phase.textContent=w.FullMoon?'◉ 月圆 · 尸潮狂暴':p.safeZone?'◔ 安全区':'◔ 月圆将至';
+      hud.classList.toggle('safe-zone',status==='safe');
+      document.body.classList.toggle('full-moon',!!w.FullMoon);
     }
     const remaining=Number.isFinite(w.MoonAt)&&w.MoonAt>0?max(0,Math.ceil((w.MoonAt-ticks)/100)):-1;
     if(remaining!==lastSecond){

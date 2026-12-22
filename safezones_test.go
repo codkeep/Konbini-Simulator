@@ -1,0 +1,195 @@
+package main
+
+import (
+	"math"
+	"testing"
+)
+
+func TestZombieSafeZoneCoverage(t *testing.T) {
+	w := fresh()
+	p, _ := w.join("Visitor")
+	check := func(name string, x, z float64) {
+		t.Helper()
+		p.X, p.Z = x, z
+		if !w.zombieSafe(p) || w.zombieTargetable(p) {
+			t.Errorf("%s not protected at (%.2f, %.2f)", name, x, z)
+		}
+	}
+	check("spawn", p.X, p.Z)
+	check("last row", doorX+4.32, 6.24)
+	check("doorstep", doorX, doorZ+.5)
+	check("rear wall", -1.6, -6.5)
+	for name, spot := range district.Facilities {
+		check(name, spot[0], spot[1])
+	}
+	for _, s := range line.Sites {
+		for _, v := range s.Outline {
+			check(s.ID, s.X+v[0], s.Z+v[1]+1.5)
+		}
+		for _, step := range s.Steps {
+			check(s.ID, s.X+step[0], s.Z+step[1])
+		}
+	}
+	for name, spot := range district.Targets {
+		for _, d := range zombieNavOffsets {
+			check(name, spot[0]+float64(d[0])*spot[2], spot[1]+float64(d[1])*spot[2])
+		}
+	}
+	for _, platform := range line.Platforms {
+		for _, v := range platform.Outline {
+			check("platform", v[0], v[1])
+		}
+	}
+	for _, post := range transferPosts {
+		check("transfer", post.x, post.z)
+	}
+	for _, q := range []point{{17, -17}, {-17, 17}, {doorX, 7}, {-30.5, 65}, {45, 45}} {
+		p.X, p.Z = q.x, q.z
+		if w.zombieSafe(p) || !w.zombieTargetable(p) {
+			t.Errorf("ordinary street protected at %+v", q)
+		}
+	}
+}
+
+func TestZombieSightAndImmediateDisengagement(t *testing.T) {
+	w := fresh()
+	p, _ := w.join("Sprint")
+	z := &zombie{ID: 1, Kind: "runner", HP: 40, X: 17, Z: -34, inbound: true}
+	w.Zombies, w.nextSpawn = []*zombie{z}, 10000
+	p.X, p.Z = z.X, z.Z+zombieSightRange
+	w.step()
+	if z.targetID != p.ID || z.inbound || z.Z <= -34 {
+		t.Fatal("failed to spot the visible player at the range limit")
+	}
+	stopped := func() {
+		t.Helper()
+		x, y := z.X, z.Z
+		w.step()
+		if z.targetID != 0 || z.steerAt != 0 || z.X != x || z.Z != y {
+			t.Fatalf("kept pursuing: target=%d steering=%d pos=(%f,%f)", z.targetID, z.steerAt, z.X, z.Z)
+		}
+	}
+	p.Z = z.Z + zombieSightRange + .01
+	stopped()
+	p.Z = z.Z + 8
+	w.step()
+	if z.targetID != p.ID {
+		t.Fatal("did not reacquire player")
+	}
+	// Cut the existing line of sight with a parked car, then put the player
+	// inside that same vehicle. The hull should only shield the bite now.
+	w.Cart.X, w.Cart.Z = z.X, z.Z+4
+	w.Tick++
+	w.moveZombies()
+	if z.targetID != 0 || z.motion.step.LengthSquared() != 0 {
+		t.Fatal("kept moving behind cover")
+	}
+	w.Cart.Seats[1] = p.ID
+	w.Cart.place(p, 1)
+	if w.nearestZombieTarget(z) != p {
+		t.Fatal("lost sight of an occupied vehicle")
+	}
+	w.Cart.vacate(1)
+	// The building at (6,-37) hides the closer player across its facade.
+	z.X, z.Z, p.X, p.Z = 6, -32, 6, -42
+	if w.nearestZombieTarget(z) != nil {
+		t.Fatal("saw through a building")
+	}
+	other, _ := w.join("Visible")
+	other.X, other.Z = 17, -32
+	w.Tick++
+	w.moveZombies()
+	if z.targetID != other.ID || z.X <= 6 {
+		t.Fatal("a hidden player displaced the visible target")
+	}
+	other.GuardUntil = w.Tick + 10
+	stopped()
+}
+
+func TestZombieBreaksOffAtForecourt(t *testing.T) {
+	w := fresh()
+	p, _ := w.join("Return")
+	z := &zombie{ID: 1, Kind: "runner", HP: 40, X: doorX, Z: 9.35, inbound: true}
+	w.Zombies, w.nextSpawn = []*zombie{z}, 10000
+	p.Z, p.keys = 7.75, forward|sprint
+	w.step()
+	if p.SafeZone || z.targetID != p.ID || z.Z >= 9.35 {
+		t.Fatal("expected pursuit before reaching the forecourt")
+	}
+	for i := 0; i < 50 && !p.SafeZone; i++ {
+		w.step()
+	}
+	if !p.SafeZone || z.targetID != 0 || z.motion.step.LengthSquared() != 0 {
+		t.Fatal("pursuit did not stop on the entry tick")
+	}
+	p.keys = 0
+	last := z.Z
+	for i := 0; i < 60; i++ {
+		w.step()
+	}
+	if z.Z != last || p.HP != maxHP {
+		t.Fatal("continued pursuit or damage in the refuge")
+	}
+	p.stick, p.lastInput = &stickInput{Y: 1}, w.Tick
+	for i := 0; i < 30 && p.SafeZone; i++ {
+		w.step()
+	}
+	if p.SafeZone || z.targetID != p.ID || z.Z >= last {
+		t.Fatal("visible player was not reacquired on leaving the refuge")
+	}
+}
+
+func TestZombieSafeZoneSweepsAndBites(t *testing.T) {
+	w := fresh()
+	p, _ := w.join("Visitor")
+	p.Z, w.Tick = 6.55, 500
+	for kind, spec := range zombieKinds {
+		z := &zombie{Kind: kind, HP: spec.HP, X: p.X, Z: 6.61 + spec.Radius, targetID: p.ID}
+		w.Zombies = []*zombie{z}
+		from, to := point{z.X, z.Z}, point{z.X, z.Z - .02}
+		if w.zombiePathClear(from, to, spec.Radius) || w.zombieShoveClear(from, to, spec.Radius) {
+			t.Errorf("%s body entered the forecourt", kind)
+		}
+		w.attackZombies()
+		if p.HP != maxHP || z.Attack != 0 {
+			t.Errorf("%s bit a protected player with a stale target", kind)
+		}
+		w.hurtZombie(z, math.Pi, &weaponSpec{Damage: 1, Push: 5}, p.ID)
+		w.hitZombieByVehicle(z, math.Pi, 15, p.ID)
+		if z.Z != from.z || z.HP == spec.HP {
+			t.Errorf("%s: expected damage without displacement into safety", kind)
+		}
+		w.FullMoon = true
+		if !w.zombiePathClear(from, to, spec.Radius) || !w.zombieShoveClear(from, to, spec.Radius) {
+			t.Errorf("%s blocked in full moon", kind)
+		}
+		w.FullMoon = false
+	}
+	// Endpoints outside, but the segment clips a corner of the refuge.
+	if !crossesZombieSafeZone(point{-9, 6.3}, point{-8.4, 6.9}, 0) {
+		t.Fatal("missed a fast glancing crossing")
+	}
+}
+
+func TestZombieMoonRestoresRefuge(t *testing.T) {
+	w := fresh()
+	p, _ := w.join("Resident")
+	z := &zombie{ID: 4, Kind: "walker", HP: 60, X: p.X, Z: p.Z + .62}
+	distant := &zombie{ID: 5, Kind: "runner", HP: 40, X: 17, Z: -34}
+	w.nextZombieID, w.Zombies = 5, []*zombie{z, distant}
+	w.Tick = w.MoonAt - 1
+	z.spawnedAt, distant.spawnedAt = w.Tick, w.Tick
+	w.step()
+	if !w.FullMoon || p.SafeZone || z.Attack == 0 || p.HP >= maxHP || distant.targetID != p.ID {
+		t.Fatal("full moon did not restore local attacks and distant pursuit")
+	}
+	w.MoonAt = w.Tick + 1
+	x, y := distant.X, distant.Z
+	w.step()
+	if w.FullMoon || !p.SafeZone || z.alive() || z.targetID != 0 || p.Score != 0 {
+		t.Fatal("refuge did not recover on the first ordinary tick")
+	}
+	if !distant.alive() || distant.targetID != 0 || distant.X != x || distant.Z != y {
+		t.Fatal("moon pursuit leaked into ordinary time")
+	}
+}

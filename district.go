@@ -87,6 +87,7 @@ func init() {
 	}
 	initRailway()
 	initSites()
+	initZombieSafeZones()
 }
 
 var cityEvents = map[string]int64{"train": 900, "wheel": 1600, "cinema": 1200, "beacon": 1400, "pins": 150, "fountain": 900}
