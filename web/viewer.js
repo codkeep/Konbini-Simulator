@@ -107,15 +107,15 @@ function fit(){
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
 }
 // Keep the projection paired with its texture between water updates. Refresh
-// immediately on a camera cut or zoom, even inside the reflection budget.
+// often enough that walking and free-look do not leave a visibly stale image.
 let reflectedAt=-Infinity,reflectedFov=0,reflectionsEnabled=true;
-const reflectedFrom=v(),reflectedRotation=new T.Quaternion(),reflectionIntervals=[54,92,140];
+const reflectedFrom=v(),reflectedRotation=new T.Quaternion(),reflectionIntervals=[17,24,34];
 function updateMirror(now){
-  if(!reflectionsEnabled||qualityStep>=2){reflectedAt=now;return false;}
-  if(now-reflectedAt<reflectionIntervals[qualityStep]&&cam.position.distanceToSquared(reflectedFrom)<.16&&
-    abs(cam.quaternion.dot(reflectedRotation))>.9998&&abs(reflectedFov-cam.fov)<.7&&
-    abs(mirrorCam.projectionMatrix.elements[8]+cam.projectionMatrix.elements[8])<.015&&
-    abs(mirrorCam.projectionMatrix.elements[9]-cam.projectionMatrix.elements[9])<.015)return false;
+  if(!reflectionsEnabled)return false;
+  if(now-reflectedAt<reflectionIntervals[qualityStep]&&cam.position.distanceToSquared(reflectedFrom)<.0225&&
+    abs(cam.quaternion.dot(reflectedRotation))>.99992&&abs(reflectedFov-cam.fov)<.3&&
+    abs(mirrorCam.projectionMatrix.elements[8]+cam.projectionMatrix.elements[8])<.008&&
+    abs(mirrorCam.projectionMatrix.elements[9]-cam.projectionMatrix.elements[9])<.008)return false;
   reflectedAt=now;reflectedFov=cam.fov;reflectedFrom.copy(cam.position);reflectedRotation.copy(cam.quaternion);
   const level=2*seaside.waterLevel*summer.value;
   mirrorCam.position.copy(cam.position);mirrorCam.position.y=level-cam.position.y;
@@ -133,7 +133,7 @@ let effectsPreference=true,rainPreference=true;
 function applyQualityBudget(){
   postEffects.value=Number(effectsPreference&&qualityStep<2);
   setRainDetails(rainPreference&&qualityStep<2);
-  seaside.setReflections(reflectionsEnabled&&qualityStep<2);
+  seaside.setReflections(reflectionsEnabled);
   reflectedAt=-Infinity;
 }
 function adaptResolution(fps){
@@ -151,7 +151,7 @@ function resize(){
   renderer.setSize(W,V,false);screen.value.set(W,V);cam.aspect=w/h;
   if(buffer.samples!==0)buffer.samples=0;
   buffer.setSize(W,V);
-  const reflectScale=qualityStep===2?1:qualityStep===1?.48:.62;
+  const reflectScale=qualityStep===2?.34:qualityStep===1?.48:.62;
   reflectRT.setSize(Math.max(1,Math.ceil(W*reflectScale)),Math.max(1,Math.ceil(V*reflectScale)));
   const glowScale=qualityStep===2?5:4;
   glowA.setSize(Math.max(1,Math.ceil(W/glowScale)),Math.max(1,Math.ceil(V/glowScale)));glowB.setSize(glowA.width,glowA.height);

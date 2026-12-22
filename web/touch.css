@@ -2,7 +2,8 @@
 #game-help[hidden],#game-help-reopen[hidden]{display:none}
 #pc-hud[hidden],#settings-panel[hidden],#settings-scrim[hidden]{display:none}
 #pc-hud{position:fixed;inset:0;z-index:7;pointer-events:none;color:#edfffa;font:600 13px/1.25 'Microsoft YaHei UI','PingFang SC',sans-serif}
-body.touch #pc-hud{display:none}
+body.touch #settings-key{display:none}
+body:not(.touch) #touch-settings-key{display:none}
 #settings-key{position:fixed;top:calc(env(safe-area-inset-top,0px) + 62px);right:calc(env(safe-area-inset-right,0px) + 18px);display:grid;place-items:center;width:42px;height:42px;padding:0;color:#dffff9;background:#0b2236d9;border:1px solid #b5efe566;border-radius:8px;box-shadow:0 2px 8px #04182b45,inset 0 1px #ffffff16;backdrop-filter:blur(8px);pointer-events:auto;cursor:pointer}
 #settings-key svg{width:20px;height:20px;stroke-width:2}
 #settings-key:hover,#settings-key:focus-visible{color:#fff1b1;border-color:#ffe09b;background:#183c4fd9;outline:2px solid #8ff8eb55;outline-offset:3px}
@@ -99,6 +100,7 @@ body.touch{
 #touch-info .game-help-credit{position:absolute;right:0;top:calc(100% + 8px);width:min(262px,calc(100vw - var(--left) - var(--right)));box-sizing:border-box;padding:10px 13px;border:var(--hud-line);background:var(--hud-bg);box-shadow:var(--hud-shadow);border-radius:8px}
 #touch-info a{min-height:34px}
 #view-tools button.alternate{color:#ffda7c}
+#touch-settings-key[aria-expanded=true]{color:#ffda7c}
 #touch-hud button:not(.alternate) svg+svg,#touch-hud button.alternate svg:first-child{display:none}
 #touch-hud button:active:not(.disc){background-color:#4abfb955;color:#ffdf8b}
 #move-pad{position:absolute;left:var(--left);bottom:var(--base);width:var(--dial);height:var(--dial);display:grid;place-items:center;border-radius:50%}

@@ -1,5 +1,5 @@
 const settingsHud=(()=>{
-  const root=document.getElementById('pc-hud'),button=document.getElementById('settings-key');
+  const root=document.getElementById('pc-hud'),buttons=[document.getElementById('settings-key'),document.getElementById('touch-settings-key')].filter(Boolean);
   const panel=document.getElementById('settings-panel'),scrim=document.getElementById('settings-scrim');
   const close=document.getElementById('settings-close'),reset=document.getElementById('settings-reset');
   const qualityButtons=[...document.querySelectorAll('#settings-quality [data-quality]')];
@@ -9,7 +9,7 @@ const settingsHud=(()=>{
   const muted=document.getElementById('settings-muted'),coarse=matchMedia('(pointer:coarse)');
   const storageKey='tsukimi-online:settings';
   const defaults={quality:0,auto:true,effects:true,reflections:true,rain:true,volume:.64,muted:false};
-  let state={...defaults},joined=false,open=false;
+  let state={...defaults},joined=false,open=false,trigger=buttons[0];
   try{state={...state,...JSON.parse(localStorage.getItem(storageKey)||'{}')}}catch{}
   function normalize(){
     state.quality=clamp(Math.round(Number(state.quality)),0,2);
@@ -24,19 +24,19 @@ const settingsHud=(()=>{
     foley.setLevel(state.volume);foley.setMuted(state.muted);
   }
   function render(){
-    const available=joined&&!coarse.matches;
+    const available=joined;
     root.hidden=!available;
     if(!available)open=false;
-    button.setAttribute('aria-expanded',String(open));
+    for(const button of buttons)button.setAttribute('aria-expanded',String(open));
     panel.hidden=!available||!open;scrim.hidden=!available||!open;
     for(const option of qualityButtons)option.setAttribute('aria-pressed',String(Number(option.dataset.quality)===state.quality));
     auto.checked=state.auto;effects.checked=state.effects;reflections.checked=state.reflections;rain.checked=state.rain;muted.checked=state.muted;
     volume.value=String(Math.round(state.volume*100));volumeValue.textContent=`${volume.value}%`;
   }
-  function suspendInput(){desktopLook.release();clearCommands();}
-  function openPanel(){if(!joined||coarse.matches)return;open=true;suspendInput();render();close.focus({preventScroll:true});}
-  function closePanel(){if(!open)return;open=false;render();button.focus({preventScroll:true});}
-  button.onclick=()=>open?closePanel():openPanel();close.onclick=closePanel;scrim.onclick=closePanel;
+  function suspendInput(){desktopLook.release();touchHUD.release();clearCommands();}
+  function openPanel(){if(!joined)return;open=true;suspendInput();render();close.focus({preventScroll:true});}
+  function closePanel(){if(!open)return;open=false;render();trigger?.focus({preventScroll:true});}
+  for(const button of buttons)button.onclick=()=>{trigger=button;open?closePanel():openPanel()};close.onclick=closePanel;scrim.onclick=closePanel;
   for(const option of qualityButtons)option.onclick=()=>{state.quality=Number(option.dataset.quality);state.auto=false;apply();save();render()};
   auto.onchange=()=>{state.auto=auto.checked;apply();save();render()};
   effects.onchange=()=>{state.effects=effects.checked;apply();save();render()};

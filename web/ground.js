@@ -58,7 +58,7 @@ const asphalt=tex(2560,2560,(p,w,h)=>{
 const noise=tex(512,512,(p,w,h)=>{
   const a=p.createImageData(w,h);for(let i=0;i<a.data.length;i+=4){a.data[i]=rnd(0,255);a.data[i+1]=rnd(0,255);a.data[i+2]=rnd(0,255);a.data[i+3]=255;}p.putImageData(a,0,0);
 });noise.wrapS=noise.wrapT=T.RepeatWrapping;
-const reflectRT=new T.WebGLRenderTarget(900,720,{depthBuffer:true,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
+const reflectRT=new T.WebGLRenderTarget(900,720,{depthBuffer:true,generateMipmaps:false,minFilter:T.LinearFilter});
 const avenues=tex(3072,3072,(p,w,h)=>{
   p.translate(w*.5,h*.5);p.scale(w/(half*2),h/(half*2));rect(p,-half,-half,half*2,half*2,'#485e71');
   const {streets,junctions,crossings}=district.line;

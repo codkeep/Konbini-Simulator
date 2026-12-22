@@ -1,5 +1,17 @@
 # 任务记录
 
+## 2026-12-22 - 修复地面反射延迟并补齐手机画质设置
+
+- 目标：解决优化后地面/水面倒影刷新卡顿和延迟感，并让手机端具备与 PC 端一致的设置面板。
+- 变更文件：`web/viewer.js`、`web/ground.js`、`web/touch.html`、`web/touch.css`、`web/settings.js`、`web/render-quality.test.cjs`、`README.md`、`TASKS.md`、`index.html`。
+- 变更内容：反射刷新间隔从 54/92/140ms 收紧到 17/24/34ms，缩小相机移动和旋转的复用阈值；流畅档保留反射但使用更低分辨率，反射贴图关闭 mipmap 生成并改用线性采样，减少更新延迟和刷新开销。手机右上角新增设置入口，复用 PC 端同一面板、状态、本地存储和画质控制，打开设置时释放触控摇杆/驾驶输入。
+- PC 端：保留原有设置入口和画质行为，反射开关仍可单独关闭。
+- 手机端：触控 HUD 的设置入口可打开高/均衡/流畅、自动画质、光效与泛光、水面反射、雨面涟漪、总音量和静音，横竖屏共用同一套状态。
+- 物理/碰撞检查：本次只调整客户端反射渲染和 UI 输入，不改变服务端物理、车辆、武器或网络协议。
+- 验证：最终 `node web/build.cjs` 生成 `index.html`（1714150 字节）；`node --test web/*.test.cjs` 18 项全部通过；`go test -mod=vendor -count=1 ./...` 通过（127.662s）；`go vet -mod=vendor ./...`、`go build -mod=vendor -trimpath -buildvcs=false .` 和 `git diff --check` 通过。
+- 未完成事项或风险：尚未在真实低端手机上长时间运行，未推送或部署。
+- 提交：`fix: smooth reflections and expose mobile settings`
+
 ## 2026-12-22 - 收缩便利店载具并优化 FPS 与动态抗锯齿
 
 - 目标：便利店附近只保留 2 辆观光车、2 辆装甲巴士和 2 架飞机；改善横屏或持续游玩时的 FPS 下滑与严重锯齿。
