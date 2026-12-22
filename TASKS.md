@@ -167,4 +167,4 @@
 - 物理/碰撞检查：覆盖六个外围地标可见底座边界、低矮篮球/烟花/喷泉交互点、桥梁层、设施通行和飞行扫掠；保留建筑、货架、树木、道路、载具和桥栏的实际阻挡。
 - 验证：`node web/build.cjs`（1,759,525 字节）；`node --test web/*.test.cjs`（18 项通过）；`go test -mod=vendor -count=1 ./...`（通过）；`go vet -mod=vendor ./...`、`go build -mod=vendor -trimpath -buildvcs=false .`、专项 Go 碰撞测试和 `git diff --check` 通过。
 - 未完成事项或风险：未在真实手机和生产部署环境长时间运行，未推送远程。
-- 提交：`0b8400d fix: remove invisible scene collision walls`
+- 提交：`bfbf705 fix: remove invisible scene collision walls`
