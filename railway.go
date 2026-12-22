@@ -20,6 +20,7 @@ const (
 )
 
 var line struct {
+	Sites     []sitePlan
 	Track     [][3]float64
 	Bridge    int
 	Stops     []int

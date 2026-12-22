@@ -17,16 +17,11 @@ for(const [x,z,w,d,a]of [
   [-.435,-5.787,2.112,.627],[-4.80,-6.193,.739,.526,.05],[2.836,-5.908,.739,.526,-.176],
   [1.547,-5.792,1.408,.599],[-4.31,-5.741,1.442,.604]
 ])obstacle(x,z,w,d,a);
-function facilityWall(cx,cz,rot,lx,lz,w,d){
-  const c=Math.cos(rot),s=Math.sin(rot);
-  obstacle(cx+c*lx+s*lz,cz-s*lx+c*lz,w,d,rot);
-}
-for(const [x,z,w,d,,kind] of district.blocks)if(kind>=10){
-  const rot=x>0?-Math.PI/2:Math.PI/2,wall=.19;
-  // Keep the plaza-facing bay open while retaining the back and side walls.
-  facilityWall(x,z,rot,0,-w/2+wall/2,d,wall);
-  facilityWall(x,z,rot,-d/2+wall/2,0,wall,w);
-  facilityWall(x,z,rot,d/2-wall/2,0,wall,w);
+for(const site of district.line.sites){
+  for(const [x,z,w,d,h,a] of site.solids){
+    obstacle(x+site.x,z+site.z,w,d,a);
+    worldGeometry.children.at(-1).userData.top=h;
+  }
 }
 post(npcX,npcZ,.24);
 for(const r of racks)obstacle(r.x,r.z,r.width,.442,r.rot);
@@ -161,6 +156,9 @@ function spanHeight(x,z){
 function floorAt(x,z,deck=0){
   if(deck===bridgeDeck)return spanHeight(x,z)+.06;
   if(deck>0)return deckLevels[deck-1];
+  for(const site of district.line.sites)for(const [u,v,w,d,h] of site.steps){
+    if(abs(x-site.x-u)<=w/2&&abs(z-site.z-v)<=d/2)return h;
+  }
   if(onPavement(x,z))return z>8.68&&z<13.91&&x< -3.975&&x> -12.525?.168:H+.012;
   if(x< -7||x>=curbX||z>=curbZ||z< -5.47)return platformFloor(x,z);
   if(x>-5.73&&x<2.538&&z>=-5.272&&z<.404)return .202;

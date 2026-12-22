@@ -5,6 +5,7 @@ const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
 const T=require('three');
 const district={...require('./district.json'),line:require('./line.json')};
+for(const {id,approach} of district.line.sites)district.facilities[id]=approach;
 const source=file=>readFileSync(join(__dirname,file+'.js'),'utf8');
 const entryX=-1.315,entryZ=.508;
 // Run the actual collision construction without starting WebGL or the network.
@@ -76,6 +77,13 @@ test('moving traffic cuts the old segment and the replanned trail stays on the c
   const point={};
   for(let s=.1;s<length;s+=.05){trail.sample(s,point);assert.ok(map.clear(point.x,point.z,point.x,point.z,.23));}
   map.resetMoving();assert.equal(trail.update(1.55,2,0,goal),10);
+});
+
+test('shopping trips reach every interior counter from the other two',()=>{
+  const map=townNavigationMap();
+  for(const a of district.line.sites)for(const b of district.line.sites){
+    if(a!==b)checked(map,a.approach[0],a.approach[1],questDestination(b.id,{}));
+  }
 });
 
 test('pickup availability, deck and disguise rules, target hysteresis and no false patrol goal',()=>{

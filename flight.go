@@ -132,6 +132,9 @@ func (w *world) skyClear(c *shuttle, x, z, h float64) bool {
 		}
 	}
 	body := box{x, z, s.W, s.D, c.Angle}
+	if !siteFlightClear(body, h, s.rotorHeight(), r) {
+		return false
+	}
 	// A vertical ascent should not be blocked by the ground object that the
 	// aircraft is lifting away from. Keep the building and aircraft checks
 	// below as hard limits, but let the rotor clear water, lots, rails and

@@ -2,7 +2,7 @@ function townServices(send){
   const $=id=>document.getElementById(id),wallet=$('wallet'),panel=$('counter'),stock=$('stock'),status=panel.querySelector('footer');
   const titles={taskNpc:'店员 · 美香',weaponShop:'赤羽武器店',vehicleShop:'海风车行',warehouse:'月见仓库',map:'街区导览'};
   const navigator=questNavigation(titles);
-  const tips={map:'选择目的地后，方向随镜头转动。',taskNpc:'月见便利店 · 委托柜台',weaponShop:'购买后存入仓库，回收价为原价的一半。',vehicleShop:'购买后到月见仓库取车。',warehouse:'车辆在仓库南侧交付，离线时自动收回。'};
+  const tips={map:'选择目的地后，方向随镜头转动。',taskNpc:'月见便利店 · 委托柜台',weaponShop:'购买后存入仓库，回收价为原价的一半。',vehicleShop:'购买后到月见仓库取车。',warehouse:'在库内发光平台取车，飞行器低空出库后再爬升。'};
   let inv,catalog,active,place='',pending='',confirm='',guide='taskNpc',car=null,own=null;
   function close(){
     if(!panel.open)return;
@@ -103,6 +103,7 @@ function townServices(send){
   function receive(data){
     const old=inv,previousVehicle=active,action=pending;pending='';
     inv=data.Inventory;active=data.ActiveVehicle;catalog=data.Catalog||catalog;
+    if(data.Catalog)studio.catalog(data.Catalog);
     const t=inv.Task,prev=old?.Task;
     if(t.Kind&&prev?.Kind===t.Kind&&!prev.Completed&&
       (t.Completed||prev.Progress<t.Goal&&t.Progress===t.Goal))navigator.complete(t);

@@ -30,7 +30,7 @@ var district struct {
 	Railway                 struct{ Car vehicleSpec }
 	Fleet                   []vehicleSpec
 	Facilities              map[string][3]float64
-	DeliveryBays            [][2]float64
+	DeliveryBays            [][3]float64 // x,z,clearance radius
 	Weapons                 []weaponSpec
 	WeaponsPerKind          int
 	WeaponZones             [][][2]float64
@@ -86,6 +86,7 @@ func init() {
 		poles = append(poles, post{a[0], a[1], .34})
 	}
 	initRailway()
+	initSites()
 }
 
 var cityEvents = map[string]int64{"train": 900, "wheel": 1600, "cinema": 1200, "beacon": 1400, "pins": 150, "fountain": 900}

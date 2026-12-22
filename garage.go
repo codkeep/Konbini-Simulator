@@ -11,7 +11,7 @@ func (w *world) dispatch(p *player, item marketItem) string {
 	}
 	for _, bay := range district.DeliveryBays {
 		x, z := bay[0], bay[1]
-		if !w.bayClear(point{x, z}, r) {
+		if r > bay[2] || !w.bayClear(point{x, z}, r) {
 			continue
 		}
 		if item.variant < 0 {
@@ -34,6 +34,13 @@ func (w *world) dispatch(p *player, item marketItem) string {
 func (w *world) bayClear(q point, r float64) bool {
 	if !clearStreet(q, r) || w.vehicleContact(&q, r, nil, false) {
 		return false
+	}
+	// A parked aircraft occupies both light-vehicle slots, even where its
+	// fuselage leaves space. The swept rotor must be clear to lift off.
+	for _, c := range w.Fleet {
+		if rotor := c.spec().Rotor; rotor > 0 && c.Alt < 3 && math.Hypot(q.x-c.X, q.z-c.Z) < r+rotor {
+			return false
+		}
 	}
 	for _, peer := range w.Players {
 		if math.Hypot(peer.X-q.x, peer.Z-q.z) < r+radius {

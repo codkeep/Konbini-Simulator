@@ -249,10 +249,15 @@ func TestWarehouseFleet(t *testing.T) {
 		})
 	}
 	visit(peer, "warehouse")
+	heavy := false
 	for _, bay := range district.DeliveryBays {
-		if !w.bayClear(point{bay[0], bay[1]}, 4.34) {
+		heavy = heavy || bay[2] >= 4.34
+		if !w.bayClear(point{bay[0], bay[1]}, bay[2]) {
 			t.Error("blocked bay", bay)
 		}
+	}
+	if !heavy {
+		t.Error("no full rotor bay")
 	}
 	if len(p.Inventory.Vehicles) != len(district.Fleet)+4 {
 		t.Fatal("catalog coverage")

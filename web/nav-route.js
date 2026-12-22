@@ -52,8 +52,9 @@ function navigationMap(limit){
     for(const b of moving)if(hits(b,x,z,dx,dz,r,y,dy))return false;
     return true;
   }
-  // A bounded, player-centred A* grid: no full-town raster or per-node objects.
-  const stride=257,center=128,step=.4,n=stride*stride,origin=center*(stride+1);
+  // Centre the bounded search on the trip, not the player. At 40 cm the
+  // grid covers the full shop-to-hangar route plus room to go around it.
+  const stride=289,center=144,step=.4,n=stride*stride;
   const cost=new Float32Array(n),rank=new Float32Array(n),parent=new Int32Array(n);
   const heap=new Int32Array(n),slot=new Int32Array(n);
   let size=0;
@@ -78,9 +79,12 @@ function navigationMap(limit){
   function path(x,z,tx,tz){
     if(clear(x,z,tx,tz))return [{x,z},{x:tx,z:tz}];
     if(!clear(tx,tz,tx,tz)||!clear(x,z,x,z,radius))return [];
-    const px=i=>x+((i%stride)-center)*step,pz=i=>z+(Math.floor(i/stride)-center)*step;
+    const col=center-Math.round((tx-x)/(2*step)),row=center-Math.round((tz-z)/(2*step));
+    if(Math.min(col,row)<1||Math.max(col,row)>=stride-1)return [];
+    const origin=row*stride+col;
+    const px=i=>x+((i%stride)-col)*step,pz=i=>z+(Math.floor(i/stride)-row)*step;
     size=0;slot.fill(0);cost[origin]=rank[origin]=0;queue(origin);
-    for(let budget=6000;size&&budget>0;budget--){
+    for(let budget=12000;size&&budget>0;budget--){
       const i=pop(),ax=px(i),az=pz(i);
       if(Math.abs(tx-ax)<.8&&Math.abs(tz-az)<.8&&clear(ax,az,tx,tz)){
         const points=[{x:tx,z:tz}];
@@ -112,9 +116,9 @@ function navigationMap(limit){
 
 function townNavigationMap(){
   const map=navigationMap(district.half-.035);
-  for(const {position,geometry,rotation,scale} of worldGeometry.children){
+  for(const {position,geometry,rotation,scale,userData} of worldGeometry.children){
     const {x,z}=position;
-    if(geometry===cube)map.index(x,z,scale.x,scale.z,rotation.y);
+    if(geometry===cube)map.index(x,z,scale.x,scale.z,rotation.y,userData.top);
     else map.index(x,z,geometry.parameters.radiusTop,0,0,x===npcX&&z===npcZ?1.96:2.7);
   }
   // The server also collides against the outer neighbourhood and rail lots.

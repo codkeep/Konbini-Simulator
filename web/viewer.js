@@ -494,6 +494,7 @@ function render(now){
     if(inEyes&&canUseWeapon(p))firstPersonWeapon.prepare();
     netGame.drawShots();
     netGame.navigation(now*.001,renderDt,nearby);
+    studio.update(neighborhood.tick*.01);
     for(const m of motorPool.all)m.roof.visible=overview||inEyes||p.vehicle!==m||(!eyeBlend&&pose.e<.39);
     scene.updateMatrixWorld();
     if(reflect){

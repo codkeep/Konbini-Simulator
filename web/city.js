@@ -155,9 +155,10 @@ const city=(()=>{
   });
   // Ferris wheel: cabin rotation compensates the rim, so seats stay upright.
   const cabins=[];
-  box(31,.38,-32,17,.76,5,dark);
-  for(const side of [-1,1])for(const foot of [-1,1])bar([31+foot*3,0,-32+side*1.72],[31,8.91,-32+side*.85],.26,'#df727d');
-  const wheel=make(31,8.91,-32,()=>{
+  const [,wheelZ]=district.blocks.find(b=>b[5]===7&&b[0]===31);
+  box(31,.38,wheelZ,17,.76,5,dark);
+  for(const side of [-1,1])for(const foot of [-1,1])bar([31+foot*3,0,wheelZ+side*1.72],[31,8.91,wheelZ+side*.85],.26,'#df727d');
+  const wheel=make(31,8.91,wheelZ,()=>{
     for(const z of [-.65,.65])for(const r of [6.86,7.28])ring(0,0,z,r,.074,z<0?tea:'!ff91c1',0,72);
     for(let i=0;i<12;i++){
       const a=i*TAU/12,x=cos(a)*7.12,y=sin(a)*7.12;
@@ -169,7 +170,7 @@ const city=(()=>{
     }
     cyl(0,0,0,1.16,2.06,'!ffd697',18,1.16,[PI/2,0,0]);
   });
-  card(31,1.49,-29.4,5,1.08,boards[7]);
+  card(31,1.49,wheelZ+2.6,5,1.08,boards[7]);
   // The cinema projects a small procedural moonrise and a passing airship.
   box(-30,5.7,-.83,12.82,5.82,.25,ink);slat(-30,5.7,-.68,12.45,5.45,.08,'!254373');
   card(-30,2.21,-.53,4.38,.96,boards[8]);
@@ -206,220 +207,6 @@ const city=(()=>{
       ring(0,.019,0,1.22,.03,neon[i],[-PI/2,0,0]);glow(0,1.33,0,2.2,2.2,'#ffbc62',.31);
     });
   });
-  // The three economy facilities share a footprint, but each one now has its own
-  // architectural language. The front remains open so the player can read the
-  // interior from the plaza and walk into the display volume.
-  function glassPanel(x,y,z,w,h,tint,frame=ink){
-    box(x,y,z,w+.12,h+.12,.09,frame);
-    card(x,y,z+.052,w,h,null,0,.28,tint);
-  }
-  function shell(width,depth,height,wall,floor){
-    box(0,.07,0,width+.24,.14,depth+.24,floor);
-    box(0,height*.5,-depth*.5+.06,width,height-.2,.16,wall);
-    for(const side of [-1,1]){
-      box(side*(width*.5-.08),height*.5,0,.16,height,depth,wall);
-      box(side*(width*.5-.12),.84,depth*.5+.01,.24,1.68,.2,wall);
-    }
-  }
-  function frontSign(y,width,title,bg,fg,front){
-    const plate=label(title,bg,fg,640,128,88);
-    box(0,y,front+.09,width+.12,.65,.13,ink);
-    card(0,y,front+.165,width,.53,plate);
-  }
-  function brandFeather(y,z,color){
-    bar([0,y-.42,z],[0,y+.42,z],.036,color,8,.055);
-    for(const side of [-1,1]){
-      arc([[0,y-.3,z],[side*.14,y-.03,z],[side*.25,y+.32,z]],.036,color,10,5);
-      arc([[0,y-.04,z+.015],[side*.19,y+.16,z+.015],[side*.34,y+.33,z+.015]],.025,'#ffd7a8',10,5);
-    }
-    ring(0,y,z+.035,.11,.027,color,[PI/2,0,0],20);
-  }
-  function brandWave(y,z,color){
-    for(let i=0;i<3;i++){
-      const lift=i*.14;
-      arc([[-.67,y-.13+lift,z],[ -.32,y+.20+lift,z],[.12,y-.02+lift,z],[.63,y+.18+lift,z]],.035,color,14,5);
-    }
-    ring(0,y+.48,z+.015,.11,.024,'#ffffff',[PI/2,0,0],18);
-  }
-  function brandMoon(y,z,color){
-    ring(0,y,z+.02,.39,.074,color,[PI/2,0,0],32,PI*1.63);
-    ring(.12,y+.01,z+.03,.29,.055,'#17243b',[PI/2,0,0],32,PI*1.63);
-    for(const x of [-.44,.44])cyl(x,y-.05,z,.035,.12,color,10);
-  }
-  function plant(x,z,scale=1){
-    cyl(x,.42*scale,z,.06*scale,.84*scale,'#6c523d',8);
-    for(const [dx,dy,dz] of [[-.18,.74,.02],[.12,.8,.03],[0,1.02,-.03],[.26,.64,.04]])
-      oval(x+dx*scale,dy*scale,z+dz*scale,.18*scale,.29*scale,.08*scale,dx<0?'#4e9b72':'#75b986',[0,dx*1.2,0]);
-  }
-  function tacticalCrate(x,y,z,w=.62,h=.38,d=.46){
-    box(x,y,z,w,h,d,'#283241');
-    for(const s of [-1,1])slat(x+s*w*.34,y,z+d*.51,.045,h*.82,.025,'#b04b45');
-    slat(x,y+h*.2,z+d*.52,w*.78,.035,.025,'#cf8270');
-    box(x,y+h*.52,z+d*.53,w*.54,.055,.025,'#d8a178');
-  }
-  function weaponCabinet(x,z,accent){
-    box(x,1.55,z,.16,2.73,.76,'#151b28');
-    box(x,1.55,z+.41,.04,2.39,.035,'!50637b');
-    for(let i=0;i<4;i++){
-      const y=.52+i*.69;
-      slat(x,y,z+.43,.64,.035,.025,accent);
-      slat(x,y+.28,z+.43,.64,.018,.018,'#a9bac3');
-      for(const side of [-1,1])bar([x+side*.18,y+.03,z+.46],[x+side*.08,y+.42,z+.46],.022,'#d9a46e',6,.032);
-    }
-  }
-  function vehiclePlatform(x,z,accent){
-    shadow(x,.02,z,1.44,1.52,.48);
-    ring(x,.036,z,1.02,.028,accent,[-PI/2,0,0],32);
-    box(x,.12,z,1.58,.12,1.62,'#dfe7e8');
-    slat(x,.19,z,1.23,.035,1.25,accent);
-  }
-  function displayBike(x,z,accent){
-    cyl(x-.28,.43,z,.12,.72,ink,12,.12,[PI/2,0,0]);
-    cyl(x+.28,.43,z,.12,.72,ink,12,.12,[PI/2,0,0]);
-    ring(x-.28,.43,z,.32,.028,accent,[PI/2,0,0],18);
-    ring(x+.28,.43,z,.32,.028,accent,[PI/2,0,0],18);
-    bar([x-.28,.43,z],[x,.72,z],.035,steel);bar([x,.72,z],[x+.28,.43,z],.035,steel);
-    bar([x-.02,.72,z],[x-.02,1.03,z],.03,accent);bar([x-.16,1.03,z],[x+.11,1.03,z],.026,ink);
-  }
-  function displayCar(x,z,paint){
-    box(x,.48,z,1.02,.32,.96,paint);
-    box(x,.78,z-.04,.67,.25,.58,'#d9f6f4');
-    for(const side of [-1,1])for(const dz of [-.31,.31])cyl(x+side*.34,.25,z+dz,.12,.07,ink,16,.12,[PI/2,0,0]);
-    slat(x,.45,z+.49,.8,.025,.035,'#f6ffff');
-  }
-  function displayAircraft(x,z,accent){
-    box(x,.62,z,1.16,.18,.35,'#e4edf0');
-    bar([x-.55,.66,z],[x+.55,.66,z],.045,accent);
-    for(const side of [-1,1]){
-      bar([x+side*.12,.69,z],[x+side*.43,.7,z+side*.4],.035,steel);
-      ring(x+side*.43,.7,z+side*.4,.19,.025,accent,[PI/2,0,0],16);
-    }
-    cyl(x,.77,z,.07,.32,ink,12);
-  }
-  function displayMotorcycle(x,z,accent){
-    ring(x-.35,.42,z,.27,.035,ink,[PI/2,0,0],18);ring(x+.35,.42,z,.27,.035,ink,[PI/2,0,0],18);
-    bar([x-.35,.42,z],[x,.74,z],.035,accent);bar([x,.74,z],[x+.35,.42,z],.035,steel);
-    box(x-.03,.84,z,.38,.17,.24,accent);bar([x+.16,.91,z],[x+.42,1.06,z],.026,ink);
-  }
-  function productPlate(x,y,z,title,price,bg,fg){
-    card(x,y,z,.72,.22,label(title,bg,fg,260,76,52));
-    card(x,y-.14,z+.01,.72,.12,label(price,'#fffdf2','#27374c',220,52,39));
-  }
-  const storefronts=[
-    ['赤羽武器店','ARMORY','#242c3a','!f05a57'],
-    ['海风车行','MOTORS','#dceff1','!39cfe2'],
-    ['月见仓库','STORAGE','#213149','!ffd17a']
-  ];
-  for(const [x,z,width,depth,height,k] of district.blocks){
-    if(k<10)continue;
-    const type=k-10,[title,subtitle,paint,accent]=storefronts[type];
-    const front=width*.5+.03;
-    site(x,0,z,x>0?-PI/2:PI/2,()=>{
-      shadow(0,.009,0,depth*1.52,width*1.47,.74);
-      const floor=type===0?'#333946':type===1?'#d5dadd':'#6f7680';
-      const wall=type===0?'#242b38':type===1?'#f1f4f1':'#53637b';
-      shell(depth,width,height,wall,floor);
-
-      if(type===0){
-        // Graphite tactical gallery: dark stone, walnut and red light lines.
-        box(0,.18,0,depth-.2,.16,width-.2,'#3b4048');
-        for(let i=-2;i<=2;i++)slat(i*.84,.274,0,.018,.018,depth-.35,'#68666a');
-        for(let i=-2;i<=2;i++)slat(0,.274,i*.82,depth-.35,.018,.018,'#68666a');
-        box(0,2.2,-width*.5+.14,depth-.22,3.64,.12,'#4b2f27');
-        for(let i=-2;i<=2;i++)slat(i*.72,2.2,-width*.5+.22,.06,3.2,.025,'#8a5238');
-        for(const side of [-1,1])weaponCabinet(side*1.48,-.18,accent);
-        for(const [i,title] of ['近战装备','远程火器','特殊装备'].entries())
-          card(-1.34+i*1.34,2.82,-width*.5+.25,1.16,.22,label(title,'#211d26','#ffb59d',280,72,50));
-        for(let i=0;i<district.weapons.length;i++){
-          const spec=district.weapons[i],row=Math.floor(i/5),col=i%5;
-          productPlate(-1.35+col*.68,.87+row*.78,-width*.5+.25,spec.name||'TACTICAL',`${100+i*60} G`,'#211d26','#ffc3a0');
-        }
-        for(let i=0;i<3;i++)tacticalCrate(-1.2+i*1.2,.39,-.62,.72,.35,.48);
-        glassPanel(-1.13,1.68,front-.03,1.46,2.92,'!5b6d7c');
-        glassPanel(1.13,1.68,front-.03,1.46,2.92,'!5b6d7c');
-        for(const side of [-1,1]){
-          box(side*1.9,1.82,front+.01,.18,3.64,.2,'#181f2b');
-          slat(side*1.9,1.82,front+.13,.035,3.28,.035,accent);
-        }
-        box(0,.32,front+.02,1.02,.22,.18,'#151c28');
-        slat(0,.43,front+.14,.86,.03,.035,accent);
-        box(0,height+.13,0,depth+.44,.2,width+.4,'#171d29');
-        box(-.9,height+.34,-.03,1.82,.22,width+.26,'#303b4a',[0,0,.10]);
-        box(.92,height+.34,.08,1.35,.22,width+.26,'#7b343b',[0,0,-.10]);
-        for(const zz of [-width*.5-.02,width*.5+.02])slat(0,height+.26,zz,depth+.2,.04,.035,accent);
-        brandFeather(2.72,front+.18,accent);
-        frontSign(3.47,3.46,title,'#151c2a','#ffd8c1',front);
-        card(0,2.16,front+.19,2.72,.25,label('TACTICAL GALLERY','#222a39','#ffb3a1',560,84,57));
-        glow(0,2.73,front+.22,3.4,1.42,'#ef4a4a',.34);
-      }else if(type===1){
-        // Pearl-white seaside showroom with four distinct product zones.
-        box(0,.18,0,depth-.2,.16,width-.2,'#e3e8e8');
-        for(let i=-2;i<=2;i++)slat(i*.84,.274,0,.016,.016,depth-.35,'#9bb8bc');
-        for(let i=-2;i<=2;i++)slat(0,.274,i*.82,depth-.35,.016,.016,'#9bb8bc');
-        box(0,2.22,-width*.5+.14,depth-.22,3.65,.12,'#bfdcdf');
-        for(let i=-2;i<=2;i++)slat(i*.72,2.2,-width*.5+.22,.04,3.2,.025,'#ffffff');
-        const zones=[[-1.45,'海风晴空自行车','100 G',displayBike],[-.49,district.fleet[1]?.name||'海风敞篷车','380 G',displayCar],[.49,district.fleet[2]?.name||'青柠嘟嘟车','460 G',displayMotorcycle],[1.45,district.fleet[9]?.name||'赤羽直升机','1100 G',displayAircraft]];
-        zones.forEach(([px,name,price,draw],i)=>{
-          vehiclePlatform(px,-.5,accent);draw(px,-.5,i%2?'#5c9bb0':'#3ecfe2');
-          productPlate(px,1.13,-width*.5+.25,name,price,'#ecf8f8','#166176');
-        });
-        glassPanel(-1.12,1.72,front-.03,1.42,3.02,'!d8f6f6');
-        glassPanel(1.12,1.72,front-.03,1.42,3.02,'!d8f6f6');
-        for(const side of [-1,1]){
-          box(side*1.9,1.84,front+.01,.18,3.68,.2,'#b8c5c5');
-          slat(side*1.9,1.84,front+.13,.035,3.34,.035,accent);
-        }
-        box(0,.32,front+.02,1.02,.22,.18,'#ffffff');
-        slat(0,.43,front+.14,.86,.03,.035,accent);
-        box(0,height+.13,0,depth+.44,.2,width+.4,'#b8c6c9');
-        for(const side of [-1,1])arc([[side*2.12,height+.18,-width*.48],[side*1.36,height+.54,0],[side*.48,height+.62,width*.48]],.055,side<0?'#8ebfc4':'#d9eef0',18,6);
-        slat(0,height+.26,width*.5+.02,depth+.2,.04,.035,accent);
-        brandWave(2.75,front+.19,accent);
-        frontSign(3.48,3.46,title,'#f5ffff','#14728a',front);
-        card(0,2.14,front+.19,2.72,.25,label('COASTAL LUXURY MOTORS','#eafcff','#126179',560,84,57));
-        plant(-1.78,-.9,.74);plant(1.78,-.9,.74);
-        glow(0,2.76,front+.22,3.5,1.45,'#38cfe2',.28);
-      }else{
-        // Moonlight storage: no shutter or front wall, with a central handover bay.
-        box(0,.18,0,depth-.2,.16,width-.2,'#818990');
-        for(let i=-2;i<=2;i++)slat(i*.84,.274,0,.016,.016,depth-.35,'#c3c8c5');
-        for(let i=-2;i<=2;i++)slat(0,.274,i*.82,depth-.35,.016,.016,'#c3c8c5');
-        box(0,2.24,-width*.5+.14,depth-.22,3.72,.12,'#34465f');
-        for(let i=-2;i<=2;i++)slat(i*.72,2.2,-width*.5+.22,.045,3.28,.027,'#c9b48b');
-        for(const side of [-1,1]){
-          for(let i=0;i<4;i++){
-            const xx=side*(1.08+i*.28);
-            box(xx,1.35,.15,.21,2.12,1.08,'#25344b');
-            slat(xx,1.35,.71,.16,1.78,.028,'#d3b16d');
-          }
-          box(side*1.4,1.85,-.95,.78,2.84,.15,'#26364c');
-          for(let i=0;i<5;i++)slat(side*1.4,.65+i*.55,-.84,.62,.035,.035,accent);
-        }
-        vehiclePlatform(0,.25,accent);
-        ring(0,.22,.25,1.32,.035,accent,[-PI/2,0,0],40);
-        slat(0,.23,.25,.08,.03,2.35,'#fff4d0');slat(0,.23,.25,2.35,.03,.08,'#fff4d0');
-        card(0,2.35,-width*.5+.23,2.5,.36,label('载具交付区','#263951','#fff0b0',560,104,70));
-        card(0,1.63,-width*.5+.23,1.55,.24,label('BAY  01','#263951','#ffdf8a',380,82,57));
-        for(const side of [-1,1]){
-          box(side*1.92,1.9,front+.02,.16,3.8,.2,'#d4d7d4');
-          bar([side*1.92,.35,front+.13],[side*1.92,3.75,front+.13],.025,'#fff5d2',8,.038);
-        }
-        box(0,height+.12,0,depth+.42,.18,width+.38,'#d8dddc');
-        for(const side of [-1,1])arc([[side*2.12,height+.18,-width*.48],[side*1.36,height+.56,0],[side*.48,height+.64,width*.48]],.06,'#f3f5f0',18,6);
-        tile(0,height+.235,0,3.28,3.76,label('月光采光天窗','#cad8dc','#ffffff',240,120,82));
-        brandMoon(2.77,front+.2,accent);
-        frontSign(3.49,3.46,title,'#1b2a42','#ffe4a2',front);
-        card(0,2.14,front+.19,2.72,.25,label('PRIVATE VEHICLE DELIVERY','#1d2b43','#ffdc83',560,84,57));
-        plant(-1.77,-1.02,.82);plant(1.77,-1.02,.82);
-        glow(0,2.8,front+.22,3.5,1.45,'#ffd171',.25);
-      }
-    });
-  }
-  district.deliveryBays.forEach(([x,z],i)=>site(x,0,z,0,()=>{
-    ring(0,.022,0,3.98,.042,gold,[-PI/2,0,0],48);
-    for(const side of [-1,1])slat(side*1.87,.018,0,.084,.025,6.74,cream);
-    card(0,.038,-2.42,2.7,.63,label('交付区  0'+(i+1),'#264354','#ffdc86',480,112,69),[-PI/2,0,0]);
-  }));
   const barrels=district.pucks.map(([x,z],i)=>make(x,0,z,()=>{
     cyl(0,.45,0,.36,.9,i<9?'#e55830':'#27adc0',14,.34,0,true);
     for(const y of [.1,.78])cyl(0,y,0,.366,.084,ink,14);

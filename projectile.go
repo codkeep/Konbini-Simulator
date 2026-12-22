@@ -254,6 +254,10 @@ func (w *world) sweepObstacles(b projectile, dx, dy, dz, r float64) float64 {
 		shotWallTops = make([]float64, len(walls))
 		for i, body := range walls {
 			shotWallTops[i] = 3.8
+			if height, ok := siteHeights[body]; ok {
+				shotWallTops[i] = height
+				continue
+			}
 			for _, bay := range line.Water {
 				if body == (box{bay[0], bay[1], bay[2], bay[3], bay[4]}) {
 					shotWallTops[i] = -1 // movement boundary, not a wall above water
@@ -283,6 +287,9 @@ func (w *world) sweepObstacles(b projectile, dx, dy, dz, r float64) float64 {
 		}
 	}
 	block(box{-1.6, -2.015, 9.084, 6.891, 0}, 2.86, 4.003)
+	for _, roof := range siteRoofs {
+		block(roof.box, roof.bottom, roof.top)
+	}
 	for _, side := range [...]float64{-1, 1} {
 		panel := box{doorX + side*(.491+.952*w.Door), doorZ, .99, .114, 0}
 		block(panel, 0, 2.8)

@@ -162,6 +162,10 @@ function rainfield(ripples){
        tint=mix(vec3(.57,.79,1.),vec3(1.,.84,.52),lit);
        opacity*=(.68+1.42*lit)*(1.-summer);
        if(source.y>4.&&roofCut>.5)opacity=0.;
+       ${district.line.sites.map(({x,z,outline})=>{
+         const [u,v]=outline[0];
+         return `if(all(lessThan(abs(p.xz-vec2(${x},${z})),vec2(${-u},${-v})))&&p.y<7.5)opacity=0.;`;
+       }).join('\n')}
       }`,
     fragmentShader:`uniform sampler2D depth;uniform vec2 screen;varying vec2 st;
       varying float opacity;varying vec3 tint;

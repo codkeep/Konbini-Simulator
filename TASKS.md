@@ -1,5 +1,17 @@
 # 任务记录
 
+## 2026-12-22 - 重划三处商业地块，独立重建赤羽、海风和月见机库
+
+- 目标：移除原有 5×4 米的商店主体和路口占地，按实际外轮廓把首层面积分别扩大至 50、80、90 平方米，保持既有交易、委托和资产逻辑，将私人载具交付移入库内。
+- 变更文件：`web/district.json`、`web/sites.cjs`、`web/build.cjs`、`web/line.json`、`web/architecture.js`、`web/akabane.js`、`web/seabreeze.js`、`web/hangar.js`、`web/city.js`、`web/district.js`、`web/economy.js`、`web/nav-route.js`、`web/navigation.js`、`web/play.js`、`web/viewer.js`、`web/weather.js`、`web/sites.test.cjs`、`web/navigation.test.cjs`、`index.html`、`district.go`、`railway.go`、`sites.go`、`flight.go`、`ground.go`、`projectile.go`、`garage.go`、`sites_test.go`、`economy_test.go`、`README.md`、`docs/facilities.jpg`、`TASKS.md`。
+- 变更内容：按道路与人行道重新划地，调整摩天轮和绿化，留出独立广场、步道和机库车道。赤羽采用双层错落折顶和悬挑收藏橱窗，内设 10 种武器的模型及名价牌；海风采用变截面波浪顶和弧形幕墙，展厅及后场按原尺寸轮展 18 种在售载具，概念摩托为非卖品，无试驾。月见采用正面全开的拱形桁架、双天窗和发光交付平台。同步更新交互点、导航、遮雨、碰撞和交付坐标。
+- PC 端：Chrome 实测切换视角、E 打开、关闭再开三个柜台；武器购买和二次确认出售、购车和金币不足、最大飞行器取出和放回通过。用隔离的测试出生点和库存驱动正常网页与 WebSocket 交易，未改正式出生点或初始库存。
+- 手机端：Chrome 触控模拟 844×390 和 390×844，点击切换视角、互动、横竖屏切换、关闭重开和上述交易流程通过；检查了画布像素变化、面板和交付后视角。
+- 物理/碰撞检查：客户端与服务端共用地块图纸，按分段玻璃、墙柱、展柜和花坛碰撞，屋面参与飞行及弹道扫掠。复核渲染包围盒、占地多边形、道路半宽外 0.75 米人行道及邻楼边界；修正展台、座椅间距和交付环前缘。测试双人步行与冲刺进店、台阶、玻璃阻挡、三柜台互通、双轻型车位与大型机位互斥、旋翼转向和屋顶阻挡，逐一模拟 14 种机动车及飞行器、4 种自行车从库内通行至南侧道路，飞行器出库后可爬升。
+- 验证：`node web/build.cjs`（Packed 1707723 bytes）、`node --test web/sites.test.cjs web/navigation.test.cjs web/player-motion.test.cjs`（13 项）、`go test -mod=vendor -count=1 ./...`、`go vet -mod=vendor ./...`、`go build -mod=vendor -trimpath -buildvcs=false`、`git diff --check` 通过。Playwright 检查实际游戏的俯视、近景、室内、夜景及单色剪影，见[验收图](docs/facilities.jpg)。本机正常游戏服务 `127.0.0.1:18668` 首页和健康检查返回 200。
+- 未完成事项或风险：二层收藏橱窗仅用于展示；尚未做手机真机、低端 GPU 性能及交易中人为断网、弱网复测。未推送、未部署。
+- 提交：`feat: rebuild town showrooms and move delivery into the open hangar`
+
 ## 2026-12-22 - 重构海滨小镇商店与仓库建筑
 
 - 目标：同步此前留在工作区的商店、车行和仓库建筑改动，让可见建筑、内部展示和可通行入口保持一致，同时不改变现有经济系统、任务系统和交互逻辑。

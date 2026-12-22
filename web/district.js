@@ -326,7 +326,7 @@ const neighborhood=(()=>{
   let clock=0,events={},mine=0,shotView=null;
   // Short, player-local cutaways: don't change the heading used for movement.
   const views={
-    train:[[0,6,-15],[0,3.6,-26],52],wheel:[[20,6,-16],[31,8,-32],54],
+    train:[[0,6,-15],[0,3.6,-26],52],wheel:[[19,6,-26],[31,8,-36],64],
     cinema:[[-30,4,7],[-30,4,-1],56],beacon:[[10,6,69],[0,6,55],50],
     fountain:[[23,4,11],[31,2,2],49],pins:[[-31,7,42],[-31,0,34],52],
     hoop:[[-5.62,3.47,5.38],[-8.25,1.78,11.23],47],

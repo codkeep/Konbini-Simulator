@@ -5,7 +5,7 @@ function questDestination(id,titles,world,own,car,last){
   if(id==='taskNpc'){
     kind='talk';z+=.51;height=2.2;
   }else if(id==='warehouse'||id==='weaponShop'||id==='vehicleShop'){
-    x-=Math.sign(x)*.57;
+    // These are walkable approaches to the interior counters.
     if(id==='warehouse')kind='stock';
   }else if(id==='recycle'){
     kind='item';key=action=own.Can?'bin':'machine';

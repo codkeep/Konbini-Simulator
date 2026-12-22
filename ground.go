@@ -36,6 +36,13 @@ func platformFloor(x, z float64) float64 {
 }
 
 func groundLevel(x, z float64) float64 {
+	for _, s := range line.Sites {
+		for _, a := range s.Steps {
+			if math.Abs(x-s.X-a[0]) <= a[2]/2 && math.Abs(z-s.Z-a[1]) <= a[3]/2 {
+				return a[4]
+			}
+		}
+	}
 	west, east, north, south := district.Roads[0], district.Roads[1], district.Roads[2], district.Roads[3]
 	if math.Max(math.Abs(x), math.Abs(z)) < 14 && (x <= west || x >= east || z <= north || z >= south && (x < 2.85 || x > 6.85)) {
 		if z > 8.68 && z < 13.91 && x < -3.975 && x > -12.525 {
