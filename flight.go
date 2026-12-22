@@ -120,6 +120,11 @@ func (w *world) skyClear(c *shuttle, x, z, h float64) bool {
 	}
 	deck := c.deckAt(point{x, z})
 	for _, a := range district.Blocks {
+		// Type 7 blocks are only layout envelopes for the separately drawn
+		// landmarks. Their raw AABBs were much larger than the visible bases.
+		if a[5] == 7 {
+			continue
+		}
 		if h >= a[4]+1.45 || !hits(a[0], a[1], a[2], a[3]) {
 			continue
 		}
@@ -148,7 +153,7 @@ func (w *world) skyClear(c *shuttle, x, z, h float64) bool {
 		}
 	}
 	rotorBottom := h + s.rotorHeight() - .15
-	if !rising && h < 8.8 {
+	if !rising && h < 7.35 {
 		for _, lot := range line.Lots {
 			q := point{x, z}
 			if math.Abs(x-lot[0]) < 11 && math.Abs(z-lot[1]) < 11 && (box{lot[0], lot[1], 8.51, 6.85, lot[2]}).push(&q, r) {
@@ -215,7 +220,8 @@ func (w *world) skyClear(c *shuttle, x, z, h float64) bool {
 		return true
 	}
 	for _, a := range district.Targets {
-		if bodiesOverlap(body, box{a[0], a[1], .72, .55, 0}) {
+		// Interaction markers are low props, not invisible two-metre walls.
+		if h < .9 && bodiesOverlap(body, box{a[0], a[1], .72, .55, 0}) {
 			return false
 		}
 	}

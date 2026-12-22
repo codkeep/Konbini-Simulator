@@ -8,29 +8,11 @@ function post(x,z,r){
   const m=new T.Mesh(new T.CylinderGeometry(r,r,2.69,10));m.position.set(x,1.13,z);worldGeometry.add(m);
 }
 // Walkable gaps are measured from the solid bases. No contact volumes for signs, cables or shadows.
-for(const [x,z,w,d,a]of [
-  [-5.65,-2.383,.182,5.68],[2.46,-2.391,.206,5.705],[-1.6,-5.198,8.302,.253],
-  [-4.02,.362,3.445,.196],[1.116,.362,2.87,.196],[-1.535,-4.731,7.69,.714],
-  [-1.456,-3.02,1.384,.73],[-5.107,.889,1.239,.836,.035],[-3.895,.77,.956,.529],[-2.808,.797,.649,.372,-.094],
-  [-6.08,2.333,.72,.507,.18],[-3.6,2.748,3.237,.121],[3.855,.204,.121,3.493],
-  [-6.427,-3.437,.658,3.56],[2.94,-1.749,.658,2.39],
-  [-.435,-5.787,2.112,.627],[-4.80,-6.193,.739,.526,.05],[2.836,-5.908,.739,.526,-.176],
-  [1.547,-5.792,1.408,.599],[-4.31,-5.741,1.442,.604]
-])obstacle(x,z,w,d,a);
-for(const site of district.line.sites){
-  for(const [x,z,w,d,h,a] of site.solids){
-    obstacle(x+site.x,z+site.z,w,d,a);
-    worldGeometry.children.at(-1).userData.top=h;
-  }
+for(const [x,z,w,d,top,a=0] of district.line.collision.solids){
+  obstacle(x,z,w,d,a);
+  worldGeometry.children.at(-1).userData.top=top;
 }
-post(npcX,npcZ,.24);
-for(const r of racks)obstacle(r.x,r.z,r.width,.442,r.rot);
-for(const args of [[-6.281,1.044,.323],[-6.636,.376,.21],[2.782,1.093,.373],[2.981,.421,.255],[3.827,2.066,.19],[3.846,-2.028,.098],
-  [3.92,-3.73,.118],[3.72,-4.893,.171],[-6.482,-5.855,.173],[3.14,-4.121,.179],[-5.45,2.488,.179]])post(...args);
-for(const item of [...Object.values(district.places),...district.fixtures])obstacle(...item);
-for(const [x,z,r] of district.trees)post(x,z,.57*r);
-for(const [x,z] of district.lanterns)post(x,z,.15);
-for(const [x,z] of district.gate)post(x,z,.22);
+for(const [x,z,r] of district.line.collision.posts)post(x,z,r);
 const collisionTree=new Octree().fromGraphNode(worldGeometry);
 const doorBoxes=[new T.Box3(),new T.Box3()],nearest=v();
 function doorPosition(){

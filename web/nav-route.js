@@ -121,8 +121,9 @@ function townNavigationMap(){
     if(geometry===cube)map.index(x,z,scale.x,scale.z,rotation.y,userData.top);
     else map.index(x,z,geometry.parameters.radiusTop,0,0,x===npcX&&z===npcZ?1.96:2.7);
   }
-  // The server also collides against the outer neighbourhood and rail lots.
-  for(const [x,z,w,d,h,kind] of district.blocks)if(kind<10)map.index(x,z,w,d,0,h);
+  // Use the same baked solids as local movement and the server. Layout
+  // envelopes for landmarks are intentionally absent from this list.
+  for(const [x,z,w,d,h,a=0] of district.line.collision.solids)map.index(x,z,w,d,a,h);
   for(const [x,z] of district.groves)map.index(x,z,.34,0);
   for(const [x,z,a] of district.line.lots)map.index(x,z,7.85,6.15,a,6);
   for(const body of district.line.water)map.index(...body,.01);

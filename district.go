@@ -42,6 +42,11 @@ var district struct {
 	Fixtures                [][4]float64
 	Trees                   [][3]float64
 	Lanterns, Gate          [][2]float64
+	Landmarks               []struct {
+		X, Z, Scale float64
+		Kind, Name  string
+	}
+	LandmarkFootprints map[string][2]float64
 }
 
 func init() {
@@ -80,7 +85,19 @@ func init() {
 		}
 	}
 	for _, a := range district.Blocks {
+		// Landmark entries have their own visible bases in city.js. The raw
+		// block is a layout envelope and used to create an invisible wall
+		// around the smaller rendered structure.
+		if a[5] == 7 {
+			continue
+		}
 		add([4]float64{a[0], a[1], a[2], a[3]})
+	}
+	for _, landmark := range district.Landmarks {
+		footprint := district.LandmarkFootprints[landmark.Kind]
+		if footprint[0] > 0 && footprint[1] > 0 {
+			add([4]float64{landmark.X, landmark.Z, footprint[0] * landmark.Scale, footprint[1] * landmark.Scale})
+		}
 	}
 	for _, a := range district.Groves {
 		poles = append(poles, post{a[0], a[1], .34})

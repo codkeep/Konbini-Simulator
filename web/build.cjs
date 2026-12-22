@@ -20,6 +20,7 @@ modules.push('settings');
 const district=JSON.parse(text('district.json'));
 district.line=require('./railpath.cjs')(district);
 district.line.sites=require('./sites.cjs')(district.parcels);
+district.line.collision=require('./collision.cjs')(district);
 for(const {id,approach} of district.line.sites)district.facilities[id]=approach;
 fs.writeFileSync('line.json',JSON.stringify(district.line)+'\n');
 const stages={scene:'正在搭建便利店',district:'正在铺设街区',suburbs:'正在铺设海岸铁路',online:'正在绘制画面'};

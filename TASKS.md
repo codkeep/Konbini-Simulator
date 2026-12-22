@@ -157,3 +157,14 @@
 - 验证：已检查 Git 工作区初始状态；已检查新增 Markdown 文件内容；`git diff --cached --check` 已通过；规则提交已创建，待保存本条记录后进行最终工作区复核。
 - 未完成事项或风险：无。
 - 提交：`dcf52e7 docs: add project development rules and task log`
+## 2026-12-22 - 修复场景空气墙与低空误挡
+
+- 目标：修复场景中由布局包围盒、低矮互动标记和网页端重复碰撞定义造成的空气墙，保持可见底座、建筑、货架、地标和飞行净空一致。
+- 变更文件：`district.go`、`flight.go`、`collision_test.go`、`web/collision.cjs`、`web/build.cjs`、`web/district.json`、`web/play.js`、`web/nav-route.js`、`web/line.json`、`index.html`、`TASKS.md`。
+- 变更内容：特殊地标改用可见底座尺寸，不再使用更大的 type 7 布局包围盒；网页端和生成的碰撞表统一包含店内实体、货架、街区建筑、地标底座、树木和设施；互动点按低矮物体处理，飞机在 0.9 米以上不再被交互标记阻挡；郊区房屋净空阈值收敛到实际屋顶高度。
+- PC 端：服务端权威步行、载具、飞行碰撞保持一致；桌面网页包使用生成碰撞表和 Octree。
+- 手机端：沿用同一份生成的 `index.html`、碰撞表和服务器物理，不增加端侧分支；触控移动和驾驶协议未改变。
+- 物理/碰撞检查：覆盖六个外围地标可见底座边界、低矮篮球/烟花/喷泉交互点、桥梁层、设施通行和飞行扫掠；保留建筑、货架、树木、道路、载具和桥栏的实际阻挡。
+- 验证：`node web/build.cjs`（1,759,525 字节）；`node --test web/*.test.cjs`（18 项通过）；`go test -mod=vendor -count=1 ./...`（通过）；`go vet -mod=vendor ./...`、`go build -mod=vendor -trimpath -buildvcs=false .`、专项 Go 碰撞测试和 `git diff --check` 通过。
+- 未完成事项或风险：未在真实手机和生产部署环境长时间运行，未推送远程。
+- 提交：`0b8400d fix: remove invisible scene collision walls`
