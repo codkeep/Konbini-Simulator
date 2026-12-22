@@ -1,5 +1,18 @@
 # 任务记录
 
+## 2026-12-22 - 海滨小镇委托导航与悬浮 HUD
+
+- 目标：在不改变任务、奖励和交互判定的前提下，按可通行路径引导玩家并提供空间目标反馈。
+- 既有修改：开始时本地 main 领先 origin/main 一个提交，`web/city.js` 已有未提交的商店建筑修改。保留原文件，不将该建筑修改混入导航提交。
+- 变更文件：`web/nav-route.js`、`web/nav-effects.js`、`web/navigation.js`、`web/navigation.test.cjs`、`web/economy.js`、`web/economy.html`、`web/economy.css`、`web/online.js`、`web/viewer.js`、`web/build.cjs`、`index.html`、`README.md`、`TASKS.md`。
+- 变更内容：按任务快照选取交互点、可拾取武器、已显形敌人或建议巡逻路口。步行使用限域 A*、线段扫掠、门板和车辆重规划；远处显示投影标记，近处切换实例化倒角箭头、旋转光圈、光柱和星光，区分目标达成与实际领奖。独立显示金币、标题和进度，保留导览与原交互。
+- PC 端：实测注册、J 切换目的地、转向、第一人称、全景、断线恢复；键盘步行和 E 完成开门、接单、贩卖机、回收、回店领奖，200 变为 300 金币。
+- 手机端：Chrome 触控模拟 390×844 和 844×390，点击金币区、切换地点、视角、重连；用键盘驱动位移，触屏互动键开门、对话、取饮料和投罐，弹窗领取 100 金币。检查名牌避让与按钮对比度。
+- 物理/碰撞检查：仅客户端读取物理尺寸，不改变服务端移动或碰撞；覆盖薄墙、货架、店门、三处设施、街道路口、车辆阻断、不可达终点与敌人伪装。无安全路线不绘制穿墙直线；乘载具、上下层或全景只保留目标提示。
+- 验证：`node web/build.cjs`、`node --test web/navigation.test.cjs web/player-motion.test.cjs`（9 项）、`go test -mod=vendor -count=1 ./...`、`go build -mod=vendor -trimpath -buildvcs=false`、Playwright 双端画布像素变化与截图、`git diff --check`、`git diff --cached --check` 通过。本地隔离预览 127.0.0.1:18643 健康检查正常。
+- 未完成事项或风险：未做手机真机性能测试，未逐项实机跑完所有随机委托，未发布。工作过程中另有商店入口改动出现在 `web/play.js`；导航提交从独立暂存副本生成网页包，保留工作区两份商店修改及其在 `index.html` 中的生成差异。
+- 提交：`7c2592d feat: guide town quests with walkable 3D trails and floating markers`
+
 ## 2026-12-22 - 累计击杀榜和断线续玩
 
 - 目标：玩家离开、空房间重置和服务器重启后保留击杀排名；断线自动接回角色，保留位置、道具、任务和资产。
