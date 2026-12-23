@@ -6,19 +6,17 @@ import (
 )
 
 func TestDriveOutOfHangar(t *testing.T) {
-	w := fresh()
-	p, _ := w.join("pilot")
 	for _, item := range catalog() {
 		if item.Shop != "vehicleShop" {
 			continue
 		}
 		t.Run(item.ID, func(t *testing.T) {
-			p.Lock, p.keys = 0, 0
+			w := fresh()
+			p, _ := w.join("pilot")
 			visit(p, "warehouse")
 			if msg := w.dispatch(p, item); msg != "" {
 				t.Fatal(msg)
 			}
-			defer w.recall(p)
 			var c *shuttle
 			var b *bicycle
 			var flight bool

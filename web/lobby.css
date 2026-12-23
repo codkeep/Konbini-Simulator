@@ -1,4 +1,4 @@
-#lobby,#names,#chat,#notice,#chat-history{font:14px/1.45 'Microsoft YaHei UI','PingFang SC',sans-serif;color:#fffbed;position:fixed;box-sizing:border-box}
+#lobby,#names,#chat,#notice,#chat-history,#respawn-status{font:14px/1.45 'Microsoft YaHei UI','PingFang SC',sans-serif;color:#fffbed;position:fixed;box-sizing:border-box}
 #lobby[hidden],#join [hidden],#chat[hidden],#chat-history[hidden],#names [hidden]{display:none}
 #lobby{inset:0;display:grid;place-items:safe center;z-index:5;background:#08162929;overflow:auto;touch-action:pan-y;padding:12px 0}
 #join,#chat{border-radius:8px;background:#102f41f2;border:1px solid #a2eadd8a;backdrop-filter:blur(13px);box-shadow:0 12px 34px #08133252,inset 0 0 0 2px #112e407a}
@@ -42,8 +42,6 @@
 #issue.success{color:#93f5cb}
 #join #enter{width:100%;background:#ffcf66;color:#17334a;box-shadow:inset 0 1px #fff0ad,0 3px #b47637;font-size:16px}
 .login-actions{display:grid;gap:10px}
-.lobby-source{text-align:center;margin:12px 0 -8px}
-.lobby-source a{display:inline-flex;align-items:center;min-height:32px;color:#b9e7e3;touch-action:manipulation}
 #join[data-screen=account] .login-actions{grid-template-columns:1fr 1.35fr}
 #chat:not([hidden]){z-index:4;display:flex;width:min(460px,100vw - 24px);bottom:max(5.6vh,15px + env(safe-area-inset-bottom));align-items:center;padding:7px 8px 7px 16px;gap:12px;left:50%;transform:translateX(-50%);color:#97f5de}
 #chat input{border:0;background:transparent;color:#fffef1;height:42px}
@@ -55,6 +53,7 @@
 .chat-history-row time{color:#b9d5d7;font:11px/1.2 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
 .chat-history-row b{color:#ffda82;font-size:12px;white-space:nowrap}
 .chat-history-row span{min-width:0;color:#fffbed;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+#respawn-status{z-index:6;top:42%;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;padding:9px 15px;border:1px solid #ffc89785;border-radius:7px;background:#221d32ed;color:#ffe1ac;pointer-events:none;font-variant-numeric:tabular-nums}
 #notice{pointer-events:none;z-index:4;top:9%;left:50%;transform:translateX(-50%);background:#12304cea;padding:7px 14px;border-radius:6px;text-align:center;width:max-content;max-width:90vw}
 #reconnecting{margin:auto;width:min(270px,100vw - 54px);padding:18px 12px 12px;border:1px solid #83e4d7;border-radius:8px;background:#102f41f7;color:#fffbed;font:15px/1.5 'Microsoft YaHei UI','PingFang SC',sans-serif;text-align:center}
 #reconnecting::backdrop{background:#061b3338}

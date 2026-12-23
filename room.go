@@ -220,15 +220,29 @@ func (w *world) joinWithProfile(name string, account string, profile *playerInve
 	if hasItem(profile.Weapons, profile.ActiveWeapon) {
 		p.Weapon = profile.ActiveWeapon
 	}
+	w.spawnPlayer(p)
+	w.restore(p, profile.Checkpoint)
+	w.Players = append(w.Players, p)
+	p.Score = profile.Score
+	if w.standings != nil {
+		w.rankAccount(p)
+	} else {
+		w.rankPlayers()
+	}
+	return p, ""
+}
+
+func (w *world) spawnPlayer(p *player) {
+	p.Deck, p.Angle, p.facing = 0, .35, .35
 	// Fill the centre of the crossing first, keeping the parked bike clear.
 	spawned := false
 	for i := 0; i < 28; i++ {
 		x := doorX + [7]float64{0, 1.44, -1.44, 2.88, -2.88, 4.32, -4.32}[i%7]
 		z := 4.18 + [4]float64{0, 1.03, 2.06, -.93}[i/7]
 		q := point{x, z}
-		taken := w.vehicleContact(&q, radius+.05, nil, false)
+		taken := !clearStreet(q, radius+.05) || w.vehicleContact(&q, radius+.05, nil, false)
 		for _, peer := range w.Players {
-			if math.Hypot(peer.X-x, peer.Z-z) < .85 {
+			if peer != p && peer.Deck == 0 && math.Hypot(peer.X-x, peer.Z-z) < .85 {
 				taken = true
 				break
 			}
@@ -253,7 +267,7 @@ func (w *world) joinWithProfile(name string, account string, profile *playerInve
 					continue
 				}
 				for _, peer := range w.Players {
-					if math.Hypot(peer.X-x, peer.Z-z) < .85 {
+					if peer != p && peer.Deck == 0 && math.Hypot(peer.X-x, peer.Z-z) < .85 {
 						q.x = math.Inf(1)
 						break
 					}
@@ -266,16 +280,8 @@ func (w *world) joinWithProfile(name string, account string, profile *playerInve
 			}
 		}
 	}
-	w.restore(p, profile.Checkpoint)
-	w.Players = append(w.Players, p)
-	p.Score = profile.Score
-	if w.standings != nil {
-		w.rankAccount(p)
-	} else {
-		w.rankPlayers()
-	}
-	return p, ""
 }
+
 func (w *world) leave(p *player) {
 	for i, q := range w.Players {
 		if p == q {
@@ -300,9 +306,6 @@ func (w *world) leave(p *player) {
 					c.Seats[0], c.Seats[j] = id, 0
 					break
 				}
-			}
-			if c.Seats[0] == 0 {
-				w.recoverAircraft(c)
 			}
 		}
 	}
@@ -360,6 +363,9 @@ func (w *world) step() {
 		}
 		p.Lock = math.Max(0, p.Lock-dt)
 		p.Reach = math.Max(0, p.Reach-dt)
+		if p.HP == 0 {
+			continue
+		}
 		if b := w.mount(p.ID); b != nil {
 			p.resetPosture()
 			w.ride(p, b)
@@ -389,6 +395,7 @@ func (w *world) step() {
 			p.resetPosture()
 		}
 	}
+	w.returnAbandonedVehicles()
 	w.Threshold = w.inDoor()
 }
 
@@ -449,6 +456,9 @@ func (w *world) hitZombiesInVehicleFootprint(owner int, x, centerZ, angle, width
 func (w *world) apply(p *player, m command) string {
 	switch m.Type {
 	case "input":
+		if p.HP == 0 {
+			return ""
+		}
 		if m.Keys&^inputMask != 0 || math.Abs(m.Yaw) > 1e5 {
 			return ""
 		}
@@ -576,9 +586,6 @@ func (w *world) useVehicle(p *player, id string, index int) string {
 			return "无效的车辆"
 		}
 		c := w.at(index)
-		if c.Proprietor != 0 && c.Proprietor != p.ID {
-			return "这是其他玩家的私人载具"
-		}
 		if car != nil && car != c || w.mount(p.ID) != nil {
 			return "请先下车"
 		}
@@ -598,9 +605,6 @@ func (w *world) useVehicle(p *player, id string, index int) string {
 		return "无效的车辆"
 	}
 	b := &w.Bikes[index]
-	if (id == "bike" || id == "bell") && b.Proprietor != 0 && b.Proprietor != p.ID {
-		return "这是其他玩家的自行车"
-	}
 	if (id == "bike" || id == "bell") && b.Deck != p.Deck {
 		return "再靠近一点"
 	}

@@ -32,7 +32,6 @@
       <button type="button" id="save-nickname" hidden disabled>{{Save}}保存昵称</button>
       <button type="submit" id="enter" disabled><span>登录</span>{{ArrowRight}}</button>
     </div>
-    <p class="lobby-source"><a href="/source" target="_blank" rel="noreferrer">对应源码 / Source Code</a></p>
   </form>
 </div>
 <form id="chat" hidden lang="zh-CN" autocomplete="off">
@@ -40,6 +39,26 @@
   <button id="end-chat" type="button" title="关闭聊天" aria-label="关闭聊天">{{X}}</button>
 </form>
 <div id="notice" role="status" lang="zh-CN" hidden></div>
+<div id="respawn-status" role="status" lang="zh-CN" hidden></div>
+<dialog id="game-changelog" lang="zh-CN" aria-labelledby="game-changelog-title">
+  <header>
+    <div><h2 id="game-changelog-title">版本更新记录</h2><p id="game-changelog-version"></p></div>
+    <button type="button" aria-label="关闭版本更新记录" autofocus>{{X}}</button>
+  </header>
+  <div class="game-changelog-scroll" tabindex="0">
+    <section aria-labelledby="game-changelog-current">
+      <h3 id="game-changelog-current">本次更新</h3>
+      <ul>
+        <li>飞行器乘员可以受伤。驾驶员阵亡后，飞行器会失去操控并下落。</li>
+        <li>阵亡后返回便利店出生点，10 秒后复活。</li>
+        <li>已出库的私人载具开放给其他玩家乘坐和驾驶。</li>
+        <li>点击版本号可查看更新记录。通过 GitHub 获取游戏源码。</li>
+      </ul>
+    </section>
+    <ol id="game-changelog-history" aria-label="已发布版本"></ol>
+  </div>
+  <footer><a href="https://github.com/codkeep/Konbini-Simulator/releases" target="_blank" rel="noreferrer">GitHub Releases {{ArrowUpRight}}</a></footer>
+</dialog>
 <dialog id="reconnecting" aria-labelledby="reconnect-status" lang="zh-CN">
   {{WifiOff}}<strong id="reconnect-status" role="status">连接中断，正在重连…</strong>
   <button type="button">{{LogOut}}返回登录</button>

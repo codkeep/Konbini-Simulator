@@ -42,7 +42,7 @@ function questDestination(id,titles,world,own,car,last){
     name=item?weaponSpecs.get(chosen.ID)?.name||'遗落的武器':'巡逻目标';
     height=item?1.04:2.19;range=item?.89:1.1;
   }else return null;
-  return {x,z,deck,key,action,name,kind,height,range};
+  return {x,z,deck,key,action,name,kind,height,range,proprietor:kind==='car'?car.Proprietor:undefined};
 }
 
 function questApproach(target,player,map){
@@ -216,7 +216,7 @@ function questNavigation(titles){
     fade+=(1-fade)*(1-Math.exp(-dt*9));
     const {x,z,height,deck}=approach,d=Math.hypot(x-p.x,z-p.z);
     const interact=nearby&&nearby.id===to.action&&!p.riding&&Math.hypot(nearby.x-x,nearby.z-z)<max(1.2,to.range+.1)&&
-      (to.kind!=='car'||nearby.proprietor&&!nearby.reserved);
+      (to.kind!=='car'||nearby.proprietor&&nearby.proprietor===to.proprietor);
     hint.toggleAttribute('data-quest',!!interact);
     if(to.key==='taskNpc')mark.set(npcX,2.43,npcZ);
     else mark.set(x,floorAt(x,z,deck)+height,z);

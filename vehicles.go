@@ -10,6 +10,8 @@ type shuttle struct {
 	Proprietor, Variant             int `json:",omitempty"`
 	Deck                            int `json:",omitempty"`
 	Seats                           [8]int
+	fallTarget                      *point
+	fallSearchAt                    int64
 }
 
 func (w *world) at(i int) *shuttle {

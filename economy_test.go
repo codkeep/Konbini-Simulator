@@ -234,15 +234,33 @@ func TestWarehouseFleet(t *testing.T) {
 				p.X, p.Z = b.X+.75, b.Z
 			}
 			peer.X, peer.Z = p.X, p.Z+.2
-			p.Lock = 0
-			if w.useVehicle(peer, id, i) == "" || w.useVehicle(p, id, i) != "" {
-				t.Fatal("boarding")
+			p.Lock, peer.Lock = 0, 0
+			if s := w.useVehicle(peer, id, i); s != "" {
+				t.Fatal("guest could not take the driver's seat:", s)
 			}
-			p.Lock = 0
-			if s := w.useVehicle(p, id, i); s != "" {
-				t.Fatal(s)
+			if id == "cart" {
+				c := w.at(i)
+				if c.Seats[0] != peer.ID || c.Proprietor != p.ID {
+					t.Fatal("guest driving changed ownership")
+				}
+				if s := w.useVehicle(p, id, i); s != "" || c.Seats[1] != p.ID {
+					t.Fatal("owner could not ride as a passenger:", s)
+				}
+				p.Lock = 0
+				if s := w.useVehicle(p, id, i); s != "" {
+					t.Fatal("owner could not dismount:", s)
+				}
+			} else if b := &w.Bikes[i]; b.Owner != peer.ID || b.Proprietor != p.ID || w.useVehicle(p, id, i) == "" {
+				t.Fatal("private bicycle did not retain its owner and single rider")
 			}
 			visit(p, "warehouse")
+			if s := deal(w, p, "warehouse", "put", item.ID); s == "" || p.activeVehicle != item.ID {
+				t.Fatal("recall should wait for a guest to dismount")
+			}
+			peer.Lock = 0
+			if s := w.useVehicle(peer, id, i); s != "" {
+				t.Fatal("guest could not dismount:", s)
+			}
 			if deal(w, p, "warehouse", "put", item.ID) != "" || w.physics.space.GetBodyCount() != n {
 				t.Fatal("recall")
 			}
@@ -277,5 +295,42 @@ func TestWarehouseFleet(t *testing.T) {
 	w.leave(peer)
 	if len(w.Fleet)+1 != len(district.Fleet) || w.physics.space.GetBodyCount() != n {
 		t.Fatal("leaked body")
+	}
+}
+
+func TestSharedPrivateVehicleReturnsAfterLastGuestLeaves(t *testing.T) {
+	w := fresh()
+	owner, _ := w.join("owner")
+	driver, _ := w.join("driver")
+	passenger, _ := w.join("passenger")
+	item := marketItem{ID: "motor-0", variant: 0}
+	if msg := w.dispatch(owner, item); msg != "" {
+		t.Fatal(msg)
+	}
+	i := len(w.Fleet)
+	c := w.at(i)
+	for _, guest := range []*player{driver, passenger} {
+		guest.X, guest.Z = c.X+c.spec().W/2+.48, c.Z
+		if msg := w.useVehicle(guest, "cart", i); msg != "" {
+			t.Fatal("guest could not use the private vehicle:", msg)
+		}
+	}
+	if c.Seats[0] != driver.ID || c.Seats[1] != passenger.ID || c.Proprietor != owner.ID {
+		t.Fatalf("unexpected driver, passenger or proprietor: %+v", c)
+	}
+	w.leave(owner)
+	w.step()
+	if w.car(driver.ID) != c || w.car(passenger.ID) != c {
+		t.Fatal("owner departure reclaimed an occupied vehicle")
+	}
+	w.leave(driver)
+	w.step()
+	if w.car(passenger.ID) != c {
+		t.Fatal("driver departure removed the vehicle while a passenger remained")
+	}
+	w.leave(passenger)
+	w.step()
+	if len(w.Fleet) >= i || len(w.physics.cars) != len(w.Fleet)+1 {
+		t.Fatal("abandoned private vehicle was not returned to the warehouse")
 	}
 }

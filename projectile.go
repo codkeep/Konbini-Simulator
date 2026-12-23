@@ -320,7 +320,8 @@ func (w *world) sweepObstacles(b projectile, dx, dy, dz, r float64) float64 {
 		// Open seats and window bands allow shots through the cabin.
 		switch {
 		case s.Rotor > 0:
-			block(hull, base, base+2.25)
+			block(hull, base, base+.78)
+			block(hull, base+1.94, base+2.25)
 		case s.Model == "coach6" || s.Model == "coach8":
 			block(hull, base, base+1.73)
 			block(hull, base+2.60, base+3.05)

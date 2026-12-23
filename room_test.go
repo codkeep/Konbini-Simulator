@@ -325,8 +325,11 @@ func TestCorrespondingSource(t *testing.T) {
 
 	res := httptest.NewRecorder()
 	h.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/", nil))
-	if res.Code != http.StatusOK || strings.Count(res.Body.String(), `href="/source"`) != 2 {
-		t.Fatal("expected a source link in the lobby and in the shared settings panel")
+	if res.Code != http.StatusOK || strings.Contains(res.Body.String(), `href="/source"`) {
+		t.Fatal("expected no separate source download button in the game UI")
+	}
+	if strings.Count(res.Body.String(), `href="https://github.com/codkeep/Konbini-Simulator"`) != 2 {
+		t.Fatal("expected the GitHub repository link under both version labels")
 	}
 
 	res = httptest.NewRecorder()

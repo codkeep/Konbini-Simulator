@@ -10,7 +10,7 @@
     <details id="touch-info">
       <summary aria-label="游戏信息" title="游戏信息">{{Info}}</summary>
       <div class="game-help-credit">
-        <div class="game-help-maker">{{Moon}}<b>CodKeep</b><span class="game-help-build">版本 __GAME_VERSION__</span></div>
+        <div class="game-help-maker">{{Moon}}<b>CodKeep</b><button type="button" class="game-help-build" data-game-changelog aria-haspopup="dialog" title="查看历史版本更新">版本 __GAME_VERSION__</button></div>
         <a class="game-help-meta" href="https://github.com/codkeep/Konbini-Simulator" target="_blank" rel="noreferrer"><span>GitHub 仓库</span><span>github.com/codkeep/<wbr>Konbini-Simulator {{ArrowUpRight}}</span></a>
         <div class="game-help-meta"><span>制作方 QQ 群</span><span>289304672</span></div>
         <a class="game-help-meta" href="https://game.codkeep.com" target="_blank" rel="noreferrer"><span>游戏入口</span><span>game.codkeep.com {{ArrowUpRight}}</span></a>
@@ -82,7 +82,7 @@
       <label class="settings-volume"><span>总音量</span><output id="settings-volume-value">64%</output><input id="settings-volume" type="range" min="0" max="100" step="1"></label>
       <label class="settings-switch"><input id="settings-muted" type="checkbox"><span>静音</span></label>
     </div>
-    <footer><a class="settings-source" href="/source" target="_blank" rel="noreferrer">对应源码 / Source Code</a><button id="settings-reset" type="button">{{RotateCcw}}<span>恢复默认</span></button></footer>
+    <footer><button id="settings-reset" type="button">{{RotateCcw}}<span>恢复默认</span></button></footer>
   </section>
 </div>
 <aside id="game-help" hidden lang="zh-CN" aria-label="游戏说明">
@@ -102,7 +102,7 @@
     <div class="game-help-line"><span class="game-help-key">鼠标</span><span>移动转向 · 滚轮缩放</span></div>
     <div class="game-help-line"><span class="game-help-key">Esc</span><span>释放鼠标 · 点击画面锁定</span></div>
     <footer class="game-help-credit" aria-label="制作方信息">
-      <div class="game-help-maker">{{Moon}}<b>CodKeep</b><span class="game-help-build">版本 __GAME_VERSION__</span></div>
+      <div class="game-help-maker">{{Moon}}<b>CodKeep</b><button type="button" class="game-help-build" data-game-changelog aria-haspopup="dialog" title="查看历史版本更新">版本 __GAME_VERSION__</button></div>
       <a class="game-help-meta" href="https://github.com/codkeep/Konbini-Simulator" target="_blank" rel="noreferrer"><span>GitHub 仓库</span><span>github.com/codkeep/<wbr>Konbini-Simulator {{ArrowUpRight}}</span></a>
       <div class="game-help-meta"><span>制作方 QQ 群</span><span>289304672</span></div>
       <a class="game-help-meta" href="https://game.codkeep.com" target="_blank" rel="noreferrer"><span>游戏入口</span><span>game.codkeep.com {{ArrowUpRight}}</span></a>

@@ -61,6 +61,10 @@ func (w *world) restore(p *player, c *checkpoint) {
 			}
 		}
 	}
+	// Resume even older saved countdowns at the convenience-store spawn.
+	if p.DownUntil > w.Tick {
+		return
+	}
 	if c.Rail != nil {
 		r := &railRider{}
 		r.moveTo(c.Rail.Side, c.Rail.Along)

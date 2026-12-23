@@ -65,30 +65,63 @@ func (w *world) bayClear(q point, r float64) bool {
 	return true
 }
 
-// Private vehicles can only be boarded by the account owner. Recall runs
-// after dismount or on disconnect and removes the matching physics body.
-func (w *world) recall(p *player) {
+// An occupied or airborne private vehicle stays until everyone has left
+// it and it has landed, including when its owner times out of the room.
+func (c *shuttle) canReturn() bool {
+	return !c.airborne() && math.Abs(c.Speed) <= .08 && c.Seats == [8]int{}
+}
+
+func (w *world) recall(p *player) bool {
 	if p.activeVehicle == "" {
-		return
+		return true
 	}
-	s := w.physics
 	for i, c := range w.Fleet {
-		if c.Proprietor != p.ID {
-			continue
+		if c.Proprietor == p.ID {
+			if !c.canReturn() {
+				return false
+			}
+			w.removePrivateCar(i)
+			break
 		}
-		s.space.DestroyBody(s.cars[i+1])
-		s.cars = append(s.cars[:i+1], s.cars[i+2:]...)
-		w.Fleet = append(w.Fleet[:i], w.Fleet[i+1:]...)
-		break
 	}
 	for i, b := range w.Bikes {
-		if b.Proprietor != p.ID {
-			continue
+		if b.Proprietor == p.ID {
+			if b.Owner != 0 {
+				return false
+			}
+			w.removePrivateBike(i)
+			break
 		}
-		s.space.DestroyBody(s.bikes[i])
-		s.bikes = append(s.bikes[:i], s.bikes[i+1:]...)
-		w.Bikes = append(w.Bikes[:i], w.Bikes[i+1:]...)
-		break
 	}
 	p.activeVehicle = ""
+	return true
+}
+
+func (w *world) returnAbandonedVehicles() {
+	for i := len(w.Fleet) - 1; i >= 0; i-- {
+		c := w.Fleet[i]
+		if c.Proprietor != 0 && c.canReturn() && w.playerByID(c.Proprietor) == nil {
+			w.removePrivateCar(i)
+		}
+	}
+	for i := len(w.Bikes) - 1; i >= 0; i-- {
+		b := w.Bikes[i]
+		if b.Proprietor != 0 && b.Owner == 0 && w.playerByID(b.Proprietor) == nil {
+			w.removePrivateBike(i)
+		}
+	}
+}
+
+func (w *world) removePrivateCar(i int) {
+	s := w.physics
+	s.space.DestroyBody(s.cars[i+1])
+	s.cars = append(s.cars[:i+1], s.cars[i+2:]...)
+	w.Fleet = append(w.Fleet[:i], w.Fleet[i+1:]...)
+}
+
+func (w *world) removePrivateBike(i int) {
+	s := w.physics
+	s.space.DestroyBody(s.bikes[i])
+	s.bikes = append(s.bikes[:i], s.bikes[i+1:]...)
+	w.Bikes = append(w.Bikes[:i], w.Bikes[i+1:]...)
 }

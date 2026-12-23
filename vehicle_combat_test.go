@@ -8,17 +8,16 @@ import (
 func TestVehicleOccupantDamage(t *testing.T) {
 	const x, z = 0., 31.
 	for _, tc := range []struct {
-		name       string
-		vehicle    int
-		seat       int
-		alt        float64
-		vulnerable bool
+		name    string
+		vehicle int
+		seat    int
+		alt     float64
 	}{
-		{name: "driver", vehicle: 0, vulnerable: true},
-		{name: "coach passenger", vehicle: 2, seat: 1, vulnerable: true},
-		{name: "cyclist", vehicle: -2, vulnerable: true},
-		{name: "standing tram rider", vehicle: -1, alt: .35, vulnerable: true},
-		{name: "seated tram rider", vehicle: -1, seat: 1, alt: .35, vulnerable: true},
+		{name: "driver", vehicle: 0},
+		{name: "coach passenger", vehicle: 2, seat: 1},
+		{name: "cyclist", vehicle: -2},
+		{name: "standing tram rider", vehicle: -1, alt: .35},
+		{name: "seated tram rider", vehicle: -1, seat: 1, alt: .35},
 		{name: "parked aircraft pilot", vehicle: 4},
 		{name: "airborne aircraft passenger", vehicle: 5, seat: 1, alt: 10},
 	} {
@@ -47,20 +46,21 @@ func TestVehicleOccupantDamage(t *testing.T) {
 			}
 
 			a.X, a.Z, a.Angle = b.X-8, b.Z, math.Pi/2
-			var pitch *float64 // Legacy yaw-only aim must find and aim up into the cabin.
-			if !tc.vulnerable {
-				y := math.Atan2(w.aimHeight(b)-w.combatFloor(a)-1.04, 8)
-				pitch = &y
+			if tc.alt >= 10 {
+				// Approach the passenger's window at a shallow enough angle
+				// that the fuselage does not block the shot from below.
+				a.X, a.Angle = b.X+18, -math.Pi/2
 			}
-			if msg := w.attackDirected(a, &a.Angle, pitch, true); msg != "" {
+			// Legacy yaw-only aim must find and aim up into the exposed cabin.
+			if msg := w.attackDirected(a, &a.Angle, nil, true); msg != "" {
 				t.Fatal(msg)
 			}
-			for i := 0; i < 18; i++ {
+			for i := 0; i < 36; i++ {
 				w.Tick++
 				w.stepCombat()
 			}
-			if (b.HP < maxHP) != tc.vulnerable {
-				t.Fatalf("pistol hit: hp=%d, want vulnerable=%v, a=(%.2f,%.2f), b=(%.2f,%.2f), sounds=%+v", b.HP, tc.vulnerable, a.X, a.Z, b.X, b.Z, w.Sounds)
+			if b.HP >= maxHP {
+				t.Fatalf("pistol hit: hp=%d, a=(%.2f,%.2f), b=(%.2f,%.2f), sounds=%+v", b.HP, a.X, a.Z, b.X, b.Z, w.Sounds)
 			}
 
 			hits := w.explodeShot(projectile{Kind: "rocket", X: b.X - 2, Y: w.aimHeight(b), Z: b.Z, spec: &district.Weapons[9]}, nil)
@@ -70,22 +70,15 @@ func TestVehicleOccupantDamage(t *testing.T) {
 					blasted = true
 				}
 			}
-			if blasted != tc.vulnerable {
-				t.Fatalf("rocket blast: got hit=%v, want %v", blasted, tc.vulnerable)
+			if !blasted {
+				t.Fatal("rocket blast did not hit exposed occupant")
 			}
 
-			// Enforce protection when applying damage, even with a contact already queued.
-			b.HP = maxHP
+			b.GuardUntil = w.Tick + 1
+			hp := b.HP
 			w.strike(b, 0, &district.Weapons[0])
-			if (b.HP < maxHP) != tc.vulnerable {
-				t.Fatalf("resolved contact: hp=%d, want vulnerable=%v", b.HP, tc.vulnerable)
-			}
-			if !tc.vulnerable {
-				w.at(tc.vehicle).vacate(tc.seat)
-				w.strike(b, 0, &district.Weapons[0])
-				if b.HP == maxHP {
-					t.Fatal("player stayed immune after leaving aircraft")
-				}
+			if b.HP != hp {
+				t.Fatal("spawn protection did not apply to a vehicle occupant")
 			}
 		})
 	}

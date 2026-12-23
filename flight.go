@@ -275,18 +275,78 @@ func (w *world) skyRotationClear(c *shuttle, angle float64) bool {
 	return true
 }
 
-func (w *world) recoverAircraft(c *shuttle) {
-	s := c.spec()
-	for ring := 0; ring < 18; ring++ {
-		for j := 0; j < 12; j++ {
-			a := float64(j) * math.Pi / 6
-			x, z := s.X+float64(ring)*4*math.Sin(a), s.Z+float64(ring)*4*math.Cos(a)
-			if w.skyClear(c, x, z, 0) {
-				*c = shuttle{X: x, Z: z, index: c.index, Proprietor: c.Proprietor, Variant: c.Variant}
-				return
+func (c *shuttle) landingFloor(q point) (int, float64) {
+	if id := c.deckAt(q); id != 0 && c.Alt >= rooftops[id-1].height {
+		return id, rooftops[id-1].height
+	}
+	return 0, 0
+}
+
+func (w *world) landAircraft(c *shuttle, deck int, floor float64) {
+	if c.airborne() {
+		w.sound("stand", c.X, c.Z)
+	}
+	c.Alt, c.Deck = floor, deck
+	c.Speed, c.Lift, c.Steer = 0, 0, 0
+	c.fallTarget = nil
+	c.fallSearchAt = 0
+}
+
+func (w *world) fallAircraft(c *shuttle) {
+	if target := c.fallTarget; target != nil {
+		// Slide away from an obstructed landing surface without crossing it.
+		dx, dz := target.x-c.X, target.z-c.Z
+		remaining := math.Hypot(dx, dz)
+		if remaining > 0 {
+			step := math.Min(1, 5*dt/remaining)
+			x, z := c.X+dx*step, c.Z+dz*step
+			if w.skyPathClear(c, x, z, c.Alt, c.Angle) {
+				c.X, c.Z = x, z
+				if step < 1 {
+					return
+				}
+			}
+		}
+		c.fallTarget = nil
+	}
+
+	c.Lift = math.Max(-12, c.Lift-9.8*dt)
+	deck, floor := c.landingFloor(point{c.X, c.Z})
+	h := math.Max(floor, c.Alt+c.Lift*dt)
+	if w.skyPathClear(c, c.X, c.Z, h, c.Angle) {
+		if h == floor {
+			w.landAircraft(c, deck, floor)
+		} else {
+			c.Alt = h
+		}
+		return
+	}
+	c.Lift = 0
+	if w.Tick >= c.fallSearchAt {
+		c.fallSearchAt = w.Tick + 50
+		c.fallTarget = w.emergencyLandingSpot(c)
+	}
+}
+
+// Inaccessible roofs, traffic and water can block a straight drop. Find a
+// nearby landing column that is clear both horizontally and vertically.
+func (w *world) emergencyLandingSpot(c *shuttle) *point {
+	for distance := 2.; distance <= 36; distance += 2 {
+		for i := 0; i < 12; i++ {
+			sn, cs := math.Sincos(float64(i) * math.Pi / 6)
+			q := point{c.X + distance*sn, c.Z + distance*cs}
+			_, floor := c.landingFloor(q)
+			if !w.skyPoseClear(c, q.x, q.z, floor, c.Angle) || !w.skyPathClear(c, q.x, q.z, c.Alt, c.Angle) {
+				continue
+			}
+			probe := *c
+			probe.X, probe.Z = q.x, q.z
+			if w.skyPathClear(&probe, q.x, q.z, floor, c.Angle) {
+				return &q
 			}
 		}
 	}
+	return nil
 }
 
 func (w *world) fly(c *shuttle, p *player) {
@@ -302,18 +362,11 @@ func (w *world) fly(c *shuttle, p *player) {
 	if math.Abs(c.Lift) < .015 {
 		c.Lift = 0
 	}
-	deck, floor := 0, 0.
-	if id := c.deckAt(point{c.X, c.Z}); id != 0 && c.Alt >= rooftops[id-1].height {
-		deck, floor = id, rooftops[id-1].height
-	}
+	deck, floor := c.landingFloor(point{c.X, c.Z})
 	h := clamp(c.Alt+c.Lift*dt, floor, 35)
 	if w.skyPathClear(c, c.X, c.Z, h, c.Angle) {
 		if h == floor {
-			if c.airborne() {
-				w.sound("stand", c.X, c.Z)
-			}
-			c.Alt, c.Deck = h, deck
-			c.Speed, c.Lift, c.Steer = 0, 0, 0
+			w.landAircraft(c, deck, h)
 			return
 		}
 		c.Alt, c.Deck = h, 0

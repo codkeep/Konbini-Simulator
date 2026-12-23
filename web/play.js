@@ -52,7 +52,7 @@ function proximity(){
   let winner=null,score=Infinity;
   const facingX=sin(p.angle),facingZ=cos(p.angle);
   for(const it of targets){
-    if(it.reserved||it.id==='taskNpc'&&(p.z< -2.5||p.basket))continue;
+    if(it.id==='taskNpc'&&(p.z< -2.5||p.basket))continue;
     if(it.id!=='door'&&!!it.inside!==p.inside)continue;
     if(it.id==='weapon'){
       if(!it.root.visible||it.deck!==(p.deck||0))continue;

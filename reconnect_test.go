@@ -221,3 +221,19 @@ func TestCheckpointSurfaces(t *testing.T) {
 		t.Fatal("train rider not reattached")
 	}
 }
+
+func TestDeadCheckpointRestoresAtSpawnWithoutSeat(t *testing.T) {
+	w := fresh()
+	inv := newInventory()
+	inv.Checkpoint = &checkpoint{
+		X: 90, Z: 80, Deck: 1, Down: 220,
+		Rail: &railRider{Car: 1, Along: -carPitch, Seat: 1},
+	}
+	p, message := w.joinWithProfile("passenger", "traveler", inv)
+	if message != "" {
+		t.Fatal(message)
+	}
+	if p.HP != 0 || p.DownUntil != w.Tick+220 || w.car(p.ID) != nil || p.Deck != 0 || math.Abs(p.X-doorX) > 4.5 || p.Z < 3 || p.Z > 6.5 {
+		t.Fatalf("old downed checkpoint restored off spawn or in a seat: %+v", p)
+	}
+}

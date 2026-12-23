@@ -362,13 +362,8 @@ func (w *world) stepCombat() {
 	}
 }
 
-// Aircraft protect their occupants even on the ground or on a roof.
 func (w *world) canTakeHit(p *player) bool {
-	if p.HP <= 0 || p.GuardUntil > w.Tick {
-		return false
-	}
-	c := w.car(p.ID)
-	return c == nil || c.spec().Rotor == 0
+	return p.HP > 0 && p.GuardUntil <= w.Tick
 }
 
 // Test the swept slice between two consecutive poses, including the target's radius.
@@ -444,10 +439,28 @@ func (w *world) strike(q *player, dir float64, spec *weaponSpec) {
 	w.sound("hit-"+spec.Kind, q.X, q.Z)
 	q.HP -= spec.Damage
 	if q.HP <= 0 {
-		q.HP, q.DownUntil, q.Lock = 0, w.Tick+respawnSeconds/dt, respawnSeconds
-		w.dropAtFeet(q)
-		q.saveDirty = true
+		w.beginRespawn(q)
 	}
+}
+
+func (w *world) beginRespawn(p *player) {
+	w.dropAtFeet(p)
+	if b := w.mount(p.ID); b != nil {
+		b.release()
+	}
+	if w.Rail.Riders[p.ID] != nil {
+		w.Rail.release(p.ID)
+	} else if c := w.car(p.ID); c != nil {
+		c.vacate(c.seat(p.ID))
+	}
+	w.physics.remove(p)
+	p.HP, p.DownUntil, p.Lock = 0, w.Tick+respawnSeconds/dt, respawnSeconds
+	p.vx, p.vz, p.Walk = 0, 0, 0
+	p.keys, p.stick, p.aim = 0, nil, nil
+	p.motion = unitMotion{}
+	p.resetPosture()
+	w.spawnPlayer(p)
+	p.saveDirty = true
 }
 
 // Segment vs. oriented box, in the box's local coordinates.

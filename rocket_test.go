@@ -27,7 +27,11 @@ func TestRocketBodyLifecycle(t *testing.T) {
 		t.Fatal("missing physical travel")
 	}
 	advanceCombat(w, 20)
-	if len(w.Shots) != 0 || w.physics.space.GetBodyCount() != before || b.HP == maxHP {
+	wantBodies := before
+	if b.HP == 0 {
+		wantBodies-- // The downed target now leaves the combat scene immediately.
+	}
+	if len(w.Shots) != 0 || w.physics.space.GetBodyCount() != wantBodies || b.HP == maxHP {
 		t.Fatalf("impact: shots=%d bodies=%d hp=%d", len(w.Shots), w.physics.space.GetBodyCount(), b.HP)
 	}
 	fires, bursts := 0, 0

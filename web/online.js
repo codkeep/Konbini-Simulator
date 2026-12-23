@@ -16,6 +16,7 @@ const netGame=(()=>{
   const $=id=>document.getElementById(id);
   const lobby=playerLobby(lobbyRequest,()=>resetLobby(''));
   const chat=$('chat'),line=$('line'),notice=$('notice'),tags=$('names');
+  const respawn=$('respawn-status'),changelog=$('game-changelog');
   const reconnect=$('reconnecting'),retryStatus=$('reconnect-status'),upgradeKey='tsukimi-online:upgrade';
   const chatHistory=document.createElement('section');
   chatHistory.id='chat-history';chatHistory.hidden=true;chatHistory.setAttribute('aria-live','polite');chatHistory.setAttribute('aria-label','最近聊天记录');
@@ -25,7 +26,7 @@ const netGame=(()=>{
   let chatHistorySeq=0,chatHistoryTimer=0;
   let pendingReload=null,playerPoseTime=null;
   let account='',resumeKey='',serverVersion='',retry=null;
-  const live=()=>!!world,blocked=()=>!!retry||!world||!chat.hidden||settingsHud.opened||business.open;
+  const live=()=>!!world,blocked=()=>!!retry||!world||!chat.hidden||settingsHud.opened||business.open||changelog.open;
   function toast(text){
     clearTimeout(tip);notice.hidden=false;notice.textContent=text;tip=setTimeout(()=>notice.hidden=true,2050);
   }
@@ -133,7 +134,7 @@ const netGame=(()=>{
     }
     for(const q of world.Zombies||[])if(q.HP>0)intersect(q.X,0,q.Z,q.Kind==='brute'?1.95:1.65,q.Kind==='brute'?.48:.32);
     for(const {state:s,mine,rig} of actors.values()){
-      if(mine||s.downUntil||s.vehicle?.spec?.rotor)continue;
+      if(mine||s.downUntil)continue;
       if(s.riding){
         const {x,y,z}=rig.traveler.position;
         intersect(x,y,z,1.65,.30);
@@ -204,7 +205,7 @@ const netGame=(()=>{
   addEventListener('keydown',e=>{
     if(!world||retry||business.open||e.isComposing||composing||e.keyCode===229)return;
     if(e.key==='Escape'&&!chat.hidden){e.preventDefault();closeChat();return;}
-    if(e.key!=='Enter'||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('#game-help, #game-help-reopen, #touch-hud, #pc-hud'))return;
+    if(e.key!=='Enter'||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('#game-help, #game-help-reopen, #touch-hud, #pc-hud, #game-changelog'))return;
     e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
     if(!chat.hidden){submit();return;}
     openChat();
@@ -271,7 +272,7 @@ const netGame=(()=>{
     w.Weapons??=world?.Weapons;
     const first=!world,elapsed=first?0:(w.Tick-world.Tick)*.01,now=performance.now();
     if(!first&&!document.hidden)intervalMs=intervalMs===null?now-receipt:intervalMs*.85+(now-receipt)*.15;
-    world=w;receipt=now;dirty=true;showChatHistory(w.ChatHistory,!chat.hidden);syncPersonalFleet(w,me);
+    world=w;receipt=now;dirty=true;showChatHistory(w.ChatHistory,!chat.hidden);syncPersonalFleet(w);
     business.tick(w,me);
     if(first){
       if(retry){finishRetry();clearCommands();toast('已重新连接')}
@@ -292,12 +293,13 @@ const netGame=(()=>{
       const car=rail?coastLine.cars[rail.Car]:motorPool.all.find(m=>m.seats.includes(q.ID));
       const seat=rail?rail.Seat||-1:car?car.seats.indexOf(q.ID):-1,vehicle=car||bikes.find(m=>m.owner===q.ID);
       const riding=!!vehicle,a=actors.get(q.ID)||add(q,riding),s=a.state,b=a.b;
-      const teleported=a.q&&Math.hypot(q.X-a.q.X,q.Z-a.q.Z)>65;
+      const died=!!q.DownUntil&&!s.downUntil;
+      const teleported=died||a.q&&Math.hypot(q.X-a.q.X,q.Z-a.q.Z)>65;
       const changedRide=s.riding!==riding||s.vehicle&&vehicle&&s.vehicle!==vehicle&&!(s.rail&&rail);
       const transition=changedRide||max(0,s.deck)!==max(0,q.Deck||0)||!!s.downUntil!==!!q.DownUntil;
       if(teleported){
         s.x=q.X;s.z=q.Z;s.angle=q.Angle;s.ground=floorAt(s.x,s.z,q.Deck);b.blend=0;
-        if(a.mine){touchHUD.release();goal.a=pose.a=q.Angle+PI;goal.e=pose.e=.21;}
+        if(a.mine){clearCommands();goal.a=pose.a=q.Angle+PI;goal.e=pose.e=.21;}
       }else if(a.q&&!transition){
         // Server stride records distance at the original walking step length.
         const meters=max(0,q.Stride-a.q.Stride)*walkStep/PI;
@@ -325,9 +327,10 @@ const netGame=(()=>{
         if(seconds)a.tag.dataset.revive=`${seconds} 秒后复活`;
         else delete a.tag.dataset.revive;
       }
+      if(a.mine)updateRespawn(seconds);
       if(s.guardUntil!==(q.GuardUntil||0))a.tag.classList.toggle('guarded',!!q.GuardUntil);
       if(changedRide){
-        if(a.mine)touchHUD.release();
+        if(a.mine&&!teleported)touchHUD.release();
         b.step.set(s.x,s.ground,s.z);b.startYaw=s.angle;b.follow=true;s.riding=riding;
         s.x=q.X;s.z=q.Z;s.angle=q.Angle;s.ground=floorAt(s.x,s.z,q.Deck);a.steps=a.water=0;
       }
@@ -378,7 +381,9 @@ const netGame=(()=>{
     if(!keepConnection){const old=socket;socket=null;old?.close()}
     for(const [id,a]of actors)remove(id,a);
     killBoard([]);
-    me=0;world=null;business.reset();syncPersonalFleet(null,0);playerPoseTime=null;updateHorde(null);wounds.clear();gameHelp.leave();settingsHud.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;clearChatHistory();
+    me=0;world=null;business.reset();syncPersonalFleet(null);playerPoseTime=null;updateHorde(null);wounds.clear();gameHelp.leave();settingsHud.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=respawn.hidden=true;
+    if(changelog.open)changelog.close();
+    clearChatHistory();
     lobby.reset(msg,!!pendingReload);composing=false;
     Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,weapon:'',attack:0,hit:0,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
     p.downUntil=p.guardUntil=p.crouch=p.jumpY=p.landing=p.run=0;syncWeapons();drawProjectiles();
@@ -516,7 +521,7 @@ const netGame=(()=>{
         authenticated=true;restoredAccount=null;
         if(retry){
           for(const [id,a] of actors)remove(id,a);
-          world=null;playerPoseTime=null;wounds.clear();updateHorde(null);syncPersonalFleet(null,0);
+          world=null;playerPoseTime=null;wounds.clear();updateHorde(null);syncPersonalFleet(null);updateRespawn(0);
           p.rail=p.vehicle=null;p.riding=false;
         }
         me=data.You;resumeKey=data.Resume;serverVersion=data.Version;gameLoading.sync();
@@ -542,7 +547,7 @@ const netGame=(()=>{
   const angle=(old,to,k)=>old+Math.atan2(sin(to-old),cos(to-old))*k;
   const fleet=[...bikes,...motorPool.all];
   const personal=new Map();
-  function syncPersonalFleet(w,id){
+  function syncPersonalFleet(w){
     const live=new Set();
     function collect(rows,models,base,offset){
       models.length=base;
@@ -552,7 +557,7 @@ const netGame=(()=>{
         let m=personal.get(key);
         if(!m){
           m=cloneVehicle(models[variant]);
-          Object.assign(m,m.home,{proprietor:q.Proprietor,reserved:q.Proprietor!==id,beamSlot:-1,x:q.X,z:q.Z,heading:q.Angle,ground:q.Ground||0,alt:q.Alt||0});
+          Object.assign(m,m.home,{proprietor:q.Proprietor,beamSlot:-1,x:q.X,z:q.Z,heading:q.Angle,ground:q.Ground||0,alt:q.Alt||0});
           personal.set(key,m);targets.push(m);fleet.push(m);
         }
         m.index=i+offset;models.push(m);
@@ -613,6 +618,11 @@ const netGame=(()=>{
   function drawShots(){
     if(world)drawProjectiles(world.Shots,shotDelta,world.Tick);
   }
+  function updateRespawn(seconds){
+    const text=seconds?`已返回便利店 · ${seconds} 秒后复活`:'';
+    if(respawn.textContent!==text)respawn.textContent=text;
+    respawn.hidden=!seconds;
+  }
   function step(t,dt,yaw){
     if(retry)return;
     if(!world){neighborhood.update(t,null,0);animatePlayer(p,t,dt);updateGunEffects(null,dt);foley.update(p,yaw,p.door);return;}
@@ -662,6 +672,7 @@ const netGame=(()=>{
         if(seconds)a.tag.dataset.revive=`${seconds} 秒后复活`;
         else delete a.tag.dataset.revive;
       }
+      if(a.mine)updateRespawn(seconds);
       b.blend=clamp(b.blend+(s.riding?1:-1)*dt*3.45,0,1);
       if(b.blend>0&&b.vehicle){
         const m=b.vehicle;b.heading=m.heading;b.speed=m.speed;b.phase=m.phase;b.steer=m.steer;

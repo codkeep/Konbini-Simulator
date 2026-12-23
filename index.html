@@ -237,7 +237,7 @@ const gameLoading=(()=>{
 }
 @media(max-height:520px){#interaction:not([hidden]){min-height:54px;padding-block:4px;bottom:max(8px,env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:reduce){#interaction:not([hidden]),#interaction kbd{animation:none;transition:none}}
-#lobby,#names,#chat,#notice,#chat-history{font:14px/1.45 'Microsoft YaHei UI','PingFang SC',sans-serif;color:#fffbed;position:fixed;box-sizing:border-box}
+#lobby,#names,#chat,#notice,#chat-history,#respawn-status{font:14px/1.45 'Microsoft YaHei UI','PingFang SC',sans-serif;color:#fffbed;position:fixed;box-sizing:border-box}
 #lobby[hidden],#join [hidden],#chat[hidden],#chat-history[hidden],#names [hidden]{display:none}
 #lobby{inset:0;display:grid;place-items:safe center;z-index:5;background:#08162929;overflow:auto;touch-action:pan-y;padding:12px 0}
 #join,#chat{border-radius:8px;background:#102f41f2;border:1px solid #a2eadd8a;backdrop-filter:blur(13px);box-shadow:0 12px 34px #08133252,inset 0 0 0 2px #112e407a}
@@ -281,8 +281,6 @@ const gameLoading=(()=>{
 #issue.success{color:#93f5cb}
 #join #enter{width:100%;background:#ffcf66;color:#17334a;box-shadow:inset 0 1px #fff0ad,0 3px #b47637;font-size:16px}
 .login-actions{display:grid;gap:10px}
-.lobby-source{text-align:center;margin:12px 0 -8px}
-.lobby-source a{display:inline-flex;align-items:center;min-height:32px;color:#b9e7e3;touch-action:manipulation}
 #join[data-screen=account] .login-actions{grid-template-columns:1fr 1.35fr}
 #chat:not([hidden]){z-index:4;display:flex;width:min(460px,100vw - 24px);bottom:max(5.6vh,15px + env(safe-area-inset-bottom));align-items:center;padding:7px 8px 7px 16px;gap:12px;left:50%;transform:translateX(-50%);color:#97f5de}
 #chat input{border:0;background:transparent;color:#fffef1;height:42px}
@@ -294,6 +292,7 @@ const gameLoading=(()=>{
 .chat-history-row time{color:#b9d5d7;font:11px/1.2 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
 .chat-history-row b{color:#ffda82;font-size:12px;white-space:nowrap}
 .chat-history-row span{min-width:0;color:#fffbed;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+#respawn-status{z-index:6;top:42%;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;padding:9px 15px;border:1px solid #ffc89785;border-radius:7px;background:#221d32ed;color:#ffe1ac;pointer-events:none;font-variant-numeric:tabular-nums}
 #notice{pointer-events:none;z-index:4;top:9%;left:50%;transform:translateX(-50%);background:#12304cea;padding:7px 14px;border-radius:6px;text-align:center;width:max-content;max-width:90vw}
 #reconnecting{margin:auto;width:min(270px,100vw - 54px);padding:18px 12px 12px;border:1px solid #83e4d7;border-radius:8px;background:#102f41f7;color:#fffbed;font:15px/1.5 'Microsoft YaHei UI','PingFang SC',sans-serif;text-align:center}
 #reconnecting::backdrop{background:#061b3338}
@@ -398,7 +397,6 @@ body:not(.touch) #touch-settings-key{display:none}
 .settings-volume{display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px 12px;color:#effffb}
 .settings-volume output{color:#ffdc92;font:700 12px/1 Consolas,monospace}
 .settings-volume input{grid-column:1 / -1;width:100%;accent-color:#5ce6d4;cursor:pointer}
-.settings-source{color:#b9e7e3;margin-right:auto;display:inline-flex;align-items:center;min-height:38px;touch-action:manipulation}
 #settings-panel footer{padding:0 16px 15px}
 #settings-reset{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:34px;color:#bfe9e5;background:#12354a;border:1px solid #b5efe544;border-radius:5px;font:600 12px/1 'Microsoft YaHei UI','PingFang SC',sans-serif;cursor:pointer}
 #settings-reset svg{width:15px;height:15px}
@@ -427,7 +425,25 @@ body:not(.touch) #touch-settings-key{display:none}
 .game-help-maker,.game-help-meta{display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px;color:#f4fffe}
 .game-help-maker svg{color:#91ffef;width:16px;height:16px;fill:#91ffef36}
 .game-help-maker b{font:700 14px/20px Arial,sans-serif}
-.game-help-build{margin-left:auto;padding:1px 6px;border:1px solid #ffdb8d75;border-radius:4px;color:#ffdc92;background:#ffcb6314;font:600 11px/16px Consolas,monospace}
+#game-help .game-help-build,#touch-info .game-help-build{position:static;margin-left:auto;padding:2px 7px;border:1px solid #ffdb8d75;border-radius:4px;color:#ffdc92;background:#ffcb6314;font:600 11px/16px Consolas,monospace;cursor:pointer;touch-action:manipulation}
+#touch-info .game-help-build{min-height:32px}
+#game-help .game-help-build:is(:hover,:focus-visible),#touch-info .game-help-build:is(:hover,:focus-visible){outline:2px solid #ffdc92;outline-offset:2px;background:#58452c}
+#game-changelog{position:fixed;inset:0;margin:auto;width:min(510px,calc(100vw - 32px));max-height:82dvh;box-sizing:border-box;overflow:hidden;color:#effff9;background:#10273b;border:1px solid #b5efe577;border-radius:10px;box-shadow:0 18px 50px #020817af;font:14px/1.5 'Microsoft YaHei UI','PingFang SC',sans-serif}
+#game-changelog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#game-changelog::backdrop{background:#030a1599}
+#game-changelog header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #b5efe533}
+#game-changelog h2,#game-changelog h3{color:#ffdc92;font-size:15px}
+#game-changelog-version{color:#b9d6dd;font-size:12px}
+#game-changelog button{display:grid;place-items:center;flex:none;width:34px;height:34px;border:1px solid #b5efe544;border-radius:5px;color:#dffff9;background:#12354a;cursor:pointer;touch-action:manipulation}
+.game-changelog-scroll{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:13px 16px}
+.game-changelog-scroll ul{padding-left:20px;margin-top:5px}
+#game-changelog-history{list-style:none;margin-top:11px}
+#game-changelog-history li{padding:9px 0;border-top:1px solid #b5efe52b}
+#game-changelog-history a{font-weight:700}
+#game-changelog a{color:#9cfbed;text-underline-offset:3px}
+#game-changelog footer{padding:9px 16px;border-top:1px solid #b5efe533}
+#game-changelog footer a{display:inline-flex;align-items:center;gap:4px;min-height:25px}
+#game-changelog footer svg{width:14px;height:14px}
 .game-help-meta{justify-content:space-between;font-variant-numeric:tabular-nums}
 .game-help-meta span:first-child{color:#c0d6df}
 a.game-help-meta{color:#9cfbed;text-decoration:none}
@@ -456,8 +472,8 @@ body.touch{
 #touch-hud #say-key{left:var(--left);width:46px;justify-content:center;color:#ffdf8b}
 #say-key svg{width:23px;height:23px}
 #view-tools{right:var(--right);z-index:1;box-sizing:border-box;max-width:calc(100vw - var(--left) - var(--right) - 54px)}
-#view-tools button,#touch-info{min-width:0;flex:1 1 46px;width:46px;height:44px}
-#view-tools button{position:relative;border-radius:50%}
+#view-tools > button,#touch-info{min-width:0;flex:1 1 46px;width:46px;height:44px}
+#view-tools > button{position:relative;border-radius:50%}
 #view-tools #overview-key{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px;line-height:12px;white-space:nowrap}
 #overview-key svg{width:18px;height:18px}
 #view-tools button+button:after,#touch-info summary:after{content:'';position:absolute;height:16px;width:1px;left:0;background:#b1e0e457}
@@ -741,7 +757,6 @@ THE SOFTWARE.
       <button type="button" id="save-nickname" hidden disabled><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>保存昵称</button>
       <button type="submit" id="enter" disabled><span>登录</span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
     </div>
-    <p class="lobby-source"><a href="/source" target="_blank" rel="noreferrer">对应源码 / Source Code</a></p>
   </form>
 </div>
 <form id="chat" hidden lang="zh-CN" autocomplete="off">
@@ -749,6 +764,26 @@ THE SOFTWARE.
   <button id="end-chat" type="button" title="关闭聊天" aria-label="关闭聊天"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
 </form>
 <div id="notice" role="status" lang="zh-CN" hidden></div>
+<div id="respawn-status" role="status" lang="zh-CN" hidden></div>
+<dialog id="game-changelog" lang="zh-CN" aria-labelledby="game-changelog-title">
+  <header>
+    <div><h2 id="game-changelog-title">版本更新记录</h2><p id="game-changelog-version"></p></div>
+    <button type="button" aria-label="关闭版本更新记录" autofocus><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+  </header>
+  <div class="game-changelog-scroll" tabindex="0">
+    <section aria-labelledby="game-changelog-current">
+      <h3 id="game-changelog-current">本次更新</h3>
+      <ul>
+        <li>飞行器乘员可以受伤。驾驶员阵亡后，飞行器会失去操控并下落。</li>
+        <li>阵亡后返回便利店出生点，10 秒后复活。</li>
+        <li>已出库的私人载具开放给其他玩家乘坐和驾驶。</li>
+        <li>点击版本号可查看更新记录。通过 GitHub 获取游戏源码。</li>
+      </ul>
+    </section>
+    <ol id="game-changelog-history" aria-label="已发布版本"></ol>
+  </div>
+  <footer><a href="https://github.com/codkeep/Konbini-Simulator/releases" target="_blank" rel="noreferrer">GitHub Releases <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a></footer>
+</dialog>
 <dialog id="reconnecting" aria-labelledby="reconnect-status" lang="zh-CN">
   <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/></svg><strong id="reconnect-status" role="status">连接中断，正在重连…</strong>
   <button type="button"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg>返回登录</button>
@@ -769,7 +804,7 @@ THE SOFTWARE.
     <details id="touch-info">
       <summary aria-label="游戏信息" title="游戏信息"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary>
       <div class="game-help-credit">
-        <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><span class="game-help-build">版本 dev</span></div>
+        <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><button type="button" class="game-help-build" data-game-changelog aria-haspopup="dialog" title="查看历史版本更新">版本 dev</button></div>
         <a class="game-help-meta" href="https://github.com/codkeep/Konbini-Simulator" target="_blank" rel="noreferrer"><span>GitHub 仓库</span><span>github.com/codkeep/<wbr>Konbini-Simulator <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span></a>
         <div class="game-help-meta"><span>制作方 QQ 群</span><span>289304672</span></div>
         <a class="game-help-meta" href="https://game.codkeep.com" target="_blank" rel="noreferrer"><span>游戏入口</span><span>game.codkeep.com <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span></a>
@@ -841,7 +876,7 @@ THE SOFTWARE.
       <label class="settings-volume"><span>总音量</span><output id="settings-volume-value">64%</output><input id="settings-volume" type="range" min="0" max="100" step="1"></label>
       <label class="settings-switch"><input id="settings-muted" type="checkbox"><span>静音</span></label>
     </div>
-    <footer><a class="settings-source" href="/source" target="_blank" rel="noreferrer">对应源码 / Source Code</a><button id="settings-reset" type="button"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>恢复默认</span></button></footer>
+    <footer><button id="settings-reset" type="button"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>恢复默认</span></button></footer>
   </section>
 </div>
 <aside id="game-help" hidden lang="zh-CN" aria-label="游戏说明">
@@ -861,7 +896,7 @@ THE SOFTWARE.
     <div class="game-help-line"><span class="game-help-key">鼠标</span><span>移动转向 · 滚轮缩放</span></div>
     <div class="game-help-line"><span class="game-help-key">Esc</span><span>释放鼠标 · 点击画面锁定</span></div>
     <footer class="game-help-credit" aria-label="制作方信息">
-      <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><span class="game-help-build">版本 dev</span></div>
+      <div class="game-help-maker"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><b>CodKeep</b><button type="button" class="game-help-build" data-game-changelog aria-haspopup="dialog" title="查看历史版本更新">版本 dev</button></div>
       <a class="game-help-meta" href="https://github.com/codkeep/Konbini-Simulator" target="_blank" rel="noreferrer"><span>GitHub 仓库</span><span>github.com/codkeep/<wbr>Konbini-Simulator <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span></a>
       <div class="game-help-meta"><span>制作方 QQ 群</span><span>289304672</span></div>
       <a class="game-help-meta" href="https://game.codkeep.com" target="_blank" rel="noreferrer"><span>游戏入口</span><span>game.codkeep.com <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span></a>
@@ -6470,7 +6505,7 @@ function proximity(){
   let winner=null,score=Infinity;
   const facingX=sin(p.angle),facingZ=cos(p.angle);
   for(const it of targets){
-    if(it.reserved||it.id==='taskNpc'&&(p.z< -2.5||p.basket))continue;
+    if(it.id==='taskNpc'&&(p.z< -2.5||p.basket))continue;
     if(it.id!=='door'&&!!it.inside!==p.inside)continue;
     if(it.id==='weapon'){
       if(!it.root.visible||it.deck!==(p.deck||0))continue;
@@ -9457,7 +9492,7 @@ function questDestination(id,titles,world,own,car,last){
     name=item?weaponSpecs.get(chosen.ID)?.name||'遗落的武器':'巡逻目标';
     height=item?1.04:2.19;range=item?.89:1.1;
   }else return null;
-  return {x,z,deck,key,action,name,kind,height,range};
+  return {x,z,deck,key,action,name,kind,height,range,proprietor:kind==='car'?car.Proprietor:undefined};
 }
 
 function questApproach(target,player,map){
@@ -9631,7 +9666,7 @@ function questNavigation(titles){
     fade+=(1-fade)*(1-Math.exp(-dt*9));
     const {x,z,height,deck}=approach,d=Math.hypot(x-p.x,z-p.z);
     const interact=nearby&&nearby.id===to.action&&!p.riding&&Math.hypot(nearby.x-x,nearby.z-z)<max(1.2,to.range+.1)&&
-      (to.kind!=='car'||nearby.proprietor&&!nearby.reserved);
+      (to.kind!=='car'||nearby.proprietor&&nearby.proprietor===to.proprietor);
     hint.toggleAttribute('data-quest',!!interact);
     if(to.key==='taskNpc')mark.set(npcX,2.43,npcZ);
     else mark.set(x,floorAt(x,z,deck)+height,z);
@@ -9958,6 +9993,7 @@ const netGame=(()=>{
   const $=id=>document.getElementById(id);
   const lobby=playerLobby(lobbyRequest,()=>resetLobby(''));
   const chat=$('chat'),line=$('line'),notice=$('notice'),tags=$('names');
+  const respawn=$('respawn-status'),changelog=$('game-changelog');
   const reconnect=$('reconnecting'),retryStatus=$('reconnect-status'),upgradeKey='tsukimi-online:upgrade';
   const chatHistory=document.createElement('section');
   chatHistory.id='chat-history';chatHistory.hidden=true;chatHistory.setAttribute('aria-live','polite');chatHistory.setAttribute('aria-label','最近聊天记录');
@@ -9967,7 +10003,7 @@ const netGame=(()=>{
   let chatHistorySeq=0,chatHistoryTimer=0;
   let pendingReload=null,playerPoseTime=null;
   let account='',resumeKey='',serverVersion='',retry=null;
-  const live=()=>!!world,blocked=()=>!!retry||!world||!chat.hidden||settingsHud.opened||business.open;
+  const live=()=>!!world,blocked=()=>!!retry||!world||!chat.hidden||settingsHud.opened||business.open||changelog.open;
   function toast(text){
     clearTimeout(tip);notice.hidden=false;notice.textContent=text;tip=setTimeout(()=>notice.hidden=true,2050);
   }
@@ -10075,7 +10111,7 @@ const netGame=(()=>{
     }
     for(const q of world.Zombies||[])if(q.HP>0)intersect(q.X,0,q.Z,q.Kind==='brute'?1.95:1.65,q.Kind==='brute'?.48:.32);
     for(const {state:s,mine,rig} of actors.values()){
-      if(mine||s.downUntil||s.vehicle?.spec?.rotor)continue;
+      if(mine||s.downUntil)continue;
       if(s.riding){
         const {x,y,z}=rig.traveler.position;
         intersect(x,y,z,1.65,.30);
@@ -10146,7 +10182,7 @@ const netGame=(()=>{
   addEventListener('keydown',e=>{
     if(!world||retry||business.open||e.isComposing||composing||e.keyCode===229)return;
     if(e.key==='Escape'&&!chat.hidden){e.preventDefault();closeChat();return;}
-    if(e.key!=='Enter'||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('#game-help, #game-help-reopen, #touch-hud, #pc-hud'))return;
+    if(e.key!=='Enter'||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('#game-help, #game-help-reopen, #touch-hud, #pc-hud, #game-changelog'))return;
     e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
     if(!chat.hidden){submit();return;}
     openChat();
@@ -10213,7 +10249,7 @@ const netGame=(()=>{
     w.Weapons??=world?.Weapons;
     const first=!world,elapsed=first?0:(w.Tick-world.Tick)*.01,now=performance.now();
     if(!first&&!document.hidden)intervalMs=intervalMs===null?now-receipt:intervalMs*.85+(now-receipt)*.15;
-    world=w;receipt=now;dirty=true;showChatHistory(w.ChatHistory,!chat.hidden);syncPersonalFleet(w,me);
+    world=w;receipt=now;dirty=true;showChatHistory(w.ChatHistory,!chat.hidden);syncPersonalFleet(w);
     business.tick(w,me);
     if(first){
       if(retry){finishRetry();clearCommands();toast('已重新连接')}
@@ -10234,12 +10270,13 @@ const netGame=(()=>{
       const car=rail?coastLine.cars[rail.Car]:motorPool.all.find(m=>m.seats.includes(q.ID));
       const seat=rail?rail.Seat||-1:car?car.seats.indexOf(q.ID):-1,vehicle=car||bikes.find(m=>m.owner===q.ID);
       const riding=!!vehicle,a=actors.get(q.ID)||add(q,riding),s=a.state,b=a.b;
-      const teleported=a.q&&Math.hypot(q.X-a.q.X,q.Z-a.q.Z)>65;
+      const died=!!q.DownUntil&&!s.downUntil;
+      const teleported=died||a.q&&Math.hypot(q.X-a.q.X,q.Z-a.q.Z)>65;
       const changedRide=s.riding!==riding||s.vehicle&&vehicle&&s.vehicle!==vehicle&&!(s.rail&&rail);
       const transition=changedRide||max(0,s.deck)!==max(0,q.Deck||0)||!!s.downUntil!==!!q.DownUntil;
       if(teleported){
         s.x=q.X;s.z=q.Z;s.angle=q.Angle;s.ground=floorAt(s.x,s.z,q.Deck);b.blend=0;
-        if(a.mine){touchHUD.release();goal.a=pose.a=q.Angle+PI;goal.e=pose.e=.21;}
+        if(a.mine){clearCommands();goal.a=pose.a=q.Angle+PI;goal.e=pose.e=.21;}
       }else if(a.q&&!transition){
         // Server stride records distance at the original walking step length.
         const meters=max(0,q.Stride-a.q.Stride)*walkStep/PI;
@@ -10267,9 +10304,10 @@ const netGame=(()=>{
         if(seconds)a.tag.dataset.revive=`${seconds} 秒后复活`;
         else delete a.tag.dataset.revive;
       }
+      if(a.mine)updateRespawn(seconds);
       if(s.guardUntil!==(q.GuardUntil||0))a.tag.classList.toggle('guarded',!!q.GuardUntil);
       if(changedRide){
-        if(a.mine)touchHUD.release();
+        if(a.mine&&!teleported)touchHUD.release();
         b.step.set(s.x,s.ground,s.z);b.startYaw=s.angle;b.follow=true;s.riding=riding;
         s.x=q.X;s.z=q.Z;s.angle=q.Angle;s.ground=floorAt(s.x,s.z,q.Deck);a.steps=a.water=0;
       }
@@ -10320,7 +10358,9 @@ const netGame=(()=>{
     if(!keepConnection){const old=socket;socket=null;old?.close()}
     for(const [id,a]of actors)remove(id,a);
     killBoard([]);
-    me=0;world=null;business.reset();syncPersonalFleet(null,0);playerPoseTime=null;updateHorde(null);wounds.clear();gameHelp.leave();settingsHud.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=true;clearChatHistory();
+    me=0;world=null;business.reset();syncPersonalFleet(null);playerPoseTime=null;updateHorde(null);wounds.clear();gameHelp.leave();settingsHud.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=respawn.hidden=true;
+    if(changelog.open)changelog.close();
+    clearChatHistory();
     lobby.reset(msg,!!pendingReload);composing=false;
     Object.assign(p,{x:entryX,z:4.18,angle:.35,walk:0,ground:0,floor:0,deck:0,inside:false,awning:false,reach:0,riding:false,weapon:'',attack:0,hit:0,can:false,basket:false,borrowed:false,speed:0,open:false,door:0,vend:0,ready:false,bell:0,till:0});
     p.downUntil=p.guardUntil=p.crouch=p.jumpY=p.landing=p.run=0;syncWeapons();drawProjectiles();
@@ -10458,7 +10498,7 @@ const netGame=(()=>{
         authenticated=true;restoredAccount=null;
         if(retry){
           for(const [id,a] of actors)remove(id,a);
-          world=null;playerPoseTime=null;wounds.clear();updateHorde(null);syncPersonalFleet(null,0);
+          world=null;playerPoseTime=null;wounds.clear();updateHorde(null);syncPersonalFleet(null);updateRespawn(0);
           p.rail=p.vehicle=null;p.riding=false;
         }
         me=data.You;resumeKey=data.Resume;serverVersion=data.Version;gameLoading.sync();
@@ -10484,7 +10524,7 @@ const netGame=(()=>{
   const angle=(old,to,k)=>old+Math.atan2(sin(to-old),cos(to-old))*k;
   const fleet=[...bikes,...motorPool.all];
   const personal=new Map();
-  function syncPersonalFleet(w,id){
+  function syncPersonalFleet(w){
     const live=new Set();
     function collect(rows,models,base,offset){
       models.length=base;
@@ -10494,7 +10534,7 @@ const netGame=(()=>{
         let m=personal.get(key);
         if(!m){
           m=cloneVehicle(models[variant]);
-          Object.assign(m,m.home,{proprietor:q.Proprietor,reserved:q.Proprietor!==id,beamSlot:-1,x:q.X,z:q.Z,heading:q.Angle,ground:q.Ground||0,alt:q.Alt||0});
+          Object.assign(m,m.home,{proprietor:q.Proprietor,beamSlot:-1,x:q.X,z:q.Z,heading:q.Angle,ground:q.Ground||0,alt:q.Alt||0});
           personal.set(key,m);targets.push(m);fleet.push(m);
         }
         m.index=i+offset;models.push(m);
@@ -10555,6 +10595,11 @@ const netGame=(()=>{
   function drawShots(){
     if(world)drawProjectiles(world.Shots,shotDelta,world.Tick);
   }
+  function updateRespawn(seconds){
+    const text=seconds?`已返回便利店 · ${seconds} 秒后复活`:'';
+    if(respawn.textContent!==text)respawn.textContent=text;
+    respawn.hidden=!seconds;
+  }
   function step(t,dt,yaw){
     if(retry)return;
     if(!world){neighborhood.update(t,null,0);animatePlayer(p,t,dt);updateGunEffects(null,dt);foley.update(p,yaw,p.door);return;}
@@ -10604,6 +10649,7 @@ const netGame=(()=>{
         if(seconds)a.tag.dataset.revive=`${seconds} 秒后复活`;
         else delete a.tag.dataset.revive;
       }
+      if(a.mine)updateRespawn(seconds);
       b.blend=clamp(b.blend+(s.riding?1:-1)*dt*3.45,0,1);
       if(b.blend>0&&b.vehicle){
         const m=b.vehicle;b.heading=m.heading;b.speed=m.speed;b.phase=m.phase;b.steer=m.steer;
@@ -11499,5 +11545,95 @@ const settingsHud=(()=>{
   normalize();apply();render();
   return {enter(){joined=true;render()},leave(){joined=false;open=false;render()},get opened(){return open}};
 })();
+
+// Published release numbers and summaries from the changes between their tags.
+const releaseHistory = [
+  [48, '在桌面与手机的游戏信息中加入 GitHub 仓库链接。'],
+  [47, '更新开源授权说明与项目首页，增加对应源码入口。'],
+  [46, '调整载具伤害规则，地面车、电车与自行车乘员可受伤。'],
+  [45, '更新项目首页的游戏实景截图。'],
+  [44, '移除场景中阻碍通行的隐形碰撞。'],
+  [43, '改善反射画面，增加手机端设置入口。'],
+  [42, '减少便利店附近的载具数量并改善渲染稳定性。'],
+  [41, '调整车行、展厅和机库内的第三人称镜头。'],
+  [40, '增加场所安全区，调整非满月时的丧尸追击。'],
+  [39, '抵达载具或完成委托时自动结束导航。'],
+  [38, '重建街区展厅，将载具交付区迁入开放机库。'],
+  [37, '扩建街区设施，改善设施出入口。'],
+  [36, '分离登录、注册和进入游戏流程。'],
+  [35, '支持记住登录信息并保存昵称。'],
+  [34, '加入持久化金币经济、商店和私人载具。'],
+  [33, '增加项目开发规则与任务记录。'],
+  [32, '修正发布部署脚本的 SCP 端口参数。'],
+  [31, '添加发布后的自动部署流程。'],
+  [30, '发布飞行器起飞修复。'],
+  [29, '修复飞行器起飞时与自身碰撞的问题。'],
+  [28, '修复启动与起飞问题，调整桌面聊天显示和反射。'],
+  [27, '增加桌面端设置面板。'],
+  [26, '增加实时击杀排行榜。'],
+  [25, '移除持续遮挡画面的聊天历史浮层。'],
+  [24, '修复载具高速移动时穿过碰撞体的问题。'],
+  [23, '调整丧尸数量与伪装机制。'],
+  [22, '改进手机端攻击操作。'],
+  [21, '允许车辆越过较低的台阶。'],
+  [20, '增加联机同步的昼夜循环和海岸加载画面。'],
+  [19, '改善通过较低台阶时的移动过渡。'],
+  [18, '改造海岸和通勤铁路，调整射击并恢复手机全景视角。'],
+  [17, '加入第一人称战斗、命中特效、丧尸空间音效和可乘坐的海岸铁路。'],
+  [16, '扩建城市，加入满月尸潮、枪械与多座载具。'],
+  [15, '改进奔跑步态，让音效与脚步落地同步。'],
+  [14, '加入蹲下、跳跃、鼠标视角、远程瞄准、手机全屏和倒地倒计时。'],
+  [13, '重做联机战斗，加入七种武器、地面掉落与血量显示。'],
+  [12, '断开连接后自动刷新。'],
+  [11, '加入玩家近战武器。'],
+  [10, '在出生点附近加入四辆载具。'],
+  [9, '支持屋顶停机和向上调整镜头。'],
+  [8, '加入桌面端游戏说明。'],
+  [7, '移除固定房间人数上限。'],
+  [6, '在手机端隐藏桌面的驾驶说明。'],
+  [5, '支持飞行器屋顶着陆和抬头查看。'],
+  [4, '在右下角显示驾驶按键。'],
+  [3, '修复载具刹车抓地力。'],
+  [1, '扩建雨夜街区，加入八项联机互动。'],
+  [0, '项目首个发布版本。'],
+];
+
+{
+  const dialog = document.getElementById('game-changelog');
+  const versionLabel = document.getElementById('game-changelog-version');
+  const historyList = document.getElementById('game-changelog-history');
+  const repository = 'https://github.com/codkeep/Konbini-Simulator';
+
+  function populateReleaseHistory() {
+    const entries = document.createDocumentFragment();
+    for (const [patch, summary] of releaseHistory) {
+      const version = `v1.0.${patch}`;
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      const description = document.createElement('p');
+      link.href = `${repository}/releases/tag/${version}`;
+      link.target = '_blank';
+      link.rel = 'noreferrer';
+      link.textContent = version;
+      description.textContent = summary;
+      item.append(link, description);
+      entries.append(item);
+    }
+    historyList.append(entries);
+  }
+
+  for (const button of document.querySelectorAll('[data-game-changelog]')) {
+    button.addEventListener('click', () => {
+      if (dialog.open) return;
+      if (!historyList.childElementCount) populateReleaseHistory();
+      versionLabel.textContent = `当前${button.textContent.trim()}`;
+      desktopLook.release();
+      dialog.showModal();
+      clearCommands();
+      dialog.querySelector('.game-changelog-scroll').scrollTop = 0;
+    });
+  }
+  dialog.querySelector('button').addEventListener('click', () => dialog.close());
+}
 
 </script></body></html>

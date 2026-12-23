@@ -181,7 +181,9 @@ func (w *world) economyCommand(p *player, m command) string {
 				return w.dispatch(p, item)
 			}
 			if m.Action == "put" && p.activeVehicle == item.ID {
-				w.recall(p)
+				if !w.recall(p) {
+					return "请等载具停稳且所有乘员离开后再收回"
+				}
 				return ""
 			}
 		}
