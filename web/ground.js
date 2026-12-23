@@ -176,12 +176,15 @@ const avenues=tex(3072,3072,(p,w,h)=>{
 const firstMotorBeam=6;
 const beamCount=firstMotorBeam+district.fleet.slice(1).filter(spec=>!spec.rotor).length;
 const cycleBeam={value:Array.from({length:beamCount},()=>new T.Vector4(0,0,0,0))};
-const streetMat=new T.ShaderMaterial({
+const streetSurface={
   uniforms:{cityMap:{value:avenues},map:{value:asphalt},grain:{value:noise},ref:{value:reflectRT.texture},texMat:mirrorProj,time:movie,cycleBeam,...daylightUniforms,flashLights},
   vertexShader:`varying vec3 wp;varying vec2 st;varying vec4 clipCoord;uniform mat4 texMat;
     void main(){st=uv;wp=position;clipCoord=texMat*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec3 wp;varying vec2 st;varying vec4 clipCoord;
     uniform sampler2D map,grain,ref,cityMap;uniform float time;uniform vec4 cycleBeam[${beamCount}];
+    #ifdef ROAD_PAINT
+    uniform vec3 roadPaintColor;
+    #endif
     ${daylightShader}
     ${flashShader}
     vec3 tex(vec2 p){return texture2D(grain,p).rgb-.5;}
@@ -194,7 +197,11 @@ const streetMat=new T.ShaderMaterial({
      float pool=smoothstep(.545,.575,wet);
      vec2 wave=(fine.xy+hi.xz*.41+tex(p*vec2(.007,.021)-time*.0003).yz*.63);
      wave*=vec2(.0065,.019)*mix(1.25,.53,pool);
+     #ifdef ROAD_PAINT
+     vec3 base=roadPaintColor;
+     #else
      vec3 base=max(abs(p.x),abs(p.y))<14.?texture2D(map,vec2(.5)+p*vec2(1.,-1.)/28.+wave*.008).rgb:texture2D(cityMap,st+wave*.002).rgb;
+     #endif
      vec3 refl=texture2D(ref,q+wave,mix(2.0,.22,pool)).rgb;
      float fres=pow(1.-normalize(cameraPosition-wp).y,2.);
      float lum=dot(refl,vec3(.24,.64,.12));
@@ -232,7 +239,8 @@ const streetMat=new T.ShaderMaterial({
      c=skyWash(c,wp);
      gl_FragColor=vec4(c+flashAt(wp,vec3(0.,1.,0.)),1.);
     }`
-});
+};
+const streetMat=new T.ShaderMaterial(streetSurface);
 parts(foundation,()=>{
   const shore=new T.Shape(district.coast.map(([x,z])=>new T.Vector2(x,-z)));
   const land=new T.ShapeGeometry(shore),{position,uv}=land.attributes;
