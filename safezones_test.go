@@ -2,6 +2,7 @@ package main
 
 import (
 	"math"
+	"reflect"
 	"testing"
 )
 
@@ -287,5 +288,40 @@ func TestSafeZoneRocketSplashCanStillHitZombies(t *testing.T) {
 	hits = w.explodeShot(shot, nil)
 	if len(hits) != 2 || hits[0].to != b || hits[1].zombie != z {
 		t.Fatalf("outside shot should hit only the unprotected player and zombie: %v", hits)
+	}
+}
+
+func TestSafeZonePerimeterRemovesInteriorSeams(t *testing.T) {
+	zones := []box{{x: 0, z: 0, w: 4, d: 2}, {x: 2, z: 0, w: 4, d: 2}, {x: 1, z: 0, w: 1, d: 1}}
+	edges := safeZonePerimeter(zones)
+	want := [][4]float64{{-2, -1, 4, -1}, {-2, 1, 4, 1}, {-2, -1, -2, 1}, {4, -1, 4, 1}}
+	if !reflect.DeepEqual(edges, want) {
+		t.Fatalf("outline has internal seams or missing edges: %v", edges)
+	}
+}
+
+func TestSafeZonePerimeterMatchesCombatBounds(t *testing.T) {
+	if len(safeZoneEdges) == 0 {
+		t.Fatal("missing map outline")
+	}
+	inZone := func(x, z float64) bool {
+		q := point{x, z}
+		return crossesZombieSafeZone(q, q, 0)
+	}
+	// Each visible segment must separate an actual protected and unprotected cell.
+	for _, e := range safeZoneEdges {
+		dx, dz := e[2]-e[0], e[3]-e[1]
+		length := math.Hypot(dx, dz)
+		if length <= 0 || (dx != 0 && dz != 0) {
+			t.Fatalf("invalid edge: %v", e)
+		}
+		nx, nz := dz/length*1e-7, -dx/length*1e-7
+		for sample := 0; sample < 20; sample++ {
+			fraction := (float64(sample) + .5) / 20
+			x, z := e[0]+fraction*dx, e[1]+fraction*dz
+			if inZone(x+nx, z+nz) == inZone(x-nx, z-nz) {
+				t.Fatalf("edge %v misses the protected boundary at %v,%v", e, x, z)
+			}
+		}
 	}
 }

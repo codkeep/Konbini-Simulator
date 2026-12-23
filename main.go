@@ -139,6 +139,7 @@ func (g *guest) profile(open string, joining bool) {
 		msg["Resume"] = g.resumeKey
 		msg["Version"] = version
 		msg["Catalog"] = catalog()
+		msg["SafeZoneEdges"] = safeZoneEdges
 	}
 	data, _ := json.Marshal(msg)
 	g.send(data)

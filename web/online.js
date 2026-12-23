@@ -289,7 +289,7 @@ const netGame=(()=>{
     w.Weapons??=world?.Weapons;
     const first=!world,elapsed=first?0:(w.Tick-world.Tick)*.01,now=performance.now();
     if(!first&&!document.hidden)intervalMs=intervalMs===null?now-receipt:intervalMs*.85+(now-receipt)*.15;
-    world=w;receipt=now;dirty=true;updateChatHistory(w.ChatHistory,first);syncPersonalFleet(w);
+    world=w;receipt=now;dirty=true;safeZoneBorder.active(!w.FullMoon);updateChatHistory(w.ChatHistory,first);syncPersonalFleet(w);
     business.tick(w,me);
     if(first){
       if(retry){finishRetry();clearCommands();toast('已重新连接')}
@@ -398,7 +398,7 @@ const netGame=(()=>{
     if(!keepConnection){const old=socket;socket=null;old?.close()}
     for(const [id,a]of actors)remove(id,a);
     killBoard([]);
-    me=0;world=null;business.reset();syncPersonalFleet(null);playerPoseTime=null;updateHorde(null);wounds.clear();gameHelp.leave();settingsHud.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=respawn.hidden=true;
+    me=0;world=null;safeZoneBorder.active(false);business.reset();syncPersonalFleet(null);playerPoseTime=null;updateHorde(null);wounds.clear();gameHelp.leave();settingsHud.leave();touchHUD.setSprintLocked(false);clearCommands();chat.hidden=true;notice.hidden=respawn.hidden=true;
     if(changelog.open)changelog.close();
     clearChatHistory();
     lobby.reset(msg,!!pendingReload);composing=false;
@@ -443,7 +443,7 @@ const netGame=(()=>{
     clearTimeout(timeout);const old=socket;socket=null;old?.close();
     if(!retry){
       retry={attempt:0,timer:0};
-      gameLoading.cancel();resetLink();desktopLook.release();clearCommands();business.reset();
+      gameLoading.cancel();resetLink();desktopLook.release();clearCommands();business.reset();safeZoneBorder.active(false);dirty=true;
       chat.hidden=true;composing=false;clearChatHistory();notice.hidden=true;
       reconnect.showModal();
     }
@@ -541,7 +541,7 @@ const netGame=(()=>{
           world=null;playerPoseTime=null;wounds.clear();updateHorde(null);syncPersonalFleet(null);updateRespawn(0);
           p.rail=p.vehicle=null;p.riding=false;
         }
-        me=data.You;resumeKey=data.Resume;serverVersion=data.Version;gameLoading.sync();
+        me=data.You;resumeKey=data.Resume;serverVersion=data.Version;safeZoneBorder.receive(data.SafeZoneEdges);gameLoading.sync();
       }
       if(data.Inventory)business.receive(data);
       if(data.Players)receive(data);

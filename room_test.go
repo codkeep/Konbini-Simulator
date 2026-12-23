@@ -259,10 +259,11 @@ func TestGameEndpoint(t *testing.T) {
 			t.Fatal(err)
 		}
 		var msg struct {
-			You   int
-			Error string
+			You           int
+			Error         string
+			SafeZoneEdges [][4]float64
 		}
-		if err := c.ReadJSON(&msg); err != nil || msg.You == 0 {
+		if err := c.ReadJSON(&msg); err != nil || msg.You == 0 || len(msg.SafeZoneEdges) != len(safeZoneEdges) {
 			t.Fatalf("join: %v %s", err, msg.Error)
 		}
 		t.Log("joined", msg.You)

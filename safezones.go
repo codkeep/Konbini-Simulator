@@ -1,9 +1,13 @@
 package main
 
-import "math"
+import (
+	"math"
+	"sort"
+)
 
 // Shared bounds for ordinary zombie exclusion and player combat protection.
 var zombieSafeZones []box
+var safeZoneEdges [][4]float64
 
 func initZombieSafeZones() {
 	add := func(x, z, width, depth, margin float64) {
@@ -43,6 +47,72 @@ func initZombieSafeZones() {
 	for _, p := range transferPosts {
 		add(p.x, p.z, 0, 0, 2.25)
 	}
+	safeZoneEdges = safeZonePerimeter(zombieSafeZones)
+}
+
+// Trace the union of the axis-aligned refuges once, using the same bounds
+// as combat. Adjacent covered cells have no visible border between them.
+func safeZonePerimeter(zones []box) [][4]float64 {
+	var xs, zs []float64
+	for _, zone := range zones {
+		xs = append(xs, zone.x-zone.w/2, zone.x+zone.w/2)
+		zs = append(zs, zone.z-zone.d/2, zone.z+zone.d/2)
+	}
+	unique := func(values []float64) []float64 {
+		sort.Float64s(values)
+		out := values[:0]
+		for _, value := range values {
+			if len(out) == 0 || value != out[len(out)-1] {
+				out = append(out, value)
+			}
+		}
+		return out
+	}
+	xs, zs = unique(xs), unique(zs)
+	if len(xs) < 2 || len(zs) < 2 {
+		return nil
+	}
+	width, depth := len(xs)-1, len(zs)-1
+	covered := make([]bool, width*depth)
+	for _, zone := range zones {
+		x0, x1 := sort.SearchFloat64s(xs, zone.x-zone.w/2), sort.SearchFloat64s(xs, zone.x+zone.w/2)
+		z0, z1 := sort.SearchFloat64s(zs, zone.z-zone.d/2), sort.SearchFloat64s(zs, zone.z+zone.d/2)
+		for z := z0; z < z1; z++ {
+			for x := x0; x < x1; x++ {
+				covered[z*width+x] = true
+			}
+		}
+	}
+	inside := func(x, z int) bool {
+		return x >= 0 && x < width && z >= 0 && z < depth && covered[z*width+x]
+	}
+	var edges [][4]float64
+	// Merge consecutive exposed cell edges along each grid line.
+	for z := 0; z <= depth; z++ {
+		start := -1
+		for x := 0; x <= width; x++ {
+			exposed := x < width && inside(x, z-1) != inside(x, z)
+			if exposed && start == -1 {
+				start = x
+			} else if !exposed && start != -1 {
+				edges = append(edges, [4]float64{xs[start], zs[z], xs[x], zs[z]})
+				start = -1
+			}
+		}
+	}
+	for x := 0; x <= width; x++ {
+		start := -1
+		for z := 0; z <= depth; z++ {
+			exposed := z < depth && inside(x-1, z) != inside(x, z)
+			if exposed && start == -1 {
+				start = z
+			} else if !exposed && start != -1 {
+				edges = append(edges, [4]float64{xs[x], zs[start], xs[x], zs[z]})
+				start = -1
+			}
+		}
+	}
+	return edges
 }
 
 // Sweep the whole body. A stationary segment uses the same bounds for

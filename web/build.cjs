@@ -13,7 +13,7 @@ const imports = {
   'three': pack(text(three+'build/three.module.min.js').replaceAll('./three.core.min.js','three/core'))
 };
 const online=true;
-const modules=['scene','print','ground','shop','street',...(online?['fleet']:[]),'garden','weather','actor','sound','play','ride','prompt',...(online?['infected','zombies','player-motion','online','touch']:[]),'viewer'];
+const modules=['scene','print','ground','shop','street',...(online?['fleet']:[]),'garden','weather','actor','sound','play','ride','prompt',...(online?['infected','zombies','player-motion','safezone-effects','online','touch']:[]),'viewer'];
 modules.splice(modules.indexOf('weather'),0,'district','armory','weapons','ordnance','city','road-coach','motors','site-view','architecture','akabane','seabreeze','hangar');
 modules.splice(modules.indexOf('online'),0,'suburbs','coast','breeze','commuter','railway','perf','scoreboard','nav-route','nav-effects','navigation','economy','lobby');
 modules.push('settings','changelog');
