@@ -1,22 +1,50 @@
-// A thin luminous ribbon follows the authoritative ground-level boundary.
+// A ground decal centered on the server's safe-zone perimeter.
 function safeZoneGeometry(edges, heightAt) {
   const positions=[], coords=[], indices=[];
-  const halfWidth=.27, lip=.28;
+  const halfWidth=.46, rows=6, stride=rows+1;
+  const joints=new Map(), segments=[];
   for(const [x0,z0,x1,z1] of edges){
     const length=Math.hypot(x1-x0,z1-z0);
     if(length<1e-6)continue;
-    const nx=(z1-z0)/length, nz=(x0-x1)/length;
-    const steps=Math.ceil(length/.4), start=positions.length/3;
+    const dx=(x1-x0)/length, dz=(z1-z0)/length;
+    const start={dx,dz,length}, end={dx:-dx,dz:-dz,length};
+    segments.push({x0,z0,dx,dz,length,start,end});
+    for(const [x,z,tip] of [[x0,z0,start],[x1,z1,end]]){
+      const key=`${x},${z}`;
+      if(!joints.has(key))joints.set(key,[]);
+      joints.get(key).push(tip);
+    }
+  }
+  // Miter ordinary right-angle bends so the two painted outlines meet.
+  // Taper very short corners to keep the two miter cuts from crossing.
+  for(const tips of joints.values()){
+    if(tips.length!==2)continue;
+    const [a,b]=tips;
+    if(Math.abs(a.dx*b.dx+a.dz*b.dz)>.001)continue;
+    a.neighbor=b;
+    b.neighbor=a;
+  }
+  for(const {x0,z0,dx,dz,length,start,end} of segments){
+    const nx=dz, nz=-dx;
+    const cornerWidth=tip=>tip.neighbor?Math.min(halfWidth,tip.length*.4,tip.neighbor.length*.4):halfWidth;
+    const width0=cornerWidth(start), width1=cornerWidth(end);
+    const shift0=start.neighbor?(start.neighbor.dx*nx+start.neighbor.dz*nz)*width0:0;
+    const shift1=end.neighbor?-(end.neighbor.dx*nx+end.neighbor.dz*nz)*width1:0;
+    const steps=Math.ceil(length/.24), first=positions.length/3;
     for(let i=0;i<=steps;i++){
-      const t=i/steps,x=x0+(x1-x0)*t,z=z0+(z1-z0)*t;
-      // Keep the luminous strip above curbs and shallow steps.
-      const height=Math.max(heightAt(x,z),heightAt(x+nx*halfWidth,z+nz*halfWidth),heightAt(x-nx*halfWidth,z-nz*halfWidth))+.025;
-      positions.push(x-nx*halfWidth,height,z-nz*halfWidth,x,height,z,x+nx*halfWidth,height,z+nz*halfWidth,
-        x,height,z,x,height+lip,z);
-      coords.push(length*t,-1,length*t,0,length*t,1,length*t,2,length*t,3);
-      if(i<steps){
-        const a=start+i*5,b=a+5;
-        for(const j of [0,1,3])indices.push(a+j,b+j,a+j+1,b+j,b+j+1,a+j+1);
+      const t=i/steps, along=length*t;
+      const width=Math.min(halfWidth,width0+along*.6,width1+(length-along)*.6);
+      for(let j=0;j<=rows;j++){
+        const across=j/rows*2-1;
+        const s=along+across*(shift0+(shift1-shift0)*t);
+        const x=x0+dx*s+nx*across*width, z=z0+dz*s+nz*across*width;
+        positions.push(x,heightAt(x,z)+.008,z);
+        coords.push(along,across);
+      }
+      if(i===steps)continue;
+      for(let j=0;j<rows;j++){
+        const a=first+i*stride+j, b=a+stride;
+        indices.push(a,b,a+1,b,b+1,a+1);
       }
     }
   }
@@ -24,32 +52,37 @@ function safeZoneGeometry(edges, heightAt) {
 }
 
 const safeZoneBorder=(()=>{
-  const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const material=new T.ShaderMaterial({
-    uniforms:{clock:movie,sunPower,reduced:{value:Number(motion.matches)}},
-    transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide,
-    vertexShader:`varying vec2 edge;
-      void main(){edge=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`uniform float clock,sunPower,reduced;
-      varying vec2 edge;
+    uniforms:{...daylightUniforms,grain:{value:noise}},
+    transparent:true,depthWrite:false,depthTest:true,
+    polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
+    vertexShader:`varying vec2 edge;varying vec3 wp;
       void main(){
-        float t=clock*(1.-reduced);
-        float breath=.86+.14*sin(t*1.8);
-        float shimmer=pow(.5+.5*cos(edge.x*1.4-t*2.2),6.);
+        edge=uv;wp=position;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`${daylightShader}
+      uniform sampler2D grain;
+      varying vec2 edge;varying vec3 wp;
+      void main(){
+        vec3 grit=texture2D(grain,wp.xz*.23).rgb;
         float d=abs(edge.y);
-        float core=1.-smoothstep(.06,.23,d);
-        float halo=pow(1.-smoothstep(0.,1.,d),2.);
-        float opacity=(.47*core+.19*halo+.09*core*shimmer)*breath;
-        // A low fading lip keeps the line readable from a shallow angle.
-        if(edge.y>=2.){
-          float rise=edge.y-2.;
-          opacity=(.14+.06*shimmer)*pow(1.-rise,2.)*breath;
-        }
-        vec3 color=mix(vec3(.12,.67,.51),vec3(.56,1.,.84),mix(.45,.75,core)+.12*shimmer);
-        gl_FragColor=vec4(color,opacity*mix(.95,1.12,sunPower));
+        float aa=max(.012,.5*fwidth(edge.y));
+        float phase=edge.x/.86+abs(edge.y)*.70;
+        float stripeWidth=fwidth(phase);
+        float stripe=1.-smoothstep(.19,.19+clamp(stripeWidth*.55,.012,.22),abs(fract(phase)-.5));
+        stripe=mix(stripe,.40,smoothstep(.24,.75,stripeWidth));
+        float field=1.-smoothstep(.54-aa,.54+aa,d);
+        float trim=max(0.,smoothstep(.65-aa,.65+aa,d)-smoothstep(.85-aa,.85+aa,d));
+        float edgeFade=1.-smoothstep(.92-aa,.99,d+(grit.r-.5)*.065);
+        float chips=smoothstep(.77,.96,grit.b);
+        vec3 teal=mix(vec3(.048,.36,.32),vec3(.36,.77,.60),stripe);
+        vec3 paint=mix(vec3(.035,.19,.18),teal,field);
+        paint=mix(paint,vec3(.84,.86,.71),trim);
+        paint*=mix(.64,1.,sunPower)*mix(.80,1.06,grit.g);
+        gl_FragColor=vec4(skyWash(paint,wp),edgeFade*(.95-.49*chips));
       }`
   });
-  motion.addEventListener?.('change',()=>material.uniforms.reduced.value=Number(motion.matches));
   const mesh=new T.Mesh(new T.BufferGeometry(),material);
   mesh.layers.set(2);cam.layers.enable(2);mesh.visible=false;mesh.renderOrder=4;
   scene.add(mesh);
