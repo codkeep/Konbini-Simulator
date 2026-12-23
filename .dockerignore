@@ -2,6 +2,8 @@
 !*.go
 !go.mod
 !go.sum
+!LICENSE
+!ASSETS_LICENSE.md
 !vendor/
 !vendor/**
 !index.html

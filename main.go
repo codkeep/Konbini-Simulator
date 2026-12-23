@@ -21,6 +21,7 @@ import (
 var page []byte
 
 var version = "dev"
+var releaseSourceURL string // Set from the exact Git revision by release builds.
 
 type guest struct {
 	conn          *websocket.Conn
@@ -36,11 +37,12 @@ type guest struct {
 }
 type hub struct {
 	sync.Mutex
-	w        *world
-	clients  map[*guest]bool   // Only players who have entered receive the world.
-	sessions map[string]*guest // One writer per profile, including the account screen.
-	parked   map[*guest]bool
-	store    *profileStore
+	w         *world
+	clients   map[*guest]bool   // Only players who have entered receive the world.
+	sessions  map[string]*guest // One writer per profile, including the account screen.
+	parked    map[*guest]bool
+	store     *profileStore
+	sourceURL string
 }
 
 func newHub(store *profileStore) *hub {
@@ -384,6 +386,12 @@ func (h *hub) handler() http.Handler {
 		case "/healthz":
 			hdr.Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(map[string]string{"status": "ok", "version": version})
+		case "/source":
+			if h.sourceURL == "" {
+				http.Error(w, "对应源码地址待配置。 / The server operator can configure a Corresponding Source download using TSUKIMI_SOURCE_URL.", http.StatusServiceUnavailable)
+				return
+			}
+			http.Redirect(w, r, h.sourceURL, http.StatusTemporaryRedirect)
 		case "/ws":
 			h.socket(w, r)
 		case "/":
@@ -422,6 +430,16 @@ func main() {
 	}
 	defer store.db.Close()
 	h := newHub(store)
+	h.sourceURL = strings.TrimSpace(os.Getenv("TSUKIMI_SOURCE_URL"))
+	if h.sourceURL == "" {
+		h.sourceURL = releaseSourceURL
+	}
+	if h.sourceURL != "" {
+		source, err := url.Parse(h.sourceURL)
+		if err != nil || (source.Scheme != "https" && source.Scheme != "http") || source.Hostname() == "" || source.User != nil {
+			log.Fatal("TSUKIMI_SOURCE_URL must be a public HTTP(S) download URL without credentials")
+		}
+	}
 	go h.tick()
 	srv := http.Server{Addr: *addr, Handler: h.handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 45 * time.Second, MaxHeaderBytes: 16384}
 	log.Printf("Tsukimi Online: http://%s/", *addr)

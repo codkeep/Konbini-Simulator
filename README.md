@@ -1,6 +1,43 @@
-# Konbini-Simulator
+<p align="center">
+  <img src="docs/logo.png" alt="月见便利店的月亮猫 Logo" width="112" height="112">
+</p>
+<h1 align="center">Konbini-Simulator</h1>
+<p align="center"><strong>月见便利店</strong></p>
+<p align="center">雨夜街角联机版。在便利店、海岸铁路和海滨街区漫游，支持桌面键鼠与手机触屏。</p>
 
-月见便利店 · 雨夜街角联机版 · [游戏入口](https://game.codkeep.com)
+<p align="center">
+  <a href="https://go.dev/"><img src="https://img.shields.io/badge/Go-00ADD8?style=for-the-badge&amp;logo=go&amp;logoColor=white" alt="Go"></a>
+  <a href="https://threejs.org/"><img src="https://img.shields.io/badge/Three.js-222222?style=for-the-badge&amp;logo=threedotjs&amp;logoColor=white" alt="Three.js"></a>
+  <a href="https://developer.mozilla.org/docs/Web/JavaScript"><img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&amp;logo=javascript&amp;logoColor=black" alt="JavaScript"></a>
+  <a href="https://www.rfc-editor.org/rfc/rfc6455"><img src="https://img.shields.io/badge/WebSocket-40546B?style=for-the-badge&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS13aWR0aD0iMiIgZD0iTTQgOGgxNWwtNC00bTUgMTJINWw0IDQiLz48L3N2Zz4%3D" alt="WebSocket"></a>
+  <a href="https://www.docker.com/"><img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&amp;logo=docker&amp;logoColor=white" alt="Docker"></a>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Code-AGPL--3.0--only-245F5D?style=for-the-badge" alt="Code: AGPL-3.0-only"></a>
+  <a href="ASSETS_LICENSE.md"><img src="https://img.shields.io/badge/Assets-All%20Rights%20Reserved-805133?style=for-the-badge" alt="Assets: All Rights Reserved"></a>
+  <a href="ASSETS_LICENSE.md"><img src="https://img.shields.io/badge/Brand%20%26%20Logo-Protected-5D4C80?style=for-the-badge" alt="Brand &amp; Logo: Protected"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-Welcome-336548?style=for-the-badge" alt="PRs Welcome"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/codkeep/Konbini-Simulator/stargazers"><img src="https://img.shields.io/github/stars/codkeep/Konbini-Simulator?style=flat-square&amp;label=Stars" alt="Stars"></a>
+  <a href="https://github.com/codkeep/Konbini-Simulator/forks"><img src="https://img.shields.io/github/forks/codkeep/Konbini-Simulator?style=flat-square&amp;label=Forks" alt="Forks"></a>
+  <a href="https://github.com/codkeep/Konbini-Simulator/graphs/contributors"><img src="https://img.shields.io/github/contributors/codkeep/Konbini-Simulator?style=flat-square&amp;label=Contributors" alt="Contributors"></a>
+  <a href="https://github.com/codkeep/Konbini-Simulator/issues"><img src="https://img.shields.io/github/issues/codkeep/Konbini-Simulator?style=flat-square&amp;label=Open%20Issues" alt="Open Issues"></a>
+  <a href="https://github.com/codkeep/Konbini-Simulator/releases"><img src="https://img.shields.io/github/v/release/codkeep/Konbini-Simulator?style=flat-square&amp;label=Latest%20Release" alt="Latest Release"></a>
+  <a href="https://github.com/codkeep/Konbini-Simulator/commits/main/"><img src="https://img.shields.io/github/last-commit/codkeep/Konbini-Simulator/main?style=flat-square&amp;label=Last%20Commit" alt="Last Commit"></a>
+  <a href="https://github.com/codkeep/Konbini-Simulator/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/codkeep/Konbini-Simulator/release.yml?style=flat-square&amp;label=CI%20Build&amp;branch=main" alt="CI Build"></a>
+</p>
+
+<p align="center">
+  <a href="https://game.codkeep.com"><strong>在线体验</strong></a> ·
+  <a href="#游戏实景">游戏实景</a> ·
+  <a href="#操作">操作指南</a> ·
+  <a href="#用-github-release-部署">部署</a> ·
+  <a href="#从源码构建">源码构建</a> ·
+  <a href="#授权--licensing">授权</a>
+</p>
 
 Go + WebSocket + Three.js。房间不设固定玩家人数上限，提供实时聊天、随机委托、金币、武器店、载具商店和仓库，支持手机触屏和桌面键鼠。账号、击杀积分与角色存档使用 bbolt 持久化。最后一名玩家离开且没有等待重连的角色后，房间重置共享战斗状态，保留个人存档和累计排名。
 
@@ -106,6 +143,16 @@ docker compose up -d --wait
 
 三处设施的地块中心来自 `web/district.json` 的 `parcels`，局部图纸在 `web/sites.cjs`，正门朝 +Z。构建会将图纸写入 `web/line.json`，由 Go 和网页共同读取。修改地块、碰撞、台阶或交付位后需同时重新构建网页与服务端。参见[建筑多视角验收图](docs/facilities.jpg)。
 
+### 部署版本的对应源码
+
+登录页和游戏设置均提供「对应源码 / Source Code」。从引入源码入口的版本起，官方 GitHub Release 镜像通过 `/source` 指向构建提交的完整源码包。
+
+自行构建或部署修改版时，请提供一个公开、免登录、免费的下载地址，内容须对应实际运行和分发的版本。归档应包含按 AGPL 要求提供的对应源码、第三方声明，以及构建、安装和运行所需的脚本与输入。保留程序逻辑与对应源码要求覆盖的地图和程序化美术数据。
+
+- 直接运行二进制时，设置环境变量 `TSUKIMI_SOURCE_URL`。使用 Compose 时，可在 `.env` 中设置同名变量。
+- 自行构建镜像时，也可用 `--build-arg SOURCE_URL=<公开源码包地址>` 设置镜像的默认值。
+- 部署后从外部访问 `/source`，确认免登录即可下载，并核对源码与运行版本一致。
+
 ## 自动发布
 
 [Release 工作流](.github/workflows/release.yml) 在推送到 `main` 或手动运行时触发：重建前端、执行 Go 测试、启动容器检查健康状态和嵌入页面，再推送 `ghcr.io/<owner>/<repo>` 的双架构镜像，创建 GitHub Release 并附上 `compose.yaml`、`nginx.conf.example` 和 `SHA256SUMS`。配置自动部署后，发布成功会继续执行 Docker 服务器更新。
@@ -170,3 +217,23 @@ curl --version
 ![观光车联机实测](docs/net-fleet-crew.png)
 
 服务端每秒分发 25 帧完整房间快照，客户端插值显示。`main.go` 处理 HTTP 和同源 WebSocket；`room.go` 管理房间、聊天与共享物件；`world.go` 和 `vehicles.go` 处理移动、碰撞和驾驶权限。浏览器端源码位于 `web/`。
+
+## 授权 / Licensing
+
+**代码开源不代表游戏素材及品牌标识也采用开源授权。** 代码采用 AGPL-3.0-only，允许学习、修改、二次开发、部署及商业使用，相关的对应源码提供义务依协议执行。项目有权独立授权的原创游戏素材与品牌标识保留全部权利，第三方资源沿用原授权。已有合法授权继续有效。
+
+**Open-source code does not mean open-source game assets or branding.** The code is licensed under AGPL-3.0-only for study, modification, deployment and commercial use, subject to the license’s Corresponding Source obligations. The project reserves its rights in independently licensable original assets and branding. Third-party resources retain their original terms, and valid prior grants remain in effect.
+
+[代码协议 / Code License](LICENSE) · [素材与品牌 / Assets & Branding](ASSETS_LICENSE.md) · [贡献规则 / Contributing](CONTRIBUTING.md)
+
+## Star History · Star 增长趋势
+
+<p align="center">
+  <a href="https://www.star-history.com/?repos=codkeep%2FKonbini-Simulator&amp;type=date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=codkeep/Konbini-Simulator&amp;type=Date&amp;theme=dark">
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=codkeep/Konbini-Simulator&amp;type=Date">
+      <img src="https://api.star-history.com/svg?repos=codkeep/Konbini-Simulator&amp;type=Date" alt="Konbini-Simulator 的 GitHub Star 历史增长趋势" width="680">
+    </picture>
+  </a>
+</p>

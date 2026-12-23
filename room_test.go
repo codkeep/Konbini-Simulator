@@ -311,3 +311,27 @@ func TestGameEndpoint(t *testing.T) {
 	}
 	t.Log("matched snapshots, late join, chat and movement:", frames)
 }
+
+func TestCorrespondingSource(t *testing.T) {
+	const download = "https://downloads.example.org/source/current.tar.gz"
+	h := (&hub{sourceURL: download}).handler()
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		res := httptest.NewRecorder()
+		h.ServeHTTP(res, httptest.NewRequest(method, "/source", nil))
+		if res.Code != http.StatusTemporaryRedirect || res.Header().Get("Location") != download {
+			t.Fatalf("%s /source: got %d, location %q", method, res.Code, res.Header().Get("Location"))
+		}
+	}
+
+	res := httptest.NewRecorder()
+	h.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/", nil))
+	if res.Code != http.StatusOK || strings.Count(res.Body.String(), `href="/source"`) != 2 {
+		t.Fatal("expected a source link in the lobby and in the shared settings panel")
+	}
+
+	res = httptest.NewRecorder()
+	(&hub{}).handler().ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/source", nil))
+	if res.Code != http.StatusServiceUnavailable || !strings.Contains(res.Body.String(), "TSUKIMI_SOURCE_URL") {
+		t.Fatalf("/source without configuration: got %d, body %q", res.Code, res.Body.String())
+	}
+}

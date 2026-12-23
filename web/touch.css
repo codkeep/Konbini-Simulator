@@ -30,6 +30,7 @@ body:not(.touch) #touch-settings-key{display:none}
 .settings-volume{display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px 12px;color:#effffb}
 .settings-volume output{color:#ffdc92;font:700 12px/1 Consolas,monospace}
 .settings-volume input{grid-column:1 / -1;width:100%;accent-color:#5ce6d4;cursor:pointer}
+.settings-source{color:#b9e7e3;margin-right:auto;display:inline-flex;align-items:center;min-height:38px;touch-action:manipulation}
 #settings-panel footer{padding:0 16px 15px}
 #settings-reset{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:34px;color:#bfe9e5;background:#12354a;border:1px solid #b5efe544;border-radius:5px;font:600 12px/1 'Microsoft YaHei UI','PingFang SC',sans-serif;cursor:pointer}
 #settings-reset svg{width:15px;height:15px}

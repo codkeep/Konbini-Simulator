@@ -192,3 +192,15 @@
 - **验证** `go test -mod=vendor -count=1 ./...`、`go vet -mod=vendor ./...`、`go build -mod=vendor -trimpath -buildvcs=false -o <临时文件> .`、`node web/build.cjs`（1,759,693 字节）、`node --check web/online.js`、`node --test web/*.test.cjs`（18 项）以及 `git diff --check` 均通过。专项覆盖地面车司机、巴士乘客、骑车人、电车站立和就座乘员、飞机停地与飞行免伤、离开飞机后的伤害和电车车身掩护。
 - **未完成事项或风险** 浏览器双人对局和手机真机验证待覆盖。当前交付为本地提交。
 - **提交** `fix: limit vehicle damage immunity to aircraft`
+
+## 2026-12-23 - 完善项目授权与 README 首页
+
+- **目标** 为代码、可独立授权的原创素材与品牌、第三方资源和贡献制定授权说明，完善 GitHub 首页并提供对应源码入口。
+- **变更文件** `LICENSE`、`ASSETS_LICENSE.md`、`CONTRIBUTING.md`、`README.md`、`docs/logo.png`、`main.go`、`room_test.go`、`web/lobby.html`、`web/lobby.css`、`web/touch.html`、`web/touch.css`、`index.html`、`Dockerfile`、`.dockerignore`、`compose.yaml`、`.github/workflows/release.yml`、`TASKS.md`。
+- **变更内容** 引入完整的 AGPL-3.0 正文，说明代码的 AGPL-3.0-only 授权、素材与品牌权利、历史合法授权、第三方许可和原创素材贡献的书面转让规则。README 导出既有游戏 Logo，添加三行徽章、双语授权与深浅色 Star History。Release 构建以提交 SHA 配置 `/source`，镜像收录原始许可声明，自建实例可配置 `TSUKIMI_SOURCE_URL`。
+- **PC 端** 登录页与游戏设置包含对应源码入口，通过可免登录访问的 `/source` 提供源码下载链接。
+- **手机端** 复用登录页和触控设置的对应源码入口，生成同一份网页包。触控交互沿用原有逻辑。
+- **物理/碰撞检查** 本次涉及授权、文档和 HTTP 源码入口，物理与碰撞检查不适用。
+- **验证** 完整 AGPL 正文与 SPDX 的 AGPL-3.0-only 文本一致，README 的原介绍、截图、玩法和部署内容均保留。核验 16 枚 Shields.io 徽章及两种主题的 Star History SVG。Go 全量测试、`go vet`、18 项网页测试、Compose 配置和 `git diff --check` 通过。本地 Docker 验证健康检查、两处源码链接、`/source` 免登录重定向和 10 个许可或声明文件。
+- **未完成事项或风险** 需确认 `codkeep` 对应的正式法律主体、现有素材权属和贡献转让的签署条款。线上源码入口随包含该变更的版本部署生效。仓库当前仅一个项目 README。
+- **提交** `docs: add project licensing and refresh README`
