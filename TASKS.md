@@ -180,3 +180,15 @@
 - 验证：`node web/build.cjs`（1,759,525 字节）；`node --test web/*.test.cjs`（18 项通过）；`go test -mod=vendor -count=1 ./...`（通过）；`go vet -mod=vendor ./...`、`go build -mod=vendor -trimpath -buildvcs=false .`、专项 Go 碰撞测试和 `git diff --check` 通过。
 - 未完成事项或风险：未在真实手机和生产部署环境长时间运行，未推送远程。
 - 提交：`bfbf705 fix: remove invisible scene collision walls`
+
+## 2026-12-23 - 仅飞机乘员享有载具免伤
+
+- **目标** 取消陆地车、电车和自行车的乘员免伤，飞机驾驶员与乘客在停地和飞行时均保留免伤。
+- **变更文件** `combat.go`、`combat_test.go`、`projectile.go`、`vehicle_combat_test.go`、`zombies.go`、`zombies_test.go`、`safezones_test.go`、`physics.go`、`world.go`、`web/online.js`、`index.html`、`README.md`、`TASKS.md`。
+- **变更内容** 服务端统一受击判定，地面乘员可受到近战、射击、火箭爆炸与够得着的丧尸撕咬。倒地的陆地车驾驶员和骑车玩家停止操控。复活保护继续按现有计时处理。
+- **PC 端** 键鼠射击的瞄准计算纳入可受伤的载具乘员，生命值通过原有房间状态显示。
+- **手机端** 触控发射使用同一瞄准与服务端伤害逻辑，生成包与 PC 端一致。
+- **物理/碰撞检查** 弹道可通过开放座位和车窗高度范围，车身低部、车顶及建筑继续提供掩护。近战和撕咬仍检查距离与障碍物。
+- **验证** `go test -mod=vendor -count=1 ./...`、`go vet -mod=vendor ./...`、`go build -mod=vendor -trimpath -buildvcs=false -o <临时文件> .`、`node web/build.cjs`（1,759,693 字节）、`node --check web/online.js`、`node --test web/*.test.cjs`（18 项）以及 `git diff --check` 均通过。专项覆盖地面车司机、巴士乘客、骑车人、电车站立和就座乘员、飞机停地与飞行免伤、离开飞机后的伤害和电车车身掩护。
+- **未完成事项或风险** 浏览器双人对局和手机真机验证待覆盖。当前交付为本地提交。
+- **提交** `fix: limit vehicle damage immunity to aircraft`

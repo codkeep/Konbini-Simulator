@@ -57,18 +57,22 @@ func TestZombiePursuesOccupants(t *testing.T) {
 	if z.targetID != p.ID || gap < z.tuning().Radius-.001 || gap > .35 || p.HP != maxHP {
 		t.Fatalf("moving passenger: target=%d gap=%.2f hp=%d", z.targetID, gap, p.HP)
 	}
-	c.vacate(1)
-	p.X, p.Z = z.X, z.Z+.5
+	// The front seat is out of reach from behind, but exposed from the side.
+	z.X, z.Z = p.X+.64, p.Z
 	w.attackZombies()
 	if p.HP == maxHP {
-		t.Fatal("failed to attack after dismount")
+		t.Fatal("failed to bite a passenger within reach")
 	}
+	c.vacate(1)
+	p.X = z.X
+	p.Z += .5
 	b := &w.Bikes[0]
 	b.Owner, b.X, b.Z = p.ID, p.X, p.Z
 	z.X, z.Z, z.Attack = p.X+.5, p.Z, 0
+	hp := p.HP
 	w.attackZombies()
-	if w.nearestZombieTarget(z) != p || z.Attack != 0 {
-		t.Fatal("a cyclist should be pursued but not bitten while riding")
+	if w.nearestZombieTarget(z) != p || p.HP >= hp {
+		t.Fatal("a cyclist should be pursued and bitten within reach")
 	}
 	b.release()
 	c.Seats[0] = p.ID

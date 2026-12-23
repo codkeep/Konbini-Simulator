@@ -291,8 +291,6 @@ func (w *world) updateZombiePopulation() {
 }
 
 func (w *world) zombieTargetable(p *player) bool {
-	// Occupants track their seats every tick. Pursue them on the ground, even
-	// when the vehicle itself shields them from bites.
 	return p != nil && p.HP > 0 && p.Deck == 0 && p.GuardUntil <= w.Tick && !w.zombieSafe(p)
 }
 
@@ -304,7 +302,7 @@ func (w *world) nearestZombieTarget(z *zombie) *player {
 		if distance >= best || !w.FullMoon && distance > zombieSightRange || !w.zombieTargetable(p) {
 			continue
 		}
-		if !w.FullMoon && (w.playerInAir(p) || w.shieldedFor(point{z.X, z.Z}, point{p.X, p.Z}, 0, p)) {
+		if !w.FullMoon && (w.playerInAir(p) || w.shieldedFor(point{z.X, z.Z}, point{p.X, p.Z}, 0, nil, p)) {
 			continue
 		}
 		best, target = distance, p
@@ -538,7 +536,7 @@ func (w *world) zombieSteering(z *zombie, target *player, distance, bodyRadius f
 		}
 	}
 	goal := point{target.X, target.Z}
-	if w.FullMoon && (distance >= 8 || w.shieldedFor(from, goal, 0, target)) {
+	if w.FullMoon && (distance >= 8 || w.shieldedFor(from, goal, 0, nil, target)) {
 		goal = w.zombieWaypoint(z, goal)
 	}
 	return w.zombieHeading(z, goal, bodyRadius)
@@ -593,7 +591,7 @@ func (w *world) moveZombie(z *zombie, target *player) {
 	if w.FullMoon {
 		speed = tuning.MoonSpeed
 	}
-	if distance <= tuning.Reach*.78 && !w.shielded(point{z.X, z.Z}, point{target.X, target.Z}, 0) {
+	if distance <= tuning.Reach*.78 && !w.shieldedFor(point{z.X, z.Z}, point{target.X, target.Z}, 0, nil, target) {
 		z.Angle = math.Atan2(dx, dz)
 		return
 	}
@@ -625,10 +623,10 @@ func (w *world) attackZombie(z *zombie, target *player) {
 		tuning.Damage = tuning.Damage * 3 / 2
 	}
 	distance := math.Hypot(target.X-z.X, target.Z-z.Z)
-	if distance > tuning.Reach || target.JumpY > 1.05 || w.car(target.ID) != nil || w.mount(target.ID) != nil {
+	if distance > tuning.Reach || w.hitFloor(target)-groundLevel(z.X, z.Z) > 1.05 || !w.canTakeHit(target) {
 		return
 	}
-	if w.shieldedFor(point{z.X, z.Z}, point{target.X, target.Z}, 0, nil) {
+	if w.shieldedFor(point{z.X, z.Z}, point{target.X, target.Z}, 0, nil, target) {
 		return
 	}
 	if z.Attack != 0 && w.Tick-z.Attack < tuning.Cooldown {

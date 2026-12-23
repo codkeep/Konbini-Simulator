@@ -10068,7 +10068,15 @@ const netGame=(()=>{
       if(h>0&&h<height&&Math.hypot(eye.x+t*ray.x-x,eye.z+t*ray.z-z)<radius)depth=t;
     }
     for(const q of world.Zombies||[])if(q.HP>0)intersect(q.X,0,q.Z,q.Kind==='brute'?1.95:1.65,q.Kind==='brute'?.48:.32);
-    for(const {state:s,mine} of actors.values())if(!mine&&!s.riding&&!s.downUntil)intersect(s.x,s.ground+(s.jumpY||0),s.z,1.65-.44*(s.crouch||0),.30);
+    for(const {state:s,mine,rig} of actors.values()){
+      if(mine||s.downUntil||s.vehicle?.spec?.rotor)continue;
+      if(s.riding){
+        const {x,y,z}=rig.traveler.position;
+        intersect(x,y,z,1.65,.30);
+      }else{
+        intersect(s.x,s.ground+(s.jumpY||0),s.z,1.65-.44*(s.crouch||0),.30);
+      }
+    }
     const d=ray.multiplyScalar(depth).add(eye).sub(hand);
     return {aim:Math.atan2(d.x,d.z),pitch:Math.atan2(d.y,Math.hypot(d.x,d.z)),sight};
   }

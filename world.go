@@ -268,6 +268,8 @@ func (w *world) ride(p *player, b *bicycle) {
 	}
 	acc := 3.25
 	switch {
+	case p.HP == 0:
+		target, steer, acc = 0, 0, 14
 	case p.keys&brake != 0 || p.Lock > .18:
 		target = 0
 		acc = 14

@@ -77,8 +77,7 @@ func TestMeleeMisses(t *testing.T) {
 		{"wall", func(_ *world, a, b *player) { a.X, a.Z, b.X, b.Z = .1, -.62, .1, .86 }},
 		{"door", func(_ *world, a, b *player) { a.X, a.Z, b.X, b.Z = doorX, .04, doorX, 1 }},
 		{"different floor", func(_ *world, _, b *player) { b.Deck = 1 }},
-		{"passenger", func(w *world, _, b *player) { w.Cart.Seats[1] = b.ID }},
-		{"cyclist", func(w *world, _, b *player) { w.Bikes[0].Owner = b.ID }},
+		{"aircraft", func(w *world, _, b *player) { w.at(4).Seats[1] = b.ID }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w, a, b := duel(t, 0)

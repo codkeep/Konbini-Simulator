@@ -37,10 +37,6 @@ func (w *world) shotSound(kind string, b projectile) {
 		Angle: math.Atan2(b.VX, b.VZ), Pitch: math.Atan2(b.VY, math.Hypot(b.VX, b.VZ))})
 }
 
-func (w *world) canHit(id, deck int, q *player) bool {
-	return q.ID != id && q.Deck == deck && q.HP > 0 && q.GuardUntil <= w.Tick && w.car(q.ID) == nil && w.mount(q.ID) == nil
-}
-
 func (w *world) combatFloor(p *player) float64 {
 	if rider := w.Rail.Riders[p.ID]; rider != nil && rider.Seat == 0 {
 		return rider.ground
@@ -55,6 +51,22 @@ func (w *world) combatFloor(p *player) float64 {
 		return rooftops[p.Deck-1].height
 	}
 	return groundLevel(p.X, p.Z)
+}
+
+func (w *world) hitFloor(p *player) float64 {
+	floor := w.combatFloor(p) + p.JumpY
+	if c := w.car(p.ID); c != nil {
+		floor += c.spec().SeatLift
+	}
+	return floor
+}
+
+func (w *world) aimHeight(p *player) float64 {
+	floor := w.hitFloor(p)
+	if w.car(p.ID) != nil || w.mount(p.ID) != nil {
+		return floor + 1.38 // Aim at the exposed upper body above the chassis.
+	}
+	return floor + .9
 }
 
 func (w *world) shotOrigin(p *player) (float64, float64, float64) {
@@ -94,8 +106,8 @@ func (w *world) aimBubble(p *player, reach float64) float64 {
 		}
 	}
 	for _, q := range w.Players {
-		if w.canHit(p.ID, p.Deck, q) {
-			consider(q.X, w.combatFloor(q)+q.JumpY+.9, q.Z)
+		if q != p && q.Deck == p.Deck && w.canTakeHit(q) {
+			consider(q.X, w.aimHeight(q), q.Z)
 		}
 	}
 	for _, q := range w.Zombies {
@@ -123,8 +135,8 @@ func (w *world) shotSlope(p *player, yaw float64, s *weaponSpec) float64 {
 		}
 	}
 	for _, q := range w.Players {
-		if q.ID != p.ID && (s.Kind != "bubble" || q.Deck == p.Deck) && q.HP > 0 && q.GuardUntil <= w.Tick && w.car(q.ID) == nil && w.mount(q.ID) == nil {
-			consider(q.X, w.combatFloor(q)+q.JumpY+.9, q.Z)
+		if q != p && (s.Kind != "bubble" || q.Deck == p.Deck) && w.canTakeHit(q) {
+			consider(q.X, w.aimHeight(q), q.Z)
 		}
 	}
 	for _, q := range w.Zombies {
@@ -242,8 +254,8 @@ func shotBox(b projectile, dx, dy, dz float64, body box, bottom, top float64) fl
 	return math.Inf(1)
 }
 
-// Buildings and vehicles stop projectiles but never receive damage. Only the
-// launch vehicle is ignored, even if the shooter later changes seats or exits.
+// Solid scene geometry stops projectiles. Skip the shot's launch vehicle,
+// even if the shooter changes seats or exits before the shot lands.
 func (w *world) shotObstacle(b projectile, dx, dy, dz float64) float64 {
 	return w.sweepObstacles(b, dx, dy, dz, 0)
 }
@@ -298,18 +310,30 @@ func (w *world) sweepObstacles(b projectile, dx, dy, dz, r float64) float64 {
 		best = math.Min(best, shotCylinder(b, dx, dy, dz, pole.x, pole.z, pole.r+r, -r, 5.5+r))
 	}
 	for i := 0; i <= len(w.Fleet); i++ {
-		s := w.at(i).spec()
 		c := w.at(i)
 		if c == b.carrier {
 			continue
 		}
+		s := c.spec()
 		base := c.Alt + c.Ground
-		block(box{c.X, c.Z, s.W, s.D, c.Angle}, base, base+2.25)
+		hull := box{c.X, c.Z, s.W, s.D, c.Angle}
+		// Open seats and window bands allow shots through the cabin.
+		switch {
+		case s.Rotor > 0:
+			block(hull, base, base+2.25)
+		case s.Model == "coach6" || s.Model == "coach8":
+			block(hull, base, base+1.73)
+			block(hull, base+2.60, base+3.05)
+		default:
+			block(hull, base, base+.72)
+		}
 	}
 	for i := range w.Rail.Cars {
 		c := &w.Rail.Cars[i]
 		if c != b.carrier {
-			block(box{c.X, c.Z, c.spec().W, c.spec().D, c.Angle}, c.Alt-.15, c.Alt+2.78)
+			hull := box{c.X, c.Z, c.spec().W, c.spec().D, c.Angle}
+			block(hull, c.Alt-.15, c.Alt+1.26)
+			block(hull, c.Alt+2.21, c.Alt+2.78)
 		}
 	}
 	for _, c := range w.Bikes {
@@ -317,7 +341,7 @@ func (w *world) sweepObstacles(b projectile, dx, dy, dz, r float64) float64 {
 		if c.Deck == bridgeDeck {
 			base = bridgeFloor(point{c.X, c.Z})
 		}
-		block(box{c.X, c.Z, .39, 1.85, c.Angle}, base, base+1.04)
+		block(box{c.X, c.Z, .39, 1.85, c.Angle}, base, base+.75)
 	}
 	for _, q := range w.Props {
 		best = math.Min(best, shotCylinder(b, dx, dy, dz, q.X, q.Z, .366+r, -r, .923+r))
@@ -343,10 +367,14 @@ func (w *world) explodeShot(b projectile, hits []weaponContact) []weaponContact 
 		if d > rocketBlastRadius {
 			return
 		}
-		// Keep splash on this side of an intervening wall or vehicle. Move a
-		// fraction inward so an impact exactly on a wall does not cross it.
+		// Walls and intervening vehicles block splash. The target's cabin does
+		// not absorb the blast for its occupants.
 		check := b
 		check.carrier = nil
+		if p != nil {
+			check.carrier = w.car(p.ID)
+		}
+		// Start on the incoming side of an impact exactly on a wall.
 		length := math.Sqrt(b.VX*b.VX + b.VY*b.VY + b.VZ*b.VZ)
 		if length > 0 {
 			check.X -= b.VX / length * .02
@@ -363,8 +391,8 @@ func (w *world) explodeShot(b projectile, hits []weaponContact) []weaponContact 
 		hits = append(hits, weaponContact{owner: b.owner, to: p, zombie: zombie, direction: math.Atan2(x-b.X, z-b.Z), spec: &spec})
 	}
 	for _, p := range w.Players {
-		if p.HP > 0 && p.GuardUntil <= w.Tick && w.car(p.ID) == nil && w.mount(p.ID) == nil {
-			appendHit(p.X, w.combatFloor(p)+p.JumpY+.9, p.Z, p, nil)
+		if w.canTakeHit(p) {
+			appendHit(p.X, w.aimHeight(p), p.Z, p, nil)
 		}
 	}
 	for _, z := range w.Zombies {
@@ -380,10 +408,10 @@ func (w *world) shotContact(b projectile, dx, dy, dz, r float64) (float64, *play
 	var target *player
 	var zombieTarget *zombie
 	for _, q := range w.Players {
-		if q.ID == b.owner || (b.Kind == "bubble" && b.Deck != q.Deck) || q.HP == 0 || q.GuardUntil > w.Tick || w.car(q.ID) != nil || w.mount(q.ID) != nil {
+		if q.ID == b.owner || (b.Kind == "bubble" && b.Deck != q.Deck) || !w.canTakeHit(q) {
 			continue
 		}
-		floor := w.combatFloor(q) + q.JumpY
+		floor := w.hitFloor(q)
 		top := floor + 1.65
 		if q.Crouching {
 			top -= .44

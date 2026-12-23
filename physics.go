@@ -227,7 +227,7 @@ func (c *shuttle) drive(b *b2.B2Body, p *player) {
 	if large {
 		acc *= .9
 	}
-	if p != nil {
+	if p != nil && p.HP > 0 {
 		x, y = p.axes()
 	}
 	target := -y * c.spec().Speed
@@ -237,7 +237,7 @@ func (c *shuttle) drive(b *b2.B2Body, p *player) {
 	if c.Speed*target < 0 {
 		acc *= 2
 	}
-	braking := p == nil || p.keys&brake != 0 || p.Lock > .18
+	braking := p == nil || p.HP == 0 || p.keys&brake != 0 || p.Lock > .18
 	if braking {
 		acc, target = 19, 0
 	}

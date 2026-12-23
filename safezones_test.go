@@ -77,7 +77,7 @@ func TestZombieSightAndImmediateDisengagement(t *testing.T) {
 		t.Fatal("did not reacquire player")
 	}
 	// Cut the existing line of sight with a parked car, then put the player
-	// inside that same vehicle. The hull should only shield the bite now.
+	// inside that same vehicle. Its occupants are visible to the zombie.
 	w.Cart.X, w.Cart.Z = z.X, z.Z+4
 	w.Tick++
 	w.moveZombies()

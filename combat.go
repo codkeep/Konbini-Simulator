@@ -362,6 +362,15 @@ func (w *world) stepCombat() {
 	}
 }
 
+// Aircraft protect their occupants even on the ground or on a roof.
+func (w *world) canTakeHit(p *player) bool {
+	if p.HP <= 0 || p.GuardUntil > w.Tick {
+		return false
+	}
+	c := w.car(p.ID)
+	return c == nil || c.spec().Rotor == 0
+}
+
 // Test the swept slice between two consecutive poses, including the target's radius.
 func (w *world) sweep(p *player, spec *weaponSpec, frame int64) *player {
 	arc := spec.Arc * math.Pi / 180
@@ -370,12 +379,12 @@ func (w *world) sweep(p *player, spec *weaponSpec, frame int64) *player {
 	var target *player
 	best := math.Inf(1)
 	for _, q := range w.Players {
-		if q == p || q.Deck != p.Deck || q.HP == 0 || q.GuardUntil > w.Tick || math.Abs(w.combatFloor(p)-w.combatFloor(q)) > 1 {
+		if q == p || q.Deck != p.Deck || !w.canTakeHit(q) || math.Abs(w.combatFloor(p)-w.combatFloor(q)) > 1 {
 			continue
 		}
 		qx, qz := q.X-p.X, q.Z-p.Z
 		distance := math.Hypot(qx, qz)
-		if distance > spec.Reach+radius || distance >= best || w.car(q.ID) != nil || w.mount(q.ID) != nil {
+		if distance > spec.Reach+radius || distance >= best {
 			continue
 		}
 		bearing := math.Atan2(qx, qz)
@@ -384,7 +393,7 @@ func (w *world) sweep(p *player, spec *weaponSpec, frame int64) *player {
 		}
 		delta := math.Max(0, math.Abs(turn(bearing-yaw))-step/2)
 		along := clamp(distance*math.Cos(delta), 0, spec.Reach)
-		if math.Hypot(distance*math.Sin(delta), distance*math.Cos(delta)-along) > radius || w.shieldedFor(point{p.X, p.Z}, point{q.X, q.Z}, p.Deck, p) {
+		if math.Hypot(distance*math.Sin(delta), distance*math.Cos(delta)-along) > radius || w.shieldedFor(point{p.X, p.Z}, point{q.X, q.Z}, p.Deck, p, q) {
 			continue
 		}
 		best, target = distance, q
@@ -415,7 +424,7 @@ func (w *world) sweepZombie(p *player, spec *weaponSpec, frame int64) *zombie {
 		}
 		delta := math.Max(0, math.Abs(turn(bearing-yaw))-step/2)
 		along := clamp(distance*math.Cos(delta), 0, spec.Reach)
-		if math.Hypot(distance*math.Sin(delta), distance*math.Cos(delta)-along) > z.tuning().Radius || w.shieldedFor(point{p.X, p.Z}, point{z.X, z.Z}, p.Deck, p) {
+		if math.Hypot(distance*math.Sin(delta), distance*math.Cos(delta)-along) > z.tuning().Radius || w.shieldedFor(point{p.X, p.Z}, point{z.X, z.Z}, p.Deck, p, nil) {
 			continue
 		}
 		best, target = distance, z
@@ -424,6 +433,9 @@ func (w *world) sweepZombie(p *player, spec *weaponSpec, frame int64) *zombie {
 }
 
 func (w *world) strike(q *player, dir float64, spec *weaponSpec) {
+	if !w.canTakeHit(q) {
+		return
+	}
 	q.Hit, q.healAt, q.stunUntil = w.Tick, w.Tick+600, w.Tick+19
 	q.swing, q.Attack, q.Reach = nil, 0, 0
 	q.Lock = math.Max(q.Lock, .19)
@@ -455,20 +467,23 @@ func (b box) crosses(p, q point) bool {
 }
 
 func (w *world) shielded(p, q point, deck int) bool {
-	return w.shieldedFor(p, q, deck, nil)
+	return w.shieldedFor(p, q, deck, nil, nil)
 }
 
-func (w *world) shieldedFor(p, q point, deck int, shooter *player) bool {
-	var carrier *shuttle
-	if shooter != nil {
-		carrier = w.car(shooter.ID)
+func (w *world) shieldedFor(p, q point, deck int, from, to *player) bool {
+	var fromCar, toCar *shuttle
+	if from != nil {
+		fromCar = w.car(from.ID)
+	}
+	if to != nil {
+		toCar = w.car(to.ID)
 	}
 	for i := 0; i <= len(w.Fleet); i++ {
-		s := w.at(i).spec()
 		c := w.at(i)
-		if c == carrier {
+		if c == fromCar || c == toCar {
 			continue
 		}
+		s := c.spec()
 		if c.Deck == deck && !c.airborne() && (box{c.X, c.Z, s.W, s.D, c.Angle}).crosses(p, q) {
 			return true
 		}
