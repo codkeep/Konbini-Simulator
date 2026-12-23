@@ -204,3 +204,15 @@
 - **验证** 完整 AGPL 正文与 SPDX 的 AGPL-3.0-only 文本一致，README 的原介绍、截图、玩法和部署内容均保留。核验 16 枚 Shields.io 徽章及两种主题的 Star History SVG。Go 全量测试、`go vet`、18 项网页测试、Compose 配置和 `git diff --check` 通过。本地 Docker 验证健康检查、两处源码链接、`/source` 免登录重定向和 10 个许可或声明文件。
 - **未完成事项或风险** 需确认 `codkeep` 对应的正式法律主体、现有素材权属和贡献转让的签署条款。线上源码入口随包含该变更的版本部署生效。仓库当前仅一个项目 README。
 - **提交** `docs: add project licensing and refresh README`
+
+## 2026-12-23 - 在游戏版本下方显示 GitHub 仓库地址
+
+- **目标** 让玩家从游戏版本号下方打开官方仓库。
+- **变更文件** `web/touch.html`、`index.html`、`TASKS.md`。
+- **变更内容** 两处版本号下方均显示 GitHub 仓库地址，点击后在新标签页打开 `codkeep/Konbini-Simulator`。
+- **PC 端** 入口位于游戏说明的制作方信息中，链接沿用现有键盘焦点和悬停样式。
+- **手机端** 入口位于顶部游戏信息菜单，链接沿用现有触控高度，地址可在窄屏换行。
+- **物理/碰撞检查** 本次只修改界面链接，此项不适用。
+- **验证** 网页构建、Go 全量测试、18 项网页测试和 `git diff --check` 通过。解析模板与构建产物，确认两端链接均紧跟版本行，且目标地址和新标签页属性正确。
+- **未完成事项或风险** 浏览器实际点击和手机真机未验证。
+- **提交** `ui: link to repository below game version`
