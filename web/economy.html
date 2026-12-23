@@ -1,8 +1,11 @@
-<button id="wallet" hidden lang="zh-CN" type="button" title="街区导览与委托" aria-label="街区导览与委托" aria-keyshortcuts="J">
-  <span class="purse">{{Coins}}<b></b></span>
-  <span class="quest-line">{{MapPinned}}<strong id="quest-name"></strong><span id="quest-progress"></span></span>
-  <span id="quest-step"></span>
-</button>
+<div id="quest-hud">
+  <button id="wallet" hidden lang="zh-CN" type="button" title="街区导览与委托" aria-label="街区导览与委托" aria-keyshortcuts="J">
+    <span class="purse">{{Coins}}<b></b></span>
+    <span class="quest-line">{{MapPinned}}<strong id="quest-name"></strong><span id="quest-progress"></span></span>
+    <span id="quest-step"></span>
+  </button>
+  <div id="quest-finish" hidden role="status" lang="zh-CN">{{Sparkles}}<strong></strong><span></span></div>
+</div>
 <div id="waypoint" lang="zh-CN" hidden aria-hidden="true">
   <div class="way-orbit">
     <i class="way-bearing"></i>
@@ -14,7 +17,6 @@
   </div>
   <div class="way-caption"><strong id="way-name"></strong><span id="way-distance"></span></div>
 </div>
-<div id="quest-finish" hidden role="status" lang="zh-CN">{{Sparkles}}<strong></strong><span></span></div>
 <dialog id="counter" lang="zh-CN" aria-labelledby="counter-title">
   <header><h2 id="counter-title"></h2><span>{{Coins}}<b></b></span><button aria-label="关闭" title="关闭">{{X}}</button></header>
   <div id="stock"></div>

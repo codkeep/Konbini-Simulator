@@ -20,10 +20,10 @@ const netGame=(()=>{
   const reconnect=$('reconnecting'),retryStatus=$('reconnect-status'),upgradeKey='tsukimi-online:upgrade';
   const chatHistory=document.createElement('section');
   chatHistory.id='chat-history';chatHistory.hidden=true;chatHistory.setAttribute('aria-live','polite');chatHistory.setAttribute('aria-label','最近聊天记录');
-  document.body.append(chatHistory);
+  $('quest-hud').append(chatHistory);
   const actors=new Map(),anchor=v(),buttons=['KeyW','KeyS','KeyA','KeyD','Space','KeyR','KeyF'];
   let socket=null,me=0,world=null,timeout,tip,receipt=0,lastInput=0,lastKeys=0,lastYaw=0,composing=false;
-  let chatHistorySeq=0,chatHistoryTimer=0;
+  let chatHistorySeq=null,chatHistoryTimer;
   let pendingReload=null,playerPoseTime=null;
   let account='',resumeKey='',serverVersion='',retry=null;
   const live=()=>!!world,blocked=()=>!!retry||!world||!chat.hidden||settingsHud.opened||business.open||changelog.open;
@@ -37,21 +37,38 @@ const netGame=(()=>{
     return [date.getHours(),date.getMinutes(),date.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':');
   }
   function chatKey(item){return item?.ID??`${item?.Time||''}|${item?.Name||''}|${item?.Text||''}`;}
-  function clearChatHistory(){
-    clearTimeout(chatHistoryTimer);chatHistoryTimer=0;chatHistorySeq=0;chatHistory.hidden=true;chatHistory.replaceChildren();
+  function hideChatHistory(){
+    clearTimeout(chatHistoryTimer);
+    chatHistory.hidden=true;
   }
-  function showChatHistory(items,persist=false){
+  function clearChatHistory(){
+    hideChatHistory();
+    chatHistorySeq=null;
+    chatHistory.replaceChildren();
+  }
+  function showChatHistory(temporary=false){
+    clearTimeout(chatHistoryTimer);
+    chatHistory.hidden=!chatHistory.childElementCount;
+    if(temporary&&!chatHistory.hidden)chatHistoryTimer=setTimeout(hideChatHistory,5000);
+  }
+  function updateChatHistory(items,initial){
     const list=Array.isArray(items)?items.slice(-5):[],latest=list[list.length-1];
-    if(!latest){clearChatHistory();return;}
-    if(chatKey(latest)!==chatHistorySeq){
-      chatHistorySeq=chatKey(latest);chatHistory.replaceChildren();
+    if(!latest){
+      if(chatHistorySeq!==null)clearChatHistory();
+      return;
+    }
+    const key=chatKey(latest);
+    if(key===chatHistorySeq)return;
+    chatHistorySeq=key;
+    chatHistory.replaceChildren();
     for(const item of list){
       const row=document.createElement('div'),time=document.createElement('time'),name=document.createElement('b'),text=document.createElement('span');
       row.className='chat-history-row';time.textContent=formatChatTime(item.Time);name.textContent=item.Name||'玩家';text.textContent=item.Text||'';
       row.append(time,name,text);chatHistory.append(row);
-      }
     }
-    chatHistory.hidden=false;clearTimeout(chatHistoryTimer);chatHistoryTimer=persist?0:setTimeout(()=>{chatHistory.hidden=true},5000);
+    // Join and reconnect snapshots can replay history from before this session.
+    if(!chat.hidden)showChatHistory();
+    else if(!initial)showChatHistory(true);
   }
   const business=townServices(send);
   function send(obj){if(socket?.readyState===1&&socket.bufferedAmount<16384)socket.send(JSON.stringify(obj));}
@@ -174,13 +191,13 @@ const netGame=(()=>{
     input();send({type:'drop'});
   }
   function closeChat(){
-    line.value='';chat.hidden=true;composing=false;clearTimeout(chatHistoryTimer);chatHistoryTimer=0;chatHistory.hidden=true;canvas.focus({preventScroll:true});
+    line.value='';chat.hidden=true;composing=false;hideChatHistory();canvas.focus({preventScroll:true});
     desktopLook.request();
   }
   function openChat(){
     if(blocked())return;
     endAttack();
-    desktopLook.release();clearCommands();chat.hidden=false;showChatHistory(world?.ChatHistory,true);line.oninput();line.focus({preventScroll:true});updatePrompt(null);
+    desktopLook.release();clearCommands();chat.hidden=false;showChatHistory();line.oninput();line.focus({preventScroll:true});updatePrompt(null);
   }
   $('end-chat').onclick=closeChat;
   $('say-key').onclick=openChat;
@@ -272,7 +289,7 @@ const netGame=(()=>{
     w.Weapons??=world?.Weapons;
     const first=!world,elapsed=first?0:(w.Tick-world.Tick)*.01,now=performance.now();
     if(!first&&!document.hidden)intervalMs=intervalMs===null?now-receipt:intervalMs*.85+(now-receipt)*.15;
-    world=w;receipt=now;dirty=true;showChatHistory(w.ChatHistory,!chat.hidden);syncPersonalFleet(w);
+    world=w;receipt=now;dirty=true;updateChatHistory(w.ChatHistory,first);syncPersonalFleet(w);
     business.tick(w,me);
     if(first){
       if(retry){finishRetry();clearCommands();toast('已重新连接')}

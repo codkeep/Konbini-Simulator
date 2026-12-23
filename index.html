@@ -458,6 +458,7 @@ body.touch #game-help,body.touch #game-help-reopen{display:none}
 body.touch{
   --left:max(17px,env(safe-area-inset-left) + 9px);--right:max(17px,env(safe-area-inset-right) + 9px);
   --top:max(13px,env(safe-area-inset-top) + 7px);--base:max(19px,env(safe-area-inset-bottom) + 11px);
+  --chat-bottom:max(var(--base),var(--keyboard,0px) + 8px);
   --dial:clamp(110px,31vmin,138px);--main:74px;--action-x:calc(var(--right) + 7px);
   --action-y:calc(var(--base) + (var(--dial) - var(--main)) / 2);--attack-gap:28px;
   --hud-line:1px solid #c5f9f794;--hud-bg:linear-gradient(137deg,#123c4fd9,#10233ad6);
@@ -545,9 +546,11 @@ body.mouse-look canvas,body.mouse-look canvas:active{cursor:none}
 .touch:is([data-control=bike],[data-control=driver]) #interaction button{bottom:calc(var(--action-y) + var(--main) + 13px);width:56px;height:56px;right:calc(var(--action-x) + 3px);font-size:12px;gap:1px;color:#fff1c4;background:var(--hud-bg);border:var(--hud-line);box-shadow:var(--hud-shadow)}
 .touch:is([data-control=bike],[data-control=driver]) #interaction button svg{width:19px;height:19px}
 .touch:is([data-control=bike],[data-control=driver],[data-control=passenger],[data-control=train]) #interaction [role=status]{top:calc(var(--top) + 58px);left:var(--left);right:auto;bottom:auto;text-align:left;max-width:none}
-.touch #chat:not([hidden]){bottom:max(var(--base),var(--keyboard,0px) + 8px);gap:7px;padding:6px 6px 6px 12px}
+.touch #chat:not([hidden]){bottom:var(--chat-bottom);gap:7px;padding:6px 6px 6px 12px}
 .touch #chat #end-chat{display:flex;min-width:38px;background:none;color:#d5f3ed}
-.touch #chat-history:not([hidden]){left:var(--left);right:auto;top:calc(var(--top) + 120px);bottom:auto;transform:none;width:min(78vw,360px);padding:3px 5px}
+.touch #chat-history:not([hidden]){position:static;min-height:0;width:min(78vw,360px);padding:0 5px}
+.touch:has(#chat:not([hidden])) #quest-hud{bottom:calc(var(--chat-bottom) + 62px)}
+.touch:has(#chat:not([hidden])) #chat-history:not([hidden]){overflow-y:auto;pointer-events:auto;touch-action:pan-y}
 .touch #chat-history:not([hidden]):before{font-size:10px}
 .touch .chat-history-row{grid-template-columns:50px max-content minmax(0,1fr);gap:6px;line-height:19px}
 .touch #notice{top:calc(var(--top) + 61px)}
@@ -599,6 +602,15 @@ body.mouse-look canvas,body.mouse-look canvas:active{cursor:none}
 #counter footer{background:#0a2334;padding:11px 18px;color:#94e5d8;font-size:13px}
 #counter footer.error{color:#ffb494}
 @media(max-height:510px){#counter{max-height:calc(100dvh - 14px)}#counter header,#counter footer{padding-block:4px}}
+#quest-hud{
+  --quest-hud-left:calc(env(safe-area-inset-left) + 22px);
+  --quest-hud-top:calc(env(safe-area-inset-top) + 64px);
+}
+.touch #quest-hud{
+  position:fixed;z-index:3;left:var(--quest-hud-left);top:var(--quest-hud-top);
+  display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none;
+}
+.touch #quest-hud :is(#wallet,#quest-finish){position:static;flex:none}
 #wallet,#waypoint,#quest-finish{
   --ivory:#fff9e5;--mint:#9ff9e0;--honey:#ffe09a;
   position:fixed;z-index:3;color:var(--ivory);font:600 14px/1.35 'Microsoft YaHei UI','PingFang SC',sans-serif;
@@ -607,7 +619,7 @@ body.mouse-look canvas,body.mouse-look canvas:active{cursor:none}
 }
 #wallet:not([hidden]){
   display:grid;grid-template-columns:max-content auto;align-items:center;gap:2px 14px;
-  left:calc(env(safe-area-inset-left) + 22px);top:calc(env(safe-area-inset-top) + 64px);
+  left:var(--quest-hud-left);top:var(--quest-hud-top);
   text-align:left;background:transparent;border:0;padding:5px 4px;cursor:pointer;pointer-events:auto;touch-action:manipulation;
   min-height:46px;transition:filter .22s,opacity .22s;
 }
@@ -657,21 +669,22 @@ body:has(#interaction[data-quest]) #target-pin{visibility:hidden}
 @keyframes way-swing{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
 @keyframes way-check{50%{color:var(--honey);filter:drop-shadow(0 0 3px #ffd4748c)}}
 @media(max-width:680px),(max-height:520px),(pointer:coarse){
-  #wallet:not([hidden]){left:var(--left,14px);top:calc(var(--top,10px) + 90px);gap:1px 9px;padding:0}
+  #quest-hud{--quest-hud-left:var(--left,14px);--quest-hud-top:calc(var(--top,10px) + 90px)}
+  #wallet:not([hidden]){gap:1px 9px;padding:0}
   #quest-finish:not([hidden]){left:var(--left,14px);top:calc(var(--top,10px) + 143px);font-size:12px}
   #quest-finish strong{font-size:16px}
   #wallet .purse,#wallet .quest-line strong{font-size:14px}#wallet .purse{padding-right:10px}
   #wallet .purse,#wallet .quest-line{gap:5px}#wallet svg{width:16px;height:16px}
   #quest-step{margin-left:21px;font-size:11px}#quest-progress{font-size:12px}
-  .touch:not([data-control=foot]) #wallet:not([hidden]){top:calc(var(--top) + 151px)}
+  .touch:not([data-control=foot]) #quest-hud{--quest-hud-top:calc(var(--top) + 151px)}
 }
 @media(max-width:520px){
-  #wallet:not([hidden]){top:calc(var(--top,10px) + 121px)}
+  #quest-hud{--quest-hud-top:calc(var(--top,10px) + 121px)}
   #quest-finish:not([hidden]){top:calc(var(--top,10px) + 174px)}
-  .touch:not([data-control=foot]) #wallet:not([hidden]){top:calc(var(--top) + 183px)}
+  .touch:not([data-control=foot]) #quest-hud{--quest-hud-top:calc(var(--top) + 183px)}
 }
 @media(orientation:landscape) and (max-height:520px){
-  .touch:not([data-control=foot]) #wallet:not([hidden]),#wallet:not([hidden]){top:calc(var(--top,8px) + 85px)}
+  .touch:not([data-control=foot]) #quest-hud,#quest-hud{--quest-hud-top:calc(var(--top,8px) + 85px)}
   #wallet .purse{grid-row:auto;align-self:center}#quest-step{display:none}
   #quest-finish:not([hidden]){top:calc(var(--top,8px) + 128px)}
 }
@@ -904,11 +917,14 @@ THE SOFTWARE.
   </div>
 </aside>
 <button id="game-help-reopen" type="button" aria-label="展开游戏说明" hidden>说明</button>
-<button id="wallet" hidden lang="zh-CN" type="button" title="街区导览与委托" aria-label="街区导览与委托" aria-keyshortcuts="J">
-  <span class="purse"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.744 17.736a6 6 0 1 1-7.48-7.48"/><path d="M15 6h1v4"/><path d="m6.134 14.768.866-.5 2 3.464"/><circle cx="16" cy="8" r="6"/></svg><b></b></span>
-  <span class="quest-line"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8c0 3.613-3.869 7.429-5.393 8.795a1 1 0 0 1-1.214 0C9.87 15.429 6 11.613 6 8a6 6 0 0 1 12 0"/><circle cx="12" cy="8" r="2"/><path d="M8.714 14h-3.71a1 1 0 0 0-.948.683l-2.004 6A1 1 0 0 0 3 22h18a1 1 0 0 0 .948-1.316l-2-6a1 1 0 0 0-.949-.684h-3.712"/></svg><strong id="quest-name"></strong><span id="quest-progress"></span></span>
-  <span id="quest-step"></span>
-</button>
+<div id="quest-hud">
+  <button id="wallet" hidden lang="zh-CN" type="button" title="街区导览与委托" aria-label="街区导览与委托" aria-keyshortcuts="J">
+    <span class="purse"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.744 17.736a6 6 0 1 1-7.48-7.48"/><path d="M15 6h1v4"/><path d="m6.134 14.768.866-.5 2 3.464"/><circle cx="16" cy="8" r="6"/></svg><b></b></span>
+    <span class="quest-line"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8c0 3.613-3.869 7.429-5.393 8.795a1 1 0 0 1-1.214 0C9.87 15.429 6 11.613 6 8a6 6 0 0 1 12 0"/><circle cx="12" cy="8" r="2"/><path d="M8.714 14h-3.71a1 1 0 0 0-.948.683l-2.004 6A1 1 0 0 0 3 22h18a1 1 0 0 0 .948-1.316l-2-6a1 1 0 0 0-.949-.684h-3.712"/></svg><strong id="quest-name"></strong><span id="quest-progress"></span></span>
+    <span id="quest-step"></span>
+  </button>
+  <div id="quest-finish" hidden role="status" lang="zh-CN"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></svg><strong></strong><span></span></div>
+</div>
 <div id="waypoint" lang="zh-CN" hidden aria-hidden="true">
   <div class="way-orbit">
     <i class="way-bearing"></i>
@@ -920,7 +936,6 @@ THE SOFTWARE.
   </div>
   <div class="way-caption"><strong id="way-name"></strong><span id="way-distance"></span></div>
 </div>
-<div id="quest-finish" hidden role="status" lang="zh-CN"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></svg><strong></strong><span></span></div>
 <dialog id="counter" lang="zh-CN" aria-labelledby="counter-title">
   <header><h2 id="counter-title"></h2><span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.744 17.736a6 6 0 1 1-7.48-7.48"/><path d="M15 6h1v4"/><path d="m6.134 14.768.866-.5 2 3.464"/><circle cx="16" cy="8" r="6"/></svg><b></b></span><button aria-label="关闭" title="关闭"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></header>
   <div id="stock"></div>
@@ -9997,10 +10012,10 @@ const netGame=(()=>{
   const reconnect=$('reconnecting'),retryStatus=$('reconnect-status'),upgradeKey='tsukimi-online:upgrade';
   const chatHistory=document.createElement('section');
   chatHistory.id='chat-history';chatHistory.hidden=true;chatHistory.setAttribute('aria-live','polite');chatHistory.setAttribute('aria-label','最近聊天记录');
-  document.body.append(chatHistory);
+  $('quest-hud').append(chatHistory);
   const actors=new Map(),anchor=v(),buttons=['KeyW','KeyS','KeyA','KeyD','Space','KeyR','KeyF'];
   let socket=null,me=0,world=null,timeout,tip,receipt=0,lastInput=0,lastKeys=0,lastYaw=0,composing=false;
-  let chatHistorySeq=0,chatHistoryTimer=0;
+  let chatHistorySeq=null,chatHistoryTimer;
   let pendingReload=null,playerPoseTime=null;
   let account='',resumeKey='',serverVersion='',retry=null;
   const live=()=>!!world,blocked=()=>!!retry||!world||!chat.hidden||settingsHud.opened||business.open||changelog.open;
@@ -10014,21 +10029,38 @@ const netGame=(()=>{
     return [date.getHours(),date.getMinutes(),date.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':');
   }
   function chatKey(item){return item?.ID??`${item?.Time||''}|${item?.Name||''}|${item?.Text||''}`;}
-  function clearChatHistory(){
-    clearTimeout(chatHistoryTimer);chatHistoryTimer=0;chatHistorySeq=0;chatHistory.hidden=true;chatHistory.replaceChildren();
+  function hideChatHistory(){
+    clearTimeout(chatHistoryTimer);
+    chatHistory.hidden=true;
   }
-  function showChatHistory(items,persist=false){
+  function clearChatHistory(){
+    hideChatHistory();
+    chatHistorySeq=null;
+    chatHistory.replaceChildren();
+  }
+  function showChatHistory(temporary=false){
+    clearTimeout(chatHistoryTimer);
+    chatHistory.hidden=!chatHistory.childElementCount;
+    if(temporary&&!chatHistory.hidden)chatHistoryTimer=setTimeout(hideChatHistory,5000);
+  }
+  function updateChatHistory(items,initial){
     const list=Array.isArray(items)?items.slice(-5):[],latest=list[list.length-1];
-    if(!latest){clearChatHistory();return;}
-    if(chatKey(latest)!==chatHistorySeq){
-      chatHistorySeq=chatKey(latest);chatHistory.replaceChildren();
+    if(!latest){
+      if(chatHistorySeq!==null)clearChatHistory();
+      return;
+    }
+    const key=chatKey(latest);
+    if(key===chatHistorySeq)return;
+    chatHistorySeq=key;
+    chatHistory.replaceChildren();
     for(const item of list){
       const row=document.createElement('div'),time=document.createElement('time'),name=document.createElement('b'),text=document.createElement('span');
       row.className='chat-history-row';time.textContent=formatChatTime(item.Time);name.textContent=item.Name||'玩家';text.textContent=item.Text||'';
       row.append(time,name,text);chatHistory.append(row);
-      }
     }
-    chatHistory.hidden=false;clearTimeout(chatHistoryTimer);chatHistoryTimer=persist?0:setTimeout(()=>{chatHistory.hidden=true},5000);
+    // Join and reconnect snapshots can replay history from before this session.
+    if(!chat.hidden)showChatHistory();
+    else if(!initial)showChatHistory(true);
   }
   const business=townServices(send);
   function send(obj){if(socket?.readyState===1&&socket.bufferedAmount<16384)socket.send(JSON.stringify(obj));}
@@ -10151,13 +10183,13 @@ const netGame=(()=>{
     input();send({type:'drop'});
   }
   function closeChat(){
-    line.value='';chat.hidden=true;composing=false;clearTimeout(chatHistoryTimer);chatHistoryTimer=0;chatHistory.hidden=true;canvas.focus({preventScroll:true});
+    line.value='';chat.hidden=true;composing=false;hideChatHistory();canvas.focus({preventScroll:true});
     desktopLook.request();
   }
   function openChat(){
     if(blocked())return;
     endAttack();
-    desktopLook.release();clearCommands();chat.hidden=false;showChatHistory(world?.ChatHistory,true);line.oninput();line.focus({preventScroll:true});updatePrompt(null);
+    desktopLook.release();clearCommands();chat.hidden=false;showChatHistory();line.oninput();line.focus({preventScroll:true});updatePrompt(null);
   }
   $('end-chat').onclick=closeChat;
   $('say-key').onclick=openChat;
@@ -10249,7 +10281,7 @@ const netGame=(()=>{
     w.Weapons??=world?.Weapons;
     const first=!world,elapsed=first?0:(w.Tick-world.Tick)*.01,now=performance.now();
     if(!first&&!document.hidden)intervalMs=intervalMs===null?now-receipt:intervalMs*.85+(now-receipt)*.15;
-    world=w;receipt=now;dirty=true;showChatHistory(w.ChatHistory,!chat.hidden);syncPersonalFleet(w);
+    world=w;receipt=now;dirty=true;updateChatHistory(w.ChatHistory,first);syncPersonalFleet(w);
     business.tick(w,me);
     if(first){
       if(retry){finishRetry();clearCommands();toast('已重新连接')}

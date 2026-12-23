@@ -24,6 +24,15 @@
 #counter footer{background:#0a2334;padding:11px 18px;color:#94e5d8;font-size:13px}
 #counter footer.error{color:#ffb494}
 @media(max-height:510px){#counter{max-height:calc(100dvh - 14px)}#counter header,#counter footer{padding-block:4px}}
+#quest-hud{
+  --quest-hud-left:calc(env(safe-area-inset-left) + 22px);
+  --quest-hud-top:calc(env(safe-area-inset-top) + 64px);
+}
+.touch #quest-hud{
+  position:fixed;z-index:3;left:var(--quest-hud-left);top:var(--quest-hud-top);
+  display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none;
+}
+.touch #quest-hud :is(#wallet,#quest-finish){position:static;flex:none}
 #wallet,#waypoint,#quest-finish{
   --ivory:#fff9e5;--mint:#9ff9e0;--honey:#ffe09a;
   position:fixed;z-index:3;color:var(--ivory);font:600 14px/1.35 'Microsoft YaHei UI','PingFang SC',sans-serif;
@@ -32,7 +41,7 @@
 }
 #wallet:not([hidden]){
   display:grid;grid-template-columns:max-content auto;align-items:center;gap:2px 14px;
-  left:calc(env(safe-area-inset-left) + 22px);top:calc(env(safe-area-inset-top) + 64px);
+  left:var(--quest-hud-left);top:var(--quest-hud-top);
   text-align:left;background:transparent;border:0;padding:5px 4px;cursor:pointer;pointer-events:auto;touch-action:manipulation;
   min-height:46px;transition:filter .22s,opacity .22s;
 }
@@ -82,21 +91,22 @@ body:has(#interaction[data-quest]) #target-pin{visibility:hidden}
 @keyframes way-swing{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
 @keyframes way-check{50%{color:var(--honey);filter:drop-shadow(0 0 3px #ffd4748c)}}
 @media(max-width:680px),(max-height:520px),(pointer:coarse){
-  #wallet:not([hidden]){left:var(--left,14px);top:calc(var(--top,10px) + 90px);gap:1px 9px;padding:0}
+  #quest-hud{--quest-hud-left:var(--left,14px);--quest-hud-top:calc(var(--top,10px) + 90px)}
+  #wallet:not([hidden]){gap:1px 9px;padding:0}
   #quest-finish:not([hidden]){left:var(--left,14px);top:calc(var(--top,10px) + 143px);font-size:12px}
   #quest-finish strong{font-size:16px}
   #wallet .purse,#wallet .quest-line strong{font-size:14px}#wallet .purse{padding-right:10px}
   #wallet .purse,#wallet .quest-line{gap:5px}#wallet svg{width:16px;height:16px}
   #quest-step{margin-left:21px;font-size:11px}#quest-progress{font-size:12px}
-  .touch:not([data-control=foot]) #wallet:not([hidden]){top:calc(var(--top) + 151px)}
+  .touch:not([data-control=foot]) #quest-hud{--quest-hud-top:calc(var(--top) + 151px)}
 }
 @media(max-width:520px){
-  #wallet:not([hidden]){top:calc(var(--top,10px) + 121px)}
+  #quest-hud{--quest-hud-top:calc(var(--top,10px) + 121px)}
   #quest-finish:not([hidden]){top:calc(var(--top,10px) + 174px)}
-  .touch:not([data-control=foot]) #wallet:not([hidden]){top:calc(var(--top) + 183px)}
+  .touch:not([data-control=foot]) #quest-hud{--quest-hud-top:calc(var(--top) + 183px)}
 }
 @media(orientation:landscape) and (max-height:520px){
-  .touch:not([data-control=foot]) #wallet:not([hidden]),#wallet:not([hidden]){top:calc(var(--top,8px) + 85px)}
+  .touch:not([data-control=foot]) #quest-hud,#quest-hud{--quest-hud-top:calc(var(--top,8px) + 85px)}
   #wallet .purse{grid-row:auto;align-self:center}#quest-step{display:none}
   #quest-finish:not([hidden]){top:calc(var(--top,8px) + 128px)}
 }
