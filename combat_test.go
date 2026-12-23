@@ -8,6 +8,8 @@ import (
 func duel(t *testing.T, index int) (*world, *player, *player) {
 	t.Helper()
 	w := fresh()
+	// The forecourt is a combat area during full moon.
+	w.FullMoon = true
 	a, _ := w.join("小雨")
 	b, _ := w.join("星野")
 	a.X, a.Z = w.Weapons[index].X, w.Weapons[index].Z

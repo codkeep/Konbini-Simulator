@@ -43,6 +43,7 @@ func TestProjectileKillCredit(t *testing.T) {
 		t.Fatalf("simultaneous hits: hp=%d scores=%d:%d", z.HP, a.Score, b.Score)
 	}
 	// Detonate between two players and a new zombie. No point for self damage.
+	w.FullMoon = true // Allow PvP in the forecourt for this scoring case.
 	a.HP, b.HP, a.healAt, b.healAt = 1, 1, 100, 100
 	w.Zombies = append(w.Zombies, &zombie{HP: 10, X: .7, Z: 6})
 	rocket := &district.Weapons[9]

@@ -390,7 +390,7 @@ func (w *world) step() {
 	w.stepCombat()
 	w.attackZombies()
 	for _, p := range w.Players {
-		p.SafeZone = w.zombieSafe(p)
+		p.SafeZone = w.inSafeZone(p)
 		if p.HP == 0 {
 			p.resetPosture()
 		}

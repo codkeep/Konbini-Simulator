@@ -15,21 +15,22 @@ var shotWallTops []float64
 // Public fields are the wire protocol shared with the tracer/rocket renderer.
 // Pending shots retain their accepted aim while a moving vehicle places riders.
 type projectile struct {
-	ID, Deck   int
-	Kind       string
-	X, Y, Z    float64
-	VX, VY, VZ float64
-	owner      int
-	focus      float64
-	sight      *sightRay
-	remaining  float64
-	spec       *weaponSpec
-	carrier    *shuttle
-	LaunchAt   int64
-	attack     int64
-	pending    bool
-	pitch      *float64
-	body       *b2.B2Body
+	ID, Deck           int
+	Kind               string
+	X, Y, Z            float64
+	VX, VY, VZ         float64
+	owner              int
+	focus              float64
+	sight              *sightRay
+	remaining          float64
+	spec               *weaponSpec
+	carrier            *shuttle
+	LaunchAt           int64
+	attack             int64
+	pending            bool
+	launchedInSafeZone bool
+	pitch              *float64
+	body               *b2.B2Body
 }
 
 func (w *world) shotSound(kind string, b projectile) {
@@ -105,9 +106,11 @@ func (w *world) aimBubble(p *player, reach float64) float64 {
 			yaw, best = angle, delta
 		}
 	}
-	for _, q := range w.Players {
-		if q != p && q.Deck == p.Deck && w.canTakeHit(q) {
-			consider(q.X, w.aimHeight(q), q.Z)
+	if !w.inSafeZone(p) {
+		for _, q := range w.Players {
+			if q != p && q.Deck == p.Deck && w.canTakePvPHit(q) {
+				consider(q.X, w.aimHeight(q), q.Z)
+			}
 		}
 	}
 	for _, q := range w.Zombies {
@@ -134,9 +137,11 @@ func (w *world) shotSlope(p *player, yaw float64, s *weaponSpec) float64 {
 			best, slope = error, (ty-y)/d
 		}
 	}
-	for _, q := range w.Players {
-		if q != p && (s.Kind != "bubble" || q.Deck == p.Deck) && w.canTakeHit(q) {
-			consider(q.X, w.aimHeight(q), q.Z)
+	if !w.inSafeZone(p) {
+		for _, q := range w.Players {
+			if q != p && (s.Kind != "bubble" || q.Deck == p.Deck) && w.canTakePvPHit(q) {
+				consider(q.X, w.aimHeight(q), q.Z)
+			}
 		}
 	}
 	for _, q := range w.Zombies {
@@ -391,9 +396,11 @@ func (w *world) explodeShot(b projectile, hits []weaponContact) []weaponContact 
 		spec.Push *= falloff
 		hits = append(hits, weaponContact{owner: b.owner, to: p, zombie: zombie, direction: math.Atan2(x-b.X, z-b.Z), spec: &spec})
 	}
-	for _, p := range w.Players {
-		if w.canTakeHit(p) {
-			appendHit(p.X, w.aimHeight(p), p.Z, p, nil)
+	if !b.launchedInSafeZone {
+		for _, p := range w.Players {
+			if w.canTakePvPHit(p) {
+				appendHit(p.X, w.aimHeight(p), p.Z, p, nil)
+			}
 		}
 	}
 	for _, z := range w.Zombies {
@@ -408,17 +415,19 @@ func (w *world) shotContact(b projectile, dx, dy, dz, r float64) (float64, *play
 	closest := w.sweepObstacles(b, dx, dy, dz, r)
 	var target *player
 	var zombieTarget *zombie
-	for _, q := range w.Players {
-		if q.ID == b.owner || (b.Kind == "bubble" && b.Deck != q.Deck) || !w.canTakeHit(q) {
-			continue
-		}
-		floor := w.hitFloor(q)
-		top := floor + 1.65
-		if q.Crouching {
-			top -= .44
-		}
-		if t := shotCylinder(b, dx, dy, dz, q.X, q.Z, radius+math.Max(.06, r), floor+.05-r, top+r); t < closest {
-			closest, target, zombieTarget = t, q, nil
+	if !b.launchedInSafeZone {
+		for _, q := range w.Players {
+			if q.ID == b.owner || (b.Kind == "bubble" && b.Deck != q.Deck) || !w.canTakePvPHit(q) {
+				continue
+			}
+			floor := w.hitFloor(q)
+			top := floor + 1.65
+			if q.Crouching {
+				top -= .44
+			}
+			if t := shotCylinder(b, dx, dy, dz, q.X, q.Z, radius+math.Max(.06, r), floor+.05-r, top+r); t < closest {
+				closest, target, zombieTarget = t, q, nil
+			}
 		}
 	}
 	for _, q := range w.Zombies {
@@ -458,6 +467,8 @@ func (w *world) advanceShots(hits []weaponContact) []weaponContact {
 			if p == nil || p.HP == 0 || !w.canFight(p) || p.Weapon != b.spec.ID || p.Attack != b.attack {
 				continue
 			}
+			// Keep the launch-time restriction for the life of the shot.
+			b.launchedInSafeZone = w.inSafeZone(p)
 			b.X, b.Y, b.Z = w.shotOrigin(p)
 			b.Deck, b.carrier = p.Deck, w.car(p.ID)
 			yaw := math.Atan2(b.VX, b.VZ)

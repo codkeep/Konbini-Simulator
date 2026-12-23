@@ -11,7 +11,7 @@ func TestZombieSafeZoneCoverage(t *testing.T) {
 	check := func(name string, x, z float64) {
 		t.Helper()
 		p.X, p.Z = x, z
-		if !w.zombieSafe(p) || w.zombieTargetable(p) {
+		if !w.inSafeZone(p) || w.zombieTargetable(p) {
 			t.Errorf("%s not protected at (%.2f, %.2f)", name, x, z)
 		}
 	}
@@ -45,7 +45,7 @@ func TestZombieSafeZoneCoverage(t *testing.T) {
 	}
 	for _, q := range []point{{17, -17}, {-17, 17}, {doorX, 7}, {-30.5, 65}, {45, 45}} {
 		p.X, p.Z = q.x, q.z
-		if w.zombieSafe(p) || !w.zombieTargetable(p) {
+		if w.inSafeZone(p) || !w.zombieTargetable(p) {
 			t.Errorf("ordinary street protected at %+v", q)
 		}
 	}
@@ -191,5 +191,101 @@ func TestZombieMoonRestoresRefuge(t *testing.T) {
 	}
 	if !distant.alive() || distant.targetID != 0 || distant.X != x || distant.Z != y {
 		t.Fatal("moon pursuit leaked into ordinary time")
+	}
+}
+
+func TestSafeZoneBlocksPvPMelee(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		from, to      float64
+		moon, wantHit bool
+	}{
+		{"inside", 5, 6, false, false},
+		{"outbound", 6.2, 7.2, false, false},
+		{"inbound", 7.2, 6.2, false, false},
+		{"outside", 7.2, 8.2, false, true},
+		{"full moon", 5, 6, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, a, b := duel(t, 0)
+			w.FullMoon, a.Z, b.Z = tc.moon, tc.from, tc.to
+			if tc.from > tc.to {
+				a.Angle = math.Pi
+			}
+			if err := w.attack(a); err != "" || a.swing == nil {
+				t.Fatalf("could not swing: %q", err)
+			}
+			for i, cooldown := int64(0), a.swing.Cooldown; i < cooldown; i++ {
+				w.Tick++
+				w.stepCombat()
+			}
+			if got := b.HP < maxHP; got != tc.wantHit || (!tc.wantHit && (b.Hit != 0 || b.Lock != 0)) {
+				t.Fatalf("target HP=%d, hit=%d, lock=%v", b.HP, b.Hit, b.Lock)
+			}
+		})
+	}
+}
+
+func TestSafeZonePvPProjectileFollowsLaunchAndTarget(t *testing.T) {
+	for _, tc := range []struct {
+		name                              string
+		from, to, moveShooter, moveTarget float64
+		wantHit                           bool
+	}{
+		{"launch inside then exit", 5, 9.3, 7.3, 0, false},
+		{"target enters before impact", 9.3, 7.2, 0, 6.2, false},
+		{"target exits before impact", 9.3, 6.2, 0, 7.2, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, a, b := duel(t, 6)
+			w.FullMoon = false
+			a.X, a.Z, b.X, b.Z = -2, tc.from, -2, tc.to
+			yaw, pitch := 0., 0.
+			if tc.from > tc.to {
+				yaw = math.Pi
+			}
+			if err := w.attackDirected(a, &yaw, &pitch, true); err != "" || a.swing == nil {
+				t.Fatalf("could not shoot: %q", err)
+			}
+			step := func(n int64) {
+				for i := int64(0); i < n; i++ {
+					w.Tick++
+					w.stepCombat()
+				}
+			}
+			step(a.swing.Windup + 1)
+			if len(w.Shots) != 1 || w.Shots[0].launchedInSafeZone != w.inSafeZone(a) || b.HP != maxHP {
+				t.Fatalf("expected a live shot before it reached the target: %v, hp=%d", w.Shots, b.HP)
+			}
+			if tc.moveShooter != 0 {
+				a.Z = tc.moveShooter
+			}
+			if tc.moveTarget != 0 {
+				b.Z = tc.moveTarget
+			}
+			step(120)
+			if (b.HP < maxHP) != tc.wantHit || len(w.Shots) != 0 {
+				t.Fatalf("resolved shot: hp=%d, remaining shots=%d", b.HP, len(w.Shots))
+			}
+		})
+	}
+}
+
+func TestSafeZoneRocketSplashCanStillHitZombies(t *testing.T) {
+	w, a, b := duel(t, 9)
+	w.FullMoon = false
+	a.X, a.Z, b.X, b.Z = -2, 6, -2, 7.8
+	z := &zombie{Kind: "walker", HP: 60, X: -2, Z: 8.8}
+	w.Zombies = []*zombie{z}
+	shot := projectile{Kind: "rocket", owner: a.ID, spec: w.ownedWeapon(a).spec,
+		X: -2, Y: 1, Z: 7.4, launchedInSafeZone: true}
+	hits := w.explodeShot(shot, nil)
+	if len(hits) != 1 || hits[0].zombie != z {
+		t.Fatalf("safe-zone shot should hit only the zombie: %v", hits)
+	}
+	shot.launchedInSafeZone = false
+	hits = w.explodeShot(shot, nil)
+	if len(hits) != 2 || hits[0].to != b || hits[1].zombie != z {
+		t.Fatalf("outside shot should hit only the unprotected player and zombie: %v", hits)
 	}
 }

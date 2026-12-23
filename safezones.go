@@ -2,8 +2,7 @@ package main
 
 import "math"
 
-// AI exclusion areas, not world solids. Players, traffic, shots and the
-// full-moon horde still use the actual walls and doors.
+// Shared bounds for ordinary zombie exclusion and player combat protection.
 var zombieSafeZones []box
 
 func initZombieSafeZones() {
@@ -63,7 +62,7 @@ func crossesZombieSafeZone(from, to point, r float64) bool {
 	return false
 }
 
-func (w *world) zombieSafe(p *player) bool {
+func (w *world) inSafeZone(p *player) bool {
 	q := point{p.X, p.Z}
 	return !w.FullMoon && p.Deck == 0 && crossesZombieSafeZone(q, q, 0) && !w.playerInAir(p)
 }

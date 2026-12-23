@@ -291,7 +291,7 @@ func (w *world) updateZombiePopulation() {
 }
 
 func (w *world) zombieTargetable(p *player) bool {
-	return p != nil && p.HP > 0 && p.Deck == 0 && p.GuardUntil <= w.Tick && !w.zombieSafe(p)
+	return p != nil && p.HP > 0 && p.Deck == 0 && p.GuardUntil <= w.Tick && !w.inSafeZone(p)
 }
 
 func (w *world) nearestZombieTarget(z *zombie) *player {

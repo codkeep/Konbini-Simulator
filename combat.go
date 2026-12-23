@@ -366,15 +366,22 @@ func (w *world) canTakeHit(p *player) bool {
 	return p.HP > 0 && p.GuardUntil <= w.Tick
 }
 
+func (w *world) canTakePvPHit(p *player) bool {
+	return w.canTakeHit(p) && !w.inSafeZone(p)
+}
+
 // Test the swept slice between two consecutive poses, including the target's radius.
 func (w *world) sweep(p *player, spec *weaponSpec, frame int64) *player {
+	if w.inSafeZone(p) {
+		return nil
+	}
 	arc := spec.Arc * math.Pi / 180
 	step := arc / float64(spec.Active)
 	yaw := p.facing + arc/2 - (float64(frame)+.5)*step
 	var target *player
 	best := math.Inf(1)
 	for _, q := range w.Players {
-		if q == p || q.Deck != p.Deck || !w.canTakeHit(q) || math.Abs(w.combatFloor(p)-w.combatFloor(q)) > 1 {
+		if q == p || q.Deck != p.Deck || !w.canTakePvPHit(q) || math.Abs(w.combatFloor(p)-w.combatFloor(q)) > 1 {
 			continue
 		}
 		qx, qz := q.X-p.X, q.Z-p.Z
