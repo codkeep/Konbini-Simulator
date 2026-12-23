@@ -28,6 +28,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
@@ -88,7 +89,21 @@ jobs:
           docker compose -f dist/compose.yaml config -q
           cp deploy/nginx.conf.example dist/
           (cd dist && sha256sum compose.yaml nginx.conf.example > SHA256SUMS)
-          printf 'Image: `%s:%s`\n\nDigest: `%s`\n\nLinux amd64 / arm64. Download compose.yaml, authenticate to ghcr.io for private packages, then run `docker compose up -d --wait`. Default port: 18276.\n' "$IMAGE" "$VERSION" "$DIGEST" > /tmp/notes.md
+          previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude="$VERSION" "$GITHUB_SHA" 2>/dev/null || true)
+          range="$GITHUB_SHA"
+          if [ -n "$previous" ]; then
+            range="$previous..$GITHUB_SHA"
+          fi
+          {
+            printf '## 更新内容\n\n'
+            if [ "$(git rev-list --count "$range")" -eq 0 ]; then
+              printf '本次发布与上一版本对应同一提交。\n\n'
+            else
+              git -c i18n.logOutputEncoding=UTF-8 log --reverse --format='### %s%n%n%b' "$range"
+              printf '\n'
+            fi
+            printf '## 部署信息\n\nImage: `%s:%s`\n\nDigest: `%s`\n\nLinux amd64 / arm64. Download compose.yaml, authenticate to ghcr.io for private packages, then run `docker compose up -d --wait`. Default port: 18276.\n' "$IMAGE" "$VERSION" "$DIGEST"
+          } > /tmp/notes.md
           if gh release view "$VERSION" >/dev/null 2>&1; then
             gh release upload "$VERSION" dist/* --clobber
             gh release edit "$VERSION" --notes-file /tmp/notes.md

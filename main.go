@@ -395,7 +395,7 @@ func (h *hub) handler() http.Handler {
 		case "/ws":
 			h.socket(w, r)
 		case "/":
-			hdr.Set("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; form-action 'none'")
+			hdr.Set("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; img-src data:; connect-src 'self' https://api.github.com; form-action 'none'")
 			hdr.Set("Content-Type", "text/html; charset=utf-8")
 			hdr.Set("Vary", "Accept-Encoding")
 			if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {

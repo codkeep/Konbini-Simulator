@@ -252,3 +252,14 @@
 - **验证** Go 全量测试通过（69.526 秒），安全区专项测试、Go vet、21 项网页测试及 Git 差异检查通过。
 - **未完成事项或风险** 真实多人联机和手机真机待验证。
 - **提交** `fix: prevent player damage in safe zones`
+
+## 2026-12-23 - 规范中文提交并自动同步版本更新记录
+
+- **目标** 每次 Git 提交记录实际更新内容，并让游戏读取 GitHub 上的版本及发布说明。
+- **变更文件** `PROJECT_RULES.md`、`README.md`、`.github/workflows/release.yml`、`web/changelog.js`、`web/lobby.html`、`web/touch.css`、`web/changelog.test.cjs`、`main.go`、`room_test.go`、`index.html`、`TASKS.md`。
+- **变更内容** 规定提交标题和正文使用中文，正文逐项列出实际更新；发布流程获取完整 Git 历史，生成前一版本以来的提交说明并附上原部署信息。游戏弹窗按需读取 GitHub Release 的版本标签和正文，支持分页与失败重试。
+- **PC 端与手机端** 两处版本入口共用弹窗和真实发布数据，正文可换行滚动。DOM 使用文本节点展示远端内容，页面安全策略允许连接公开 GitHub API。
+- **物理/碰撞检查** 本次不涉及。
+- **验证** 网页构建、23 项网页测试、Go 全量测试（70.614 秒）、Go vet 和 Git 差异检查通过。公开 Release API 返回 HTTP 200 并允许跨域请求。本地临时 Git 仓库验证了中文标题正文、多提交、重跑发布和同提交再次发布的说明生成逻辑。
+- **未完成事项或风险** 历史 Release 正文沿用 GitHub 已发布内容，其中部分版本只有部署说明。实际 GitHub Actions 发布尚待推送后核实，手机真机待验证。
+- **提交** `规范中文提交并自动同步版本更新记录`

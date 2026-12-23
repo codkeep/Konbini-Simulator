@@ -145,7 +145,7 @@ docker compose up -d --wait
 
 ### 部署版本的对应源码
 
-游戏内版本号下方的 GitHub 仓库链接可用于获取源码。点击版本号可查看更新记录及各版本的 GitHub Releases 页面。官方镜像的 `/source` 会跳转至 GitHub 上对应构建提交的完整源码包。
+游戏内版本号下方的 GitHub 仓库链接可用于获取源码。点击版本号可直接读取 GitHub Releases 的版本号和发布说明。官方镜像的 `/source` 会跳转至 GitHub 上对应构建提交的完整源码包。
 
 自行构建或部署修改版时，请提供一个公开、免登录、免费的下载地址，内容须对应实际运行和分发的版本。归档应包含按 AGPL 要求提供的对应源码、第三方声明，以及构建、安装和运行所需的脚本与输入。保留程序逻辑与对应源码要求覆盖的地图和程序化美术数据。
 
@@ -154,6 +154,8 @@ docker compose up -d --wait
 - 部署后从外部访问 `/source`，确认免登录即可下载，并核对源码与运行版本一致。
 
 ## 自动发布
+
+每次 Git 提交使用中文标题与正文，正文列出本次更新内容。自动发布将上一版本以来的提交说明写入 GitHub Release。
 
 [Release 工作流](.github/workflows/release.yml) 在推送到 `main` 或手动运行时触发：重建前端、执行 Go 测试、启动容器检查健康状态和嵌入页面，再推送 `ghcr.io/<owner>/<repo>` 的双架构镜像，创建 GitHub Release 并附上 `compose.yaml`、`nginx.conf.example` 和 `SHA256SUMS`。配置自动部署后，发布成功会继续执行 Docker 服务器更新。
 

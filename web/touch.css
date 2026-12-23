@@ -69,7 +69,7 @@ body:not(.touch) #touch-settings-key{display:none}
 #game-changelog-version{color:#b9d6dd;font-size:12px}
 #game-changelog button{display:grid;place-items:center;flex:none;width:34px;height:34px;border:1px solid #b5efe544;border-radius:5px;color:#dffff9;background:#12354a;cursor:pointer;touch-action:manipulation}
 .game-changelog-scroll{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:13px 16px}
-.game-changelog-scroll ul{padding-left:20px;margin-top:5px}
+.game-release-notes{margin-top:5px;white-space:pre-wrap;overflow-wrap:anywhere}
 #game-changelog-history{list-style:none;margin-top:11px}
 #game-changelog-history li{padding:9px 0;border-top:1px solid #b5efe52b}
 #game-changelog-history a{font-weight:700}

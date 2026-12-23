@@ -331,6 +331,9 @@ func TestCorrespondingSource(t *testing.T) {
 	if strings.Count(res.Body.String(), `href="https://github.com/codkeep/Konbini-Simulator"`) != 2 {
 		t.Fatal("expected the GitHub repository link under both version labels")
 	}
+	if !strings.Contains(res.Header().Get("Content-Security-Policy"), "connect-src 'self' https://api.github.com;") {
+		t.Fatal("GitHub release API blocked by the game's content security policy")
+	}
 
 	res = httptest.NewRecorder()
 	(&hub{}).handler().ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/source", nil))
