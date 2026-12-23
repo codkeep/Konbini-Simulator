@@ -7501,7 +7501,7 @@ class PlayerPoseBuffer{
 // A ground decal centered on the server's safe-zone perimeter.
 function safeZoneGeometry(edges, heightAt) {
   const positions=[], coords=[], indices=[];
-  const halfWidth=.46, rows=6, stride=rows+1;
+  const halfWidth=.16, rows=4, stride=rows+1;
   const joints=new Map(), segments=[];
   for(const [x0,z0,x1,z1] of edges){
     const length=Math.hypot(x1-x0,z1-z0);
@@ -7515,7 +7515,7 @@ function safeZoneGeometry(edges, heightAt) {
       joints.get(key).push(tip);
     }
   }
-  // Miter ordinary right-angle bends so the two painted outlines meet.
+  // Miter ordinary right-angle bends so the painted line stays continuous.
   // Taper very short corners to keep the two miter cuts from crossing.
   for(const tips of joints.values()){
     if(tips.length!==2)continue;
@@ -7565,22 +7565,16 @@ const safeZoneBorder=(()=>{
       uniform sampler2D grain;
       varying vec2 edge;varying vec3 wp;
       void main(){
+        // Use the same road grain as the asphalt, at aggregate and wear scales.
         vec3 grit=texture2D(grain,wp.xz*.23).rgb;
-        float d=abs(edge.y);
-        float aa=max(.012,.5*fwidth(edge.y));
-        float phase=edge.x/.86+abs(edge.y)*.70;
-        float stripeWidth=fwidth(phase);
-        float stripe=1.-smoothstep(.19,.19+clamp(stripeWidth*.55,.012,.22),abs(fract(phase)-.5));
-        stripe=mix(stripe,.40,smoothstep(.24,.75,stripeWidth));
-        float field=1.-smoothstep(.54-aa,.54+aa,d);
-        float trim=max(0.,smoothstep(.65-aa,.65+aa,d)-smoothstep(.85-aa,.85+aa,d));
-        float edgeFade=1.-smoothstep(.92-aa,.99,d+(grit.r-.5)*.065);
-        float chips=smoothstep(.77,.96,grit.b);
-        vec3 teal=mix(vec3(.048,.36,.32),vec3(.36,.77,.60),stripe);
-        vec3 paint=mix(vec3(.035,.19,.18),teal,field);
-        paint=mix(paint,vec3(.84,.86,.71),trim);
-        paint*=mix(.64,1.,sunPower)*mix(.80,1.06,grit.g);
-        gl_FragColor=vec4(skyWash(paint,wp),edgeFade*(.95-.49*chips));
+        vec3 wear=texture2D(grain,wp.xz*.034).rgb;
+        float aa=clamp(.5*fwidth(edge.y),.016,.24);
+        float edgeDistance=abs(edge.y)+(wear.r-.5)*.11;
+        float coverage=1.-smoothstep(.89-aa,.89+aa,edgeDistance);
+        float pitting=smoothstep(.60,.82,mix(wear.g,grit.r,.54));
+        vec3 green=vec3(.37,.72,.28);
+        vec3 paint=green*mix(.67,1.,sunPower)*(.87+.17*grit.g+.09*wear.b);
+        gl_FragColor=vec4(skyWash(paint,wp),coverage*(.96-.72*pitting));
       }`
   });
   const mesh=new T.Mesh(new T.BufferGeometry(),material);
