@@ -186,7 +186,10 @@ function zoom(s,x,y){
 }
 function limitPan(){goal.x=clamp(goal.x,-.77*goal.z,.77*goal.z);goal.y=clamp(goal.y,-.77*goal.z,.77*goal.z);}
 function pan(dx,dy){if(!overview)return;goal.x+=dx*2/innerWidth;goal.y-=dy*2/innerHeight;limitPan();}
+let lookSpeedScale=1;
 function turnView(dx,dy){
+  dx*=lookSpeedScale;
+  dy*=lookSpeedScale;
   if(p.riding&&!overview)ride.follow=false;
   if(document.pointerLockElement===canvas){
     goal.a-=dx*.0028;goal.e=clamp(goal.e+dy*.0024,-maxSkyPitch,1.56);return;

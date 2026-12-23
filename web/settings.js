@@ -5,10 +5,11 @@ const settingsHud=(()=>{
   const qualityButtons=[...document.querySelectorAll('#settings-quality [data-quality]')];
   const auto=document.getElementById('settings-auto'),effects=document.getElementById('settings-effects');
   const reflections=document.getElementById('settings-reflections'),rain=document.getElementById('settings-rain');
+  const lookSpeed=document.getElementById('settings-look-speed'),lookSpeedValue=document.getElementById('settings-look-speed-value');
   const volume=document.getElementById('settings-volume'),volumeValue=document.getElementById('settings-volume-value');
   const muted=document.getElementById('settings-muted'),coarse=matchMedia('(pointer:coarse)');
   const storageKey='tsukimi-online:settings';
-  const defaults={quality:0,auto:true,effects:true,reflections:true,rain:true,volume:.64,muted:false};
+  const defaults={quality:0,auto:true,effects:true,reflections:true,rain:true,lookSpeed:Number(lookSpeed.defaultValue),volume:.64,muted:false};
   let state={...defaults},joined=false,open=false,trigger=buttons[0];
   try{state={...state,...JSON.parse(localStorage.getItem(storageKey)||'{}')}}catch{}
   function normalize(){
@@ -17,8 +18,18 @@ const settingsHud=(()=>{
     state.volume=clamp(Number(state.volume),0,1);state.muted=!!state.muted;
   }
   function save(){try{localStorage.setItem(storageKey,JSON.stringify(state))}catch{}}
+  function applyLookSpeed(){
+    const value=Number.isFinite(state.lookSpeed)?state.lookSpeed:defaults.lookSpeed;
+    const step=Number(lookSpeed.step);
+    state.lookSpeed=clamp(Math.round(value/step)*step,Number(lookSpeed.min),Number(lookSpeed.max));
+    lookSpeedScale=state.lookSpeed/100;
+    lookSpeed.value=String(state.lookSpeed);
+    lookSpeedValue.textContent=`${state.lookSpeed}%`;
+    lookSpeed.setAttribute('aria-valuetext',lookSpeedValue.textContent);
+  }
   function apply(){
     normalize();
+    applyLookSpeed();
     graphicsSettings.setQuality(state.quality);graphicsSettings.setAuto(state.auto);
     graphicsSettings.setEffects(state.effects);graphicsSettings.setReflections(state.reflections);graphicsSettings.setRainDetails(state.rain);
     foley.setLevel(state.volume);foley.setMuted(state.muted);
@@ -42,6 +53,8 @@ const settingsHud=(()=>{
   effects.onchange=()=>{state.effects=effects.checked;apply();save();render()};
   reflections.onchange=()=>{state.reflections=reflections.checked;apply();save();render()};
   rain.onchange=()=>{state.rain=rain.checked;apply();save();render()};
+  lookSpeed.oninput=()=>{state.lookSpeed=lookSpeed.valueAsNumber;applyLookSpeed()};
+  lookSpeed.onchange=save;
   volume.oninput=()=>{state.volume=Number(volume.value)/100;foley.setLevel(state.volume);save();render()};
   muted.onchange=()=>{state.muted=muted.checked;foley.setMuted(state.muted);save();render()};
   reset.onclick=()=>{state={...defaults};apply();save();render()};

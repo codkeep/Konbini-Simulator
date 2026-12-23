@@ -376,7 +376,7 @@ body:not(.touch) #touch-settings-key{display:none}
 #settings-key:hover,#settings-key:focus-visible{color:#fff1b1;border-color:#ffe09b;background:#183c4fd9;outline:2px solid #8ff8eb55;outline-offset:3px}
 #settings-key[aria-expanded=true]{color:#fff1b1;border-color:#ffe09b;background:#3a3149e8}
 #settings-scrim{position:fixed;inset:0;background:#030a1538;backdrop-filter:blur(1px);pointer-events:auto}
-#settings-panel{position:fixed;top:calc(env(safe-area-inset-top,0px) + 114px);right:calc(env(safe-area-inset-right,0px) + 18px);width:min(342px,calc(100vw - 36px));max-height:min(78dvh,620px);overflow:auto;box-sizing:border-box;padding:0;color:#eafff8;background:#0a2034ed;border:1px solid #b5efe566;border-radius:9px;box-shadow:0 14px 36px #0208179c,inset 0 1px #ffffff12;backdrop-filter:blur(16px);pointer-events:auto}
+#settings-panel{position:fixed;top:calc(env(safe-area-inset-top,0px) + 114px);right:calc(env(safe-area-inset-right,0px) + 18px);width:min(342px,calc(100vw - 36px));max-height:min(78dvh,620px,calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 126px));overflow:auto;box-sizing:border-box;padding:0;color:#eafff8;background:#0a2034ed;border:1px solid #b5efe566;border-radius:9px;box-shadow:0 14px 36px #0208179c,inset 0 1px #ffffff12;backdrop-filter:blur(16px);pointer-events:auto}
 #settings-panel header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 16px 12px;border-bottom:1px solid #b5efe52b}
 #settings-panel header strong{font-size:15px;letter-spacing:.08em;color:#fff5d2}
 #settings-close{display:grid;place-items:center;width:28px;height:28px;padding:0;color:#b8d8db;background:transparent;border:1px solid #b5efe52e;border-radius:5px;cursor:pointer}
@@ -394,9 +394,10 @@ body:not(.touch) #touch-settings-key{display:none}
 .settings-switch{display:flex;align-items:center;gap:9px;min-height:27px;color:#dfefec;cursor:pointer}
 .settings-switch input{width:16px;height:16px;margin:0;accent-color:#54ddcf;cursor:pointer}
 .settings-switch span{flex:1}
-.settings-volume{display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px 12px;color:#effffb}
-.settings-volume output{color:#ffdc92;font:700 12px/1 Consolas,monospace}
-.settings-volume input{grid-column:1 / -1;width:100%;accent-color:#5ce6d4;cursor:pointer}
+.settings-range{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;color:#effffb}
+.settings-range-value{color:#ffdc92;font:700 12px/1 Consolas,monospace}
+.settings-range input{grid-column:1 / -1;width:100%;height:28px;margin:0;accent-color:#5ce6d4;cursor:pointer;touch-action:pan-y}
+body.touch .settings-range input{height:40px}
 #settings-panel footer{padding:0 16px 15px}
 #settings-reset{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:34px;color:#bfe9e5;background:#12354a;border:1px solid #b5efe544;border-radius:5px;font:600 12px/1 'Microsoft YaHei UI','PingFang SC',sans-serif;cursor:pointer}
 #settings-reset svg{width:15px;height:15px}
@@ -862,6 +863,14 @@ THE SOFTWARE.
       <button id="settings-close" type="button" aria-label="关闭设置" title="关闭"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </header>
     <div class="settings-section">
+      <h3>操作</h3>
+      <label class="settings-range">
+        <span id="settings-look-speed-label">视角移动速度</span>
+        <span id="settings-look-speed-value" class="settings-range-value" aria-hidden="true">100%</span>
+        <input id="settings-look-speed" type="range" min="25" max="200" step="5" value="100" aria-labelledby="settings-look-speed-label">
+      </label>
+    </div>
+    <div class="settings-section">
       <h3>画质</h3>
       <div class="settings-row settings-row-stack">
         <span>渲染质量</span>
@@ -878,7 +887,7 @@ THE SOFTWARE.
     </div>
     <div class="settings-section">
       <h3>声音</h3>
-      <label class="settings-volume"><span>总音量</span><output id="settings-volume-value">64%</output><input id="settings-volume" type="range" min="0" max="100" step="1"></label>
+      <label class="settings-range"><span>总音量</span><output id="settings-volume-value" class="settings-range-value">64%</output><input id="settings-volume" type="range" min="0" max="100" step="1"></label>
       <label class="settings-switch"><input id="settings-muted" type="checkbox"><span>静音</span></label>
     </div>
     <footer><button id="settings-reset" type="button"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>恢复默认</span></button></footer>
@@ -11213,7 +11222,10 @@ function zoom(s,x,y){
 }
 function limitPan(){goal.x=clamp(goal.x,-.77*goal.z,.77*goal.z);goal.y=clamp(goal.y,-.77*goal.z,.77*goal.z);}
 function pan(dx,dy){if(!overview)return;goal.x+=dx*2/innerWidth;goal.y-=dy*2/innerHeight;limitPan();}
+let lookSpeedScale=1;
 function turnView(dx,dy){
+  dx*=lookSpeedScale;
+  dy*=lookSpeedScale;
   if(p.riding&&!overview)ride.follow=false;
   if(document.pointerLockElement===canvas){
     goal.a-=dx*.0028;goal.e=clamp(goal.e+dy*.0024,-maxSkyPitch,1.56);return;
@@ -11582,10 +11594,11 @@ const settingsHud=(()=>{
   const qualityButtons=[...document.querySelectorAll('#settings-quality [data-quality]')];
   const auto=document.getElementById('settings-auto'),effects=document.getElementById('settings-effects');
   const reflections=document.getElementById('settings-reflections'),rain=document.getElementById('settings-rain');
+  const lookSpeed=document.getElementById('settings-look-speed'),lookSpeedValue=document.getElementById('settings-look-speed-value');
   const volume=document.getElementById('settings-volume'),volumeValue=document.getElementById('settings-volume-value');
   const muted=document.getElementById('settings-muted'),coarse=matchMedia('(pointer:coarse)');
   const storageKey='tsukimi-online:settings';
-  const defaults={quality:0,auto:true,effects:true,reflections:true,rain:true,volume:.64,muted:false};
+  const defaults={quality:0,auto:true,effects:true,reflections:true,rain:true,lookSpeed:Number(lookSpeed.defaultValue),volume:.64,muted:false};
   let state={...defaults},joined=false,open=false,trigger=buttons[0];
   try{state={...state,...JSON.parse(localStorage.getItem(storageKey)||'{}')}}catch{}
   function normalize(){
@@ -11594,8 +11607,18 @@ const settingsHud=(()=>{
     state.volume=clamp(Number(state.volume),0,1);state.muted=!!state.muted;
   }
   function save(){try{localStorage.setItem(storageKey,JSON.stringify(state))}catch{}}
+  function applyLookSpeed(){
+    const value=Number.isFinite(state.lookSpeed)?state.lookSpeed:defaults.lookSpeed;
+    const step=Number(lookSpeed.step);
+    state.lookSpeed=clamp(Math.round(value/step)*step,Number(lookSpeed.min),Number(lookSpeed.max));
+    lookSpeedScale=state.lookSpeed/100;
+    lookSpeed.value=String(state.lookSpeed);
+    lookSpeedValue.textContent=`${state.lookSpeed}%`;
+    lookSpeed.setAttribute('aria-valuetext',lookSpeedValue.textContent);
+  }
   function apply(){
     normalize();
+    applyLookSpeed();
     graphicsSettings.setQuality(state.quality);graphicsSettings.setAuto(state.auto);
     graphicsSettings.setEffects(state.effects);graphicsSettings.setReflections(state.reflections);graphicsSettings.setRainDetails(state.rain);
     foley.setLevel(state.volume);foley.setMuted(state.muted);
@@ -11619,6 +11642,8 @@ const settingsHud=(()=>{
   effects.onchange=()=>{state.effects=effects.checked;apply();save();render()};
   reflections.onchange=()=>{state.reflections=reflections.checked;apply();save();render()};
   rain.onchange=()=>{state.rain=rain.checked;apply();save();render()};
+  lookSpeed.oninput=()=>{state.lookSpeed=lookSpeed.valueAsNumber;applyLookSpeed()};
+  lookSpeed.onchange=save;
   volume.oninput=()=>{state.volume=Number(volume.value)/100;foley.setLevel(state.volume);save();render()};
   muted.onchange=()=>{state.muted=muted.checked;foley.setMuted(state.muted);save();render()};
   reset.onclick=()=>{state={...defaults};apply();save();render()};

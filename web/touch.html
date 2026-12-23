@@ -63,6 +63,14 @@
       <button id="settings-close" type="button" aria-label="关闭设置" title="关闭">{{X}}</button>
     </header>
     <div class="settings-section">
+      <h3>操作</h3>
+      <label class="settings-range">
+        <span id="settings-look-speed-label">视角移动速度</span>
+        <span id="settings-look-speed-value" class="settings-range-value" aria-hidden="true">100%</span>
+        <input id="settings-look-speed" type="range" min="25" max="200" step="5" value="100" aria-labelledby="settings-look-speed-label">
+      </label>
+    </div>
+    <div class="settings-section">
       <h3>画质</h3>
       <div class="settings-row settings-row-stack">
         <span>渲染质量</span>
@@ -79,7 +87,7 @@
     </div>
     <div class="settings-section">
       <h3>声音</h3>
-      <label class="settings-volume"><span>总音量</span><output id="settings-volume-value">64%</output><input id="settings-volume" type="range" min="0" max="100" step="1"></label>
+      <label class="settings-range"><span>总音量</span><output id="settings-volume-value" class="settings-range-value">64%</output><input id="settings-volume" type="range" min="0" max="100" step="1"></label>
       <label class="settings-switch"><input id="settings-muted" type="checkbox"><span>静音</span></label>
     </div>
     <footer><button id="settings-reset" type="button">{{RotateCcw}}<span>恢复默认</span></button></footer>
